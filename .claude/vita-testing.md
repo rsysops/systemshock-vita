@@ -2,6 +2,15 @@
 
 Project facts for the `vita-testing` skill.
 
+## Connection
+
+```bash
+MOUNT=/media/ryan/352C-A00F        # ux0: over VitaShell's USB mode (lsusb 054c:05d3)
+VITA_IP=192.168.1.241              # VitaShell's FTP server
+FTP_PORT=1337
+VITACTL=/home/ryan/Documents/Loisirs/Jeux/PSVita/Dev/sync-vita/linux/vitactl.py
+```
+
 ## Folder on ux0:
 
 `data/systemshock/` (`ux0:data/systemshock/`).
