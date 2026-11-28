@@ -48,3 +48,6 @@ src/Libraries/CMakeFiles
 # Save files
 CurrentGame.dat
 savgam*.dat
+
+# Local settings of the vita-testing skill (IP, paths)
+.claude/vita-testing.md
