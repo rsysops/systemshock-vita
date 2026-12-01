@@ -80,6 +80,7 @@ static const char *PREF_DETAIL = "detail";
 static const char *PREF_ONSCR_HELP = "onscreen-help";
 static const char *PREF_POPUP_CURSORS = "popup-cursors";
 static const char *PREF_GAMMA = "gamma";
+static const char *PREF_SHADOWS = "shadows";
 static const char *PREF_DOUBLE_CLICK = "double-click";
 static const char *PREF_MSG_LENGTH = "message-length";
 static const char *PREF_ALOG_SETTING = "alog-setting";
@@ -91,6 +92,8 @@ static const char *VITA_GYRO = "vita-gyro";
 static const char *VITA_GYRO_SPEED = "vita-gyro-speed";
 static const char *VITA_CONTROLLER_SPEED = "vita-controller-speed";
 static const char *VITA_CURSOR = "vita-cursor";
+static const char *PREF_PROFILE = "profile";
+static const char *PREF_PROFILE_VARIANTS = "profile-variants";
 
 static void SetShockGlobals(void);
 
@@ -123,9 +126,16 @@ void SetDefaultPrefs(void) {
     gShockPrefs.gyroAimingSpeed = 5;
     gShockPrefs.controllerAimingSpeed = 10;
     gShockPrefs.showCursor = false;
+    gShockPrefs.profChecks = false;    // the timings alone
+    gShockPrefs.profAlternate = false; // variant 1 only, what the game does
     gShockPrefs.doDetail = 3;     // Max detail.
     gShockPrefs.goOnScreenHelp = true;
     gShockPrefs.doGamma = 29;    // Default gamma (29 out of 100).
+    // Smooth. A hidden setting: no menu has it, the prefs file's "shadows"
+    // does ("smooth", or "original" for the light table's rows as they are;
+    // anything else is smooth).
+    // Read at start-up only. Without the GPU the shadows are the original ones.
+    gShockPrefs.doShadows = SHADOWS_SMOOTH;
     gShockPrefs.goDoubleClick = DCLICK_DEFAULT;
     gShockPrefs.goMsgLength = 0; // Normal
     gShockPrefs.goAutoplayLogs = true;
@@ -230,6 +240,11 @@ int16_t LoadPrefs(void) {
             if (gamma > 100)
                 gamma = 100;
             gShockPrefs.doGamma = gamma;
+        } else if (strcasecmp(key, PREF_SHADOWS) == 0) {
+            if (strcasecmp(value, "smooth") == 0)
+                gShockPrefs.doShadows = SHADOWS_SMOOTH;
+            else if (strcasecmp(value, "original") == 0)
+                gShockPrefs.doShadows = SHADOWS_ORIGINAL;
         } else if (strcasecmp(key, PREF_DOUBLE_CLICK) == 0) {
             int dclick = atoi(value);
             if (dclick >= 0 && dclick <= USHRT_MAX)
@@ -267,6 +282,10 @@ int16_t LoadPrefs(void) {
                 gShockPrefs.controllerAimingSpeed = cas;
         } else if (strcasecmp(key, VITA_CURSOR) == 0) {
             gShockPrefs.showCursor = is_true(value);
+        } else if (strcasecmp(key, PREF_PROFILE) == 0) {
+            gShockPrefs.profChecks = strcasecmp(value, "checks") == 0;
+        } else if (strcasecmp(key, PREF_PROFILE_VARIANTS) == 0) {
+            gShockPrefs.profAlternate = strcasecmp(value, "alternate") == 0;
         }
     }
 
@@ -309,6 +328,8 @@ int16_t SavePrefs(void) {
     at += snprintf(text + at, sizeof(text) - at, "%s = %s\n", PREF_ONSCR_HELP, gShockPrefs.goOnScreenHelp ? "yes" : "no");
     at += snprintf(text + at, sizeof(text) - at, "%s = %s\n", PREF_POPUP_CURSORS, popup_cursors ? "yes" : "no");
     at += snprintf(text + at, sizeof(text) - at, "%s = %d\n", PREF_GAMMA, gShockPrefs.doGamma);
+    at += snprintf(text + at, sizeof(text) - at, "%s = %s\n", PREF_SHADOWS,
+                   gShockPrefs.doShadows == SHADOWS_ORIGINAL ? "original" : "smooth");
     at += snprintf(text + at, sizeof(text) - at, "%s = %d\n", PREF_DOUBLE_CLICK, gShockPrefs.goDoubleClick);
     at += snprintf(text + at, sizeof(text) - at, "%s = %d\n", PREF_MSG_LENGTH, gShockPrefs.goMsgLength);
     at += snprintf(text + at, sizeof(text) - at, "%s = %d\n", PREF_ALOG_SETTING, audiolog_setting);
@@ -320,6 +341,9 @@ int16_t SavePrefs(void) {
     at += snprintf(text + at, sizeof(text) - at, "%s = %d\n", VITA_GYRO_SPEED, gShockPrefs.gyroAimingSpeed);
     at += snprintf(text + at, sizeof(text) - at, "%s = %d\n", VITA_CONTROLLER_SPEED, gShockPrefs.controllerAimingSpeed);
     at += snprintf(text + at, sizeof(text) - at, "%s = %s\n", VITA_CURSOR, gShockPrefs.showCursor ? "yes" : "no");
+    at += snprintf(text + at, sizeof(text) - at, "%s = %s\n", PREF_PROFILE, gShockPrefs.profChecks ? "checks" : "timings");
+    at += snprintf(text + at, sizeof(text) - at, "%s = %s\n", PREF_PROFILE_VARIANTS,
+                   gShockPrefs.profAlternate ? "alternate" : "one");
     if (at >= sizeof(text)) // (never: the text is under half of that)
         at = sizeof(text) - 1;
     if (strcmp(text, written) == 0)
