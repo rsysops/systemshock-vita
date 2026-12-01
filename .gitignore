@@ -1,6 +1,5 @@
 build
 build-profile
-build-profile-checks
 # the profiler's captures, dropped there to be read and not kept
 docs/profiles-*/
 # Prerequisites
@@ -49,3 +48,6 @@ src/Libraries/CMakeFiles
 # Save files
 CurrentGame.dat
 savgam*.dat
+
+# Local settings of the vita-testing skill (IP, paths)
+.claude/vita-testing.md
