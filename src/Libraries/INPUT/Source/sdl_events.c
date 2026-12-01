@@ -1223,8 +1223,47 @@ void HandleControllerButtonEvent(SDL_ControllerButtonEvent button)
     }
 }
 
+// The system keyboard doesn't take the touch panels from the game: a key
+// tapped on it was also a tap on what lies under it (a save slot, which then
+// got the save). So a finger that touches while the keyboard is open is the
+// keyboard's, to its release, even once the keyboard has closed (the finger on
+// its Enter). A finger already down when it opened ends as usual.
+#define IME_FINGERS_MAX 10
+static struct {
+    SDL_TouchID touch;
+    SDL_FingerID finger;
+} ime_fingers[IME_FINGERS_MAX];
+static int ime_finger_count;
+
+static bool KeyboardTakesTouch(const SDL_TouchFingerEvent *event)
+{
+    int i;
+
+    for (i = 0; i < ime_finger_count; i++) {
+        if (ime_fingers[i].touch == event->touchId && ime_fingers[i].finger == event->fingerId) {
+            if (event->type == SDL_FINGERUP)
+                ime_fingers[i] = ime_fingers[--ime_finger_count];
+            return true;
+        }
+    }
+    if (!vita_ime_open)
+        return false;
+    if (event->type == SDL_FINGERDOWN) {
+        if (ime_finger_count < IME_FINGERS_MAX) {
+            ime_fingers[ime_finger_count].touch = event->touchId;
+            ime_fingers[ime_finger_count].finger = event->fingerId;
+            ime_finger_count++;
+        }
+        return true;
+    }
+    return event->type == SDL_FINGERMOTION;
+}
+
 void HandleTouchEvent(SDL_TouchFingerEvent event)
 {
+    if (KeyboardTakesTouch(&event))
+        return;
+
     // SDL2's Vita touch backend has changed the numeric ID assigned to the front panel
     // across versions (0, then 1+); look it up by device index instead of hardcoding it,
     // since front is always registered as touch device index 0.
