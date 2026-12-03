@@ -1359,6 +1359,14 @@ errtype load_savegame_names(void) {
 
         if (access(save_game_name, F_OK) != -1) {
             file = ResOpenFile(save_game_name);
+            if (file < 0) {
+                // There but unreadable (not a resource file, no free file
+                // number...): a bad slot, not an empty one. Nothing to read,
+                // and nothing to close: a negative number isn't a file's, and
+                // ids still in use would be another file's.
+                sprintf(comments[i], "<< %s >>", get_temp_string(REF_STR_BadVersion));
+                continue;
+            }
             if (ResInUse(OLD_SAVE_GAME_ID_BASE)) {
                 strcpy(comments[i], "<< BAD VERSION >>");
             } else {

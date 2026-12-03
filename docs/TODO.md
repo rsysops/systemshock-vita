@@ -22,7 +22,7 @@ Features:
 Fixes:
 * Audio mixing
 * Crash when hibernated Vita?
-* Seen with a resource trace (2026-12-03): load_savegame_names() calls ResCloseFile() even when ResOpenFile() failed (a negative number, read out of bounds); splshpal.res is never closed (one number held for good)
+* Seen with a resource trace (2026-12-03): splshpal.res is never closed (one number held for good)
 * In-game menu: after paging with L / R through Load or Save, its title ("Select game to load.", "Select which slot to save game into.") stays drawn over the next pages and the main list, until the menu is closed; the Load page reached with L shows no title
 * Start room (save 1, at=1:26.5,21.9 heading 184): walking forward about one square (to y=20.96) turns the view to the ceiling; walking back levels it at once. Seen only with vitactl's input (2026-11-29): check by hand whether the original game does the same
 
