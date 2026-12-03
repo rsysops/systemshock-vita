@@ -85,15 +85,28 @@ listed in [Not covered here](#not-covered-here) and not repeated.
   Variants stays on **1 only** unless a test says otherwise.
 - **Moving.** Menus are moved with the D-pad (× select, ○ back, L / R
   change page, START close), which is steadier than touch for automation.
-  Quit the game with `$VITACTL kill`; if it doesn't close it, press PS
-  and close it from its LiveArea page.
+  In the game:
+  - the left stick walks and strafes; the right stick moves the cursor,
+    and turns the view once D-pad ↓ has switched to free look (↓ again
+    switches back);
+  - □ picks up the item under the cursor, if it is in reach;
+  - the full screen view: touch the icon at the top of the left column
+    (about 38,145), and again to go back;
+  - START skips the credits (× and ○ don't); × skips the intro.
+- **Quitting.** Press PS, then peel the game's LiveArea page off from its
+  top-right corner (`$VITACTL swipe 885 60 300 450 600`). Not with
+  `$VITACTL kill`: on 2026-12-03 (VitaSync build 126) it crashed the Vita,
+  which rebooted (sync-vita's TODO). The files a test reads can be pulled
+  while the game runs.
 
 ## The test saves
 
 Places are reached by loading a save made once by the user and only ever
 loaded by the tests. Slot 8 is the save tests' scratch slot: they may
 overwrite it, and they write to no other. To make a save, play to the
-place, then Save from the in-game menu under the name given. With the
+place, then Save from the in-game menu into the slot given. The tests go
+by slot number: the names in the table are only labels, and a save kept
+under the keyboard's own `Save N (floor)` does as well. With the
 profile build, the log's `at=level:x,y,z@heading` field
 ([PROFILING.md](PROFILING.md), "The HUD and loading") says where the
 player stood.
@@ -123,7 +136,8 @@ next):
 4. O1, O2: the in-game menu.
 5. S2, S3: saving to slot 8 and loading it back.
 6. R1, then R7 for two minutes (Profiler on Checks).
-7. P1 for one minute (Profiler on Timings).
+7. P1, the first row of the [P table](#p-speed-and-smoothness), for one
+   minute (Profiler on Timings).
 8. A1 (load `TEST log`).
 9. F2: back to the main menu, the intro again.
 
@@ -146,7 +160,8 @@ Commits: 7f61c08a, 2a521899, 7fee0575, 23a36c12.
   - on a first launch, the intro plays: no main menu flashes before it
     and no tap reaches it;
   - after the intro, or on a later launch, the main menu shows, with
-    Introduction, New Game, Credits and Continue.
+    Play Intro, New Game, Credits and Continue (about 20 s after the
+    touch on the bubble: the title picture stays up a while).
 - **Record:** the shots, the length of the start (`analyze`), anything
   drawn wrong.
 
@@ -166,8 +181,8 @@ e74fd584, 68e65aef, 4106d50a; 50e6db2a, 07d70cc1; the smooth shadows
 (e0c00843 to 7be370f8).
 
 - **Do:**
-  - Profile build: launch, wait for the main menu, quit, pull
-    `profile.txt` and `gpu.txt`.
+  - Profile build: launch, wait for the main menu, pull `profile.txt`
+    and `gpu.txt` (no need to quit).
   - Game build: launch, play a minute, quit, `$VITACTL stat
     ux0:data/systemshock/gpu.txt`.
 - **Pass:**
@@ -349,9 +364,13 @@ Commits: cb3df98f, 0bd6d871, 68d990dc.
 - **Pass:**
   - confirming the keyboard neither reopens it nor starts the game;
   - the focus stays on Name after typing;
-  - back on the screen, the difficulties are at their defaults;
-  - the keyboard opens on the last name typed (`Tester`), and the name
-    shows once, with no letters drawn over others.
+  - back on the screen, the focus is on Name again, not on the difficulty
+    left last time; the difficulties keep the values set (the game resets
+    them only when it sets up the main menu, at launch and back from a
+    game, as the original does);
+  - the keyboard opens on the last name typed, in small letters
+    (`tester`: the game keeps a name's letters small and draws them as
+    capitals), and the name shows once, with no letters drawn over others.
 - **Record:** the shots.
 
 ### N4. Name rules (auto)
@@ -385,7 +404,7 @@ Commit: f2b82d65.
 
 Commit: 23a36c12.
 
-- **Do:** from the main menu, Introduction; skip it after ten seconds.
+- **Do:** from the main menu, Play Intro; skip it after ten seconds.
   Five times. Record the fifth (`--audio`).
 - **Pass:** no crash, no freeze; the sound is in time with the picture;
   each skip is back on the main menu in under two seconds.
@@ -405,7 +424,9 @@ Commits: c10bc753, 94e3c1e5, 24ed5a56.
   - buttons are the same size on every page and sit on the panel's grid;
   - each page opens with the focus on its top-left item, drawn lighter
     green; a grabbed bar turns yellow-green and ← / → move it;
-  - the hint at the top left reads "△ Help □ Music (SELECT) Info".
+  - the hint at the top left of the view reads "△ Help □ Music (SELECT)
+    Info". On the profile build its overlay covers the text: only the
+    hint's green outline shows, which is enough there.
 - **Record:** the shots.
 
 ### O2. Back, close and pages (auto)
@@ -418,8 +439,9 @@ Commits: d54bbf97, 94e3c1e5, 20c10327.
   - ○ goes back one screen with the focus on the entry it came from; ○
     on the main list closes the menu;
   - there is no Return button anywhere;
-  - L / R go through Save, Load, Audio, Input and Options, and wrap
-    (Save is skipped where the game can't be saved);
+  - L / R go through Save, Load, Audio, Input and Options, then Profiler
+    on the profile build, and wrap (Save is skipped where the game can't
+    be saved);
   - START on a question closes the whole menu, with nothing loaded.
 - **Record:** the shots.
 
@@ -570,11 +592,18 @@ Commit: 2013efb7.
 
 Commits: bc59a4cd, 34e9af3e.
 
-- **Do:** load `TEST start`, walk a few steps, pick something up. Save to
-  slot 8 with a recording running (`record 6 ... &`). Walk away, then Load
-  slot 8, Yes, with a recording. `analyze` both.
+- **Do:** load `TEST start`, walk a few steps, pick something up (□, the
+  cursor on an item in reach). Save to slot 8 with a recording running
+  (`record 6 ... &`). Walk away, then Load slot 8, Yes, with a recording.
+  `analyze` both, and read each freeze's `spike` line in `profile.txt`.
 - **Pass:**
-  - the save's freeze lasts about one second (9 to 12 s before);
+  - the save's freeze lasts about one second (it took 9 to 12 s before
+    these commits): 0.88 to 1.16 s on 2026-12-03, three saves each on
+    f92c9072 and the build before it, just after loading `TEST start`.
+    It varies with the game's state, through the line's `respack`: the
+    first save after a load is the slowest, and after a longer session
+    one took 1.54 s (`respack=577`). A longer one is judged against the
+    build before the change, at the same spot;
   - the load is about 0.7 s;
   - the loaded game is the saved one: place, inventory, health;
   - no `savgam07.dat.tmp` or `.new` is left (`$VITACTL ls
@@ -659,8 +688,12 @@ Commits: 6197aae3, 29cac4eb.
 
 - **Do:** Log autoplay on, Messages on Both. Load `TEST log`, walk to the
   message, recording. Then load it again with Log autoplay off.
-- **Pass:** on: the message plays as it arrives, voice and text;
-  off: it waits behind the sender's face in the MFD, as in the original.
+- **Pass:** on: the message plays as it arrives, voice and text (the
+  music stops for it, `music=0%`);
+  off: it doesn't play, as in the original: "You have new mail." shows
+  and the E icon flashes at the right edge, with no voice and the music
+  going on; the MFDs may stay as they were (the sender's face goes to an
+  MFD slot that isn't necessarily on screen).
 - **Record:** `analyze` of the first, the shots.
 
 ### A2. A log, from start to end (semi)
@@ -791,14 +824,14 @@ smooth shadows.
 - **Do:** with `profile.txt` and `gpudumps/` cleared, Profile on Checks:
   two minutes in `TEST start` (walking, opening the menu), one in `TEST
   hallway`, and one each in `TEST bridge` and `TEST cyber` if time
-  allows. Quit, pull `profile.txt` and `gpudumps/`. Make pictures of a
+  allows. Pull `profile.txt` and `gpudumps/`. Make pictures of a
   dump: `python3 -I docs/shadows_preview.py "$DEST/gpudumps/NN"`.
 - **Pass** (the last line's totals; [PROFILING.md](PROFILING.md), "The
   self-checks' results"):
   - `check=0/n` and `leaks=0`;
   - `hudcheck=0/n`, `hudzero=0/n`;
   - `sidecheck=a/0/c`, with `a` most of `c` in the station;
-  - `gpudiff` a few percent;
+  - `gpudiff` a few percent (7 to 9 % in `TEST start` on 2026-12-03);
   - `gpufallbacks=0`, `logdrop=0`;
   - each dump's `NN-info.txt` says `mismatch=0`.
 - **Record:** the totals, the dumps' pictures.
@@ -887,7 +920,8 @@ Commits: 26b48072, 397e3ab6.
 Commits: cfab535a, 3e7221ee, 7f61c08a.
 
 - **Do:** ten times: main menu → Continue → in the game → menu, Quit →
-  main menu → Introduction, skipped. Record the last round.
+  main menu → Play Intro, skipped. Continue opens the save list: load
+  slot 1. Record the last round (30 s covers it).
 - **Pass:** no crash, no frozen or torn frame at any switch.
 - **Record:** `analyze` of the last round.
 
@@ -895,7 +929,13 @@ Commits: cfab535a, 3e7221ee, 7f61c08a.
 
 - **With Checks on:** a hitch about three times a second (the checked
   frames, 68 to 110 ms), `fps` reading 61 to 63, `gpudiff` of a few
-  percent. Stutters are judged with Timings, by the `spike` lines.
+  percent (7 to 9 % in the start room). Stutters are judged with Timings,
+  by the `spike` lines.
+- **Starting the intro:** the main menu stays still and silent for about
+  4.2 s before Play Intro starts (`resload` in the `spike` line), every
+  time; × pressed then is lost.
+- **The profile build's overlay** covers the top of the screen: the
+  menu's hint (O1) among others.
 - **The heavy places:** 48 to 57 fps at level 1 square 18,23 facing north
   and at 14,30; about 51 to 54 in front of the medical bulkhead, the door
   open; about 57 on level 3. Those are the places' own weight
