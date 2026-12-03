@@ -87,7 +87,7 @@ uchar play_intro_anim;
 uchar save_game_exists = FALSE;
 SetupMode setup_mode;
 SetupMode last_setup_mode;
-int intro_num;
+int intro_num;  // the menu's resource files: 0 when not open (see setup_exit())
 int splash_num;
 int diff_sum = 0;
 bool do_fades = false;
@@ -932,15 +932,18 @@ errtype journey_continue_func(uchar draw_stuff) {
         Ref rid = REF_IMG_bmContinueScreen;
         int i = REFINDEX(rid);
         RefTable *rt = ResReadRefTable(REFID(rid));
-        // crashed here once during save loading on Vita
-        if (RefIndexValid(rt, i)) {
-            FrameDesc *f = RefLock(rid);
-            grs_bitmap bm = f->bm;
-            bm.h = 200; // SUPER HACK: resource reports 320
-            ss_bitmap(&bm, 0, 0);
-            RefUnlock(rid);
+        // NULL if intro.res isn't open (setup_exit() once closed it by its
+        // number): the slots without their background, not a crash
+        if (rt != NULL) {
+            if (RefIndexValid(rt, i)) {
+                FrameDesc *f = RefLock(rid);
+                grs_bitmap bm = f->bm;
+                bm.h = 200; // SUPER HACK: resource reports 320
+                ss_bitmap(&bm, 0, 0);
+                RefUnlock(rid);
+            }
+            ResFreeRefTable(rt);
         }
-        ResFreeRefTable(rt);
 
         setup_mode = SETUP_CONTINUE;
         draw_savegame_names();
@@ -1653,8 +1656,17 @@ void setup_start(void) {
 }
 
 void setup_exit(void) {
-    ResCloseFile(intro_num);
-    ResCloseFile(splash_num);
+    // Each closed once, then forgotten. splash.res is opened only at launch,
+    // and a resource file's number goes to the next file opened: closed again
+    // at a later exit, it was whichever file had it since. Once the game's
+    // handart.res, whose own close later took intro.res, and Continue then
+    // read its screen from a closed file (a crash, C2-12828-1).
+    if (intro_num > 0)
+        ResCloseFile(intro_num);
+    intro_num = 0;
+    if (splash_num > 0)
+        ResCloseFile(splash_num);
+    splash_num = 0;
 
     // must get rid of mouse - to maintain hidden mouse after loop
     if (!direct_into_cutscene)
