@@ -46,9 +46,9 @@ The last run each test passed in, filled in after each run (see
 | U6 | 2026-12-05 | d19a1e84 | profile |
 | I1 | 2026-12-05 | d19a1e84 | profile |
 | I2 | 2026-12-05 | d19a1e84 | profile |
-| I3 | — | — | — |
+| I3 | 2026-12-05 | d19a1e84 | profile |
 | I4 | 2026-12-05 | d19a1e84 | profile |
-| I5 | — | — | — |
+| I5 | 2026-12-05 | d19a1e84 | profile |
 | N1 | 2026-12-05 | d19a1e84 | profile |
 | N2 | 2026-12-05 | d19a1e84 | profile |
 | N3 | 2026-12-05 | d19a1e84 | profile |
@@ -76,10 +76,10 @@ The last run each test passed in, filled in after each run (see
 | S7 | 2026-12-05 | b253b569 | game |
 | S8 | — | — | — |
 | A1 | 2026-12-05 | d19a1e84 | profile |
-| A2 | — | — | — |
+| A2 | 2026-12-05 | d19a1e84 | profile |
 | A3 | 2026-12-05 | d19a1e84 | profile |
 | A4 | — | — | — |
-| A5 | — | — | — |
+| A5 | 2026-12-05 | d19a1e84 | profile |
 | R1 | 2026-12-05 | d19a1e84 | profile |
 | R2 | — | — | — |
 | R3 | 2026-12-05 | d19a1e84 | profile |

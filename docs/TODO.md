@@ -35,11 +35,13 @@ Fixes:
 * Music off (2026-12-05): music = no survives a relaunch and the main menu is silent, but loading a save turns the music on again and writes music = yes to prefs.txt (the save's own music state?)
 * New Game screen (2026-12-05): a 19-letter name (the most the keyboard takes, e.g. 19 "A") is drawn past the Name field and off the screen's right edge
 * In-game menu (2026-12-05): after the help screen (△), the MFDs behind the menu stay blank until the menu is closed
+* In-game menu, bars (2026-12-05): check their steps. The Double-click bar can't be put back on its default by hand: from 21845, moved and brought back to the centre it read 20695, and seven presses right gave 55188. Its value follows the bar's pixels (sliderbase in wrapper.c), so the default may fall between two steps; see whether the other bars (gamma, volumes, look speeds) have the same gaps
 * Start room (save 1, at=1:26.5,21.9 heading 184): walking forward about one square (to y=20.96) turns the view to the ceiling; walking back levels it at once. Seen only with vitactl's input (2026-11-29): check by hand whether the original game does the same
 
 Performance:
 * Optional: FPS lock 30 option
 * Improve performance (GPU) (ongoing)
+* A heavy place not in TESTING.md's list (2026-12-05, `TEST log`): level 1 at about 20.8,19.3 facing north (at=1:20.79,19.25,47@0), by the first keypad door: 39 to 45 fps, render3d 17-19 ms, traverse 11-12 ms, gpupolys 49-69. Slower than the listed heavy places (48 to 57 fps): measure it, then list it as normal or work on it
 
 User interface:
 * Optional: "Double-click to..."
