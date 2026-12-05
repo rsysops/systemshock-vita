@@ -453,10 +453,12 @@ Commits: cb3df98f, 0bd6d871, 68d990dc.
 
 Commit: 68d990dc.
 
-- **Do:** on the New Game keyboard, type 25 letters, confirm. Then clear
-  the name, confirm.
-- **Pass:** the name stops at 19 characters and draws inside its field;
-  an empty name reopens the keyboard.
+- **Do:** on the New Game keyboard, type 15 "a", confirm. Then × on Name,
+  clear the name with the keyboard's backspace, confirm.
+- **Pass:** the keyboard stops at 10 characters; the 10 "A" draw to the
+  field's right end (the last one's tip touches its frame: 10 is the
+  limit chosen, wider letters such as W or M may pass the frame); an
+  empty name reopens the keyboard.
 - **Record:** the shots.
 
 ### N5. START starts the game (auto)
