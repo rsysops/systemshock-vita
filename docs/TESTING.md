@@ -52,7 +52,7 @@ The last run each test passed in, filled in after each run (see
 | N1 | 2026-12-05 | d19a1e84 | profile |
 | N2 | 2026-12-05 | d19a1e84 | profile |
 | N3 | 2026-12-05 | d19a1e84 | profile |
-| N4 | — | — | — |
+| N4 | 2026-12-05 | 7e4c63d1 | profile |
 | N5 | 2026-12-05 | d19a1e84 | profile |
 | N6 | 2026-12-05 | d19a1e84 | profile |
 | N7 | 2026-12-05 | d19a1e84 | profile |
@@ -451,7 +451,7 @@ Commits: cb3df98f, 0bd6d871, 68d990dc.
 
 ### N4. Name rules (auto)
 
-Commit: 68d990dc.
+Commits: 68d990dc, 7e4c63d1.
 
 - **Do:** on the New Game keyboard, type 15 "a", confirm. Then × on Name,
   clear the name with the keyboard's backspace, confirm.
