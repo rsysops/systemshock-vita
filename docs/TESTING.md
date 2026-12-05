@@ -61,7 +61,7 @@ The last run each test passed in, filled in after each run (see
 | O3 | 2026-12-05 | d19a1e84 | profile |
 | O4 | 2026-12-05 | d19a1e84 | profile |
 | O5 | 2026-12-05 | d19a1e84 | profile |
-| O6 | — | — | — |
+| O6 | 2026-12-05 | a86de52f | profile |
 | O7 | 2026-12-05 | d19a1e84 | profile |
 | O8 | 2026-12-05 | b8a0003b | profile |
 | O9 | 2026-12-05 | d19a1e84 | profile |
@@ -563,7 +563,7 @@ Commits: 97d524c4, a1122b3c.
 
 ### O6. French and German (auto)
 
-Commits: 1dce72c5, 80c56c56, a1122b3c, b44f6ef2.
+Commits: 1dce72c5, 80c56c56, a1122b3c, b44f6ef2, a86de52f.
 
 - **Do:** Options → Language → French. A shot of each menu page, the
   hint, the help screen, a SELECT description, Quit (answer No). Then
