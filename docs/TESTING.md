@@ -569,12 +569,15 @@ Commits: 1dce72c5, 80c56c56, a1122b3c, b44f6ef2.
   hint, the help screen, a SELECT description, Quit (answer No). Then
   German, the same. Then back to the language the user had.
 - **Pass:**
-  - every label is translated and fits its button; descriptions fit in
-    three lines;
-  - French: hint "Aide" / "Infos", "Lect. journ.", "Modèle Sauv.", Off /
+  - every label is translated and fits its button, clear of its
+    borders (in English too: "Menu Curs.", "Popup Curs.", "Log Auto");
+    descriptions fit in three lines;
+  - French: hint "Aide" / "Infos", "Curs. menu", "Lect. journ.",
+    "Modèle Sauv", Off /
     On as "Non" / "Oui", Quit asks "Quitter la partie ?", help "CONTINUER
     LE JEU";
-  - German: "Hilfe" / "Info", "Namensvorl.", Quit asks "Spiel beenden?",
+  - German: "Hilfe" / "Info", "Menüzeiger", "Popup-Info", "Auto-Logs",
+    "Sp.-Vorlage", Quit asks "Spiel beenden?",
     help "SPIEL FORTSETZEN".
 - **Record:** the shots; the language put back.
 
@@ -595,13 +598,13 @@ a959bd84.
 Commits: c7025f36, 98828677, a6b2adb8, 6197aae3, a76d4865.
 
 - **Do:** change these from their current values: the music off (□),
-  Popup cursors, Menu Cursor, Log autoplay. Quit, launch again, look at
+  Popup Curs., Menu Curs., Log Auto. Quit, launch again, look at
   each. Put each back, quit, launch, and look again.
 - **Pass:**
   - each one is as left after the relaunch, both times;
   - with the music off, the main menu and the game are silent after the
     relaunch;
-  - with Menu Cursor on, a cursor shows in the menus and the right stick
+  - with Menu Curs. on, a cursor shows in the menus and the right stick
     moves it; off, there is none, and touch still selects.
 - **Record:** the shots, and `prefs.txt` against `prefs-before.txt`.
 
@@ -764,8 +767,8 @@ Start the video with `--audio` for these.
 
 Commits: 6197aae3, 29cac4eb.
 
-- **Do:** Log autoplay on, Messages on Both. Load `TEST log`, walk to the
-  message, recording. Then load it again with Log autoplay off.
+- **Do:** Log Auto on, Messages on Both. Load `TEST log`, walk to the
+  message, recording. Then load it again with Log Auto off.
 - **Pass:** on: the message plays as it arrives, voice and text (the
   music stops for it, `music=0%`);
   off: it doesn't play, as in the original: "You have new mail." shows

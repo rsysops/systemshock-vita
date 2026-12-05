@@ -32,7 +32,6 @@ Fixes:
 * Crash when hibernated Vita?
 * Seen with a resource trace (2026-12-03): splshpal.res is never closed (one number held for good)
 * In-game menu: after paging with L / R through Load or Save, its title ("Select game to load.", "Select which slot to save game into.") stays drawn over the next pages and the main list, until the menu is closed; the Load page reached with L shows no title. Also without L / R (2026-12-05): × on a save slot, ○ on the keyboard, ○ again: "Type name for savegame and hit ENTER." stays over the main list and the Options page
-* In-game menu, Input page (2026-12-05): the 12-letter labels overflow their buttons in every language, their first letter on the button's left border ("Menu Cursor", "Popup Cursor", "Curseur menu", "Menü-Cursor"); wrapper.c's custom_strings says a button fits about 12 characters
 * In-game menu (2026-12-05): after the help screen (△), the MFDs behind the menu stay blank until the menu is closed
 * In-game menu, bars (2026-12-05): check their steps. The Double-click bar can't be put back on its default by hand: from 21845, moved and brought back to the centre it read 20695, and seven presses right gave 55188. Its value follows the bar's pixels (sliderbase in wrapper.c), so the default may fall between two steps; see whether the other bars (gamma, volumes, look speeds) have the same gaps
 * Profile build (2026-12-05): a `vitactl kill` loses profile.txt's last seconds (about 25 s of lines in U6), so a measurement ended that way comes up short: flush the log more often, or when the app is suspended or closed
@@ -47,5 +46,5 @@ Performance:
 User interface:
 * Optional: "Double-click to..."
 * Optional: Revoir l'écran d'aide / tuto
-* Main menu, Menu Cursor on (2026-12-05, O8): just after a launch no cursor shows, and the right stick alone doesn't bring it (two tries, 0.8 and 1 s); after a first touch it shows and the stick moves it, there and on the Continue list
-* Optional: with Menu Cursor off, a pointer move still moves the menu's focus to the button under the hidden pointer (opanel_hover in wrapper.c): ignore pointer moves while it is hidden? (vitactl's presses nudge the pointer, so its tests jump the focus; see sync-vita's TODO)
+* Main menu, Menu Curs. on (2026-12-05, O8): just after a launch no cursor shows, and the right stick alone doesn't bring it (two tries, 0.8 and 1 s); after a first touch it shows and the stick moves it, there and on the Continue list
+* Optional: with Menu Curs. off, a pointer move still moves the menu's focus to the button under the hidden pointer (opanel_hover in wrapper.c): ignore pointer moves while it is hidden? (vitactl's presses nudge the pointer, so its tests jump the focus; see sync-vita's TODO)

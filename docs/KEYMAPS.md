@@ -131,12 +131,12 @@ handled in `HandleControllerButtonEvent()` / `UpdateMenuStick()`
 | Toggle music | □ | `Z` | — | `F2` |
 | Show / hide the focused setting's description | SELECT | `Right Shift` | — | `F3` |
 | Retype the character name (New Game) | × on the Name row | `X` | `Enter` | — |
-| Move the cursor (only with **Input → Menu Cursor** enabled) | Right stick | `I` `J` `K` `L` | mouse | mouse |
+| Move the cursor (only with **Input → Menu Curs.** enabled) | Right stick | `I` `J` `K` `L` | mouse | mouse |
 
 - **Cursor**: hidden by default in menus (main menu, in-game options menu, help
   screen), and the right stick doesn't move it there, so it can't move the
   focus. Touch still focuses and selects the entry under the finger. In game
-  the cursor is unaffected. **Input → Menu Cursor → Enabled** shows it in
+  the cursor is unaffected. **Input → Menu Curs. → Enabled** shows it in
   menus again (`vita-cursor` in the prefs file; see `VitaMenuCursorHidden()` in
   `sdl_events.c`).
 - **Focus follows the cursor** (cursor enabled): moving the cursor (right stick

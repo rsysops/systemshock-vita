@@ -371,14 +371,17 @@ static struct {
     {REF_STR_GyroOff, {"Disabled", "D\x82sactiv\x82" "e", "Aus"}},
     {REF_STR_ControllerLookSpeed, {"Look Speed", "Vitesse vue", "Blicktempo"}},
     {REF_STR_GyroLookSpeed, {"Gyro Speed", "Vitesse gyro", "Gyro-Tempo"}},
-    {REF_STR_Cursor, {"Menu Cursor", "Curseur menu", "Men\x81-Cursor"}},
+    {REF_STR_Cursor, {"Menu Curs.", "Curs. menu", "Men\x81zeiger"}},
+    // the game's Popup Cursor, too wide in English and German (French has "Curseur")
+    {REF_STR_OptionsText + 0, {"Popup Curs.", "", "Popup-Info"}},
     // the message line of the confirmation before loading a save
     {REF_STR_LoadConfirm, {"Load this save?", "Charger cette sauvegarde ?", "Diesen Spielstand laden?"}},
     // and before quitting: an empty text is the game's own (in English, "Do you really want to exit?")
     {REF_STR_QuitConfirm, {"", "Quitter la partie ?", "Spiel beenden?"}},
-    // the buttons fit about 12 characters: the label isn't wrapped
-    {REF_STR_AutoplayLogs, {"Log autoplay", "Lect. journ.", "Log autoplay"}},
-    {REF_STR_SaveTemplate, {"Save Templ.", "Mod\x8a" "le Sauv.", "Namensvorl."}},
+    // a button's label fits 42 px of the small font (tinyTech, about 10 letters), measured
+    // with the font: it isn't wrapped, and a wider one reaches the button's border
+    {REF_STR_AutoplayLogs, {"Log Auto", "Lect. journ.", "Auto-Logs"}},
+    {REF_STR_SaveTemplate, {"Save Templ.", "Mod\x8a" "le Sauv", "Sp.-Vorlage"}},
     {REF_STR_Profiler, {"Profiler", "Profileur", "Profiler"}},
     {REF_STR_Profile, {"Profile", "Profil", "Profil"}},
     {REF_STR_ProfileTimings, {"Timings", "Temps", "Zeiten"}},
