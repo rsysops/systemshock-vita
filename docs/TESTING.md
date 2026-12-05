@@ -93,11 +93,13 @@ listed in [Not covered here](#not-covered-here) and not repeated.
   - the full screen view: touch the icon at the top of the left column
     (about 38,145), and again to go back;
   - START skips the credits (× and ○ don't); × skips the intro.
-- **Quitting.** Press PS, then peel the game's LiveArea page off from its
-  top-right corner (`$VITACTL swipe 885 60 300 450 600`). Not with
-  `$VITACTL kill`: on 2026-12-03 (VitaSync build 126) it crashed the Vita,
-  which rebooted (sync-vita's TODO). The files a test reads can be pulled
-  while the game runs.
+- **Quitting.** `$VITACTL kill`, from inside the game: it presses PS, then
+  peels the game's LiveArea page off from its top-right corner (the same as
+  `$VITACTL press PS`, then `$VITACTL swipe 885 60 300 450 600`). Checked
+  on 2026-12-05 from the paused in-game menu. Before sync-vita's commit
+  2636b7b, `kill` had the VitaSync plugin kill the process instead, which
+  crashed the Vita: with an older `vitactl.py`, do PS and the swipe by
+  hand. The files a test reads can be pulled while the game runs.
 
 ## The test saves
 
