@@ -37,10 +37,10 @@ The last run each test passed in, filled in after each run (see
 
 | test | last pass | commit | build |
 |---|---|---|---|
-| Quick pass | — | — | — |
-| U1 | — | — | — |
+| Quick pass | 2026-12-05 | d19a1e84 | profile |
+| U1 | 2026-12-05 | d19a1e84 | profile |
 | U2 | — | — | — |
-| U3 | — | — | — |
+| U3 | 2026-12-05 | d19a1e84 | profile |
 | U4 | — | — | — |
 | U5 | — | — | — |
 | U6 | — | — | — |
@@ -51,13 +51,13 @@ The last run each test passed in, filled in after each run (see
 | I5 | — | — | — |
 | N1 | — | — | — |
 | N2 | — | — | — |
-| N3 | — | — | — |
+| N3 | 2026-12-05 | d19a1e84 | profile |
 | N4 | — | — | — |
-| N5 | — | — | — |
+| N5 | 2026-12-05 | d19a1e84 | profile |
 | N6 | — | — | — |
 | N7 | — | — | — |
-| O1 | — | — | — |
-| O2 | — | — | — |
+| O1 | 2026-12-05 | d19a1e84 | profile |
+| O2 | 2026-12-05 | d19a1e84 | profile |
 | O3 | — | — | — |
 | O4 | — | — | — |
 | O5 | — | — | — |
@@ -68,27 +68,27 @@ The last run each test passed in, filled in after each run (see
 | O10 | — | — | — |
 | O11 | — | — | — |
 | S1 | — | — | — |
-| S2 | — | — | — |
-| S3 | — | — | — |
+| S2 | 2026-12-05 | d19a1e84 | profile |
+| S3 | 2026-12-05 | d19a1e84 | profile |
 | S4 | — | — | — |
 | S5 | — | — | — |
 | S6 | — | — | — |
 | S7 | — | — | — |
 | S8 | — | — | — |
-| A1 | — | — | — |
+| A1 | 2026-12-05 | d19a1e84 | profile |
 | A2 | — | — | — |
 | A3 | — | — | — |
 | A4 | — | — | — |
 | A5 | — | — | — |
-| R1 | — | — | — |
+| R1 | 2026-12-05 | d19a1e84 | profile |
 | R2 | — | — | — |
 | R3 | — | — | — |
 | R4 | — | — | — |
 | R5 | — | — | — |
 | R6 | — | — | — |
-| R7 | — | — | — |
+| R7 | 2026-12-05 | d19a1e84 | profile |
 | R8 | — | — | — |
-| P1 | — | — | — |
+| P1 | 2026-12-05 | d19a1e84 | profile |
 | P2 | — | — | — |
 | P3 | — | — | — |
 | P4 | — | — | — |
@@ -96,7 +96,7 @@ The last run each test passed in, filled in after each run (see
 | P6 | — | — | — |
 | P7 | — | — | — |
 | F1 | — | — | — |
-| F2 | — | — | — |
+| F2 | 2026-12-05 | d19a1e84 | profile |
 
 ## How to use it
 
