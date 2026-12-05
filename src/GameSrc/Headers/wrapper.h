@@ -68,6 +68,7 @@ void dclick_dealfunc(ushort bar);
 void recompute_audiolog_level(ushort vol);
 void recompute_digifx_level(ushort vol);
 void recompute_music_level(ushort vol);
+void load_music_level(ushort vol);
 
 void language_change(uchar lang);
 

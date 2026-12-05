@@ -2044,6 +2044,15 @@ void recompute_music_level(ushort vol) {
     MacTuneUpdateVolume();
 }
 
+// The music's volume from a loaded game. Unlike the bar's recompute_music_level, it
+// leaves on or off to the player (□ or the bar, kept in prefs.txt): the volume a save
+// holds is no choice, so a load neither turns the music on nor writes it to the prefs.
+void load_music_level(ushort vol) {
+    curr_vol_lev = QVAR_TO_VOLUME(vol);
+    music_on = gShockPrefs.soBackMusic && vol != 0;
+    MacTuneUpdateVolume();
+}
+
 void recompute_digifx_level(ushort vol) {
     sfx_on = (vol != 0);
     curr_sfx_vol = QVAR_TO_VOLUME(vol);
