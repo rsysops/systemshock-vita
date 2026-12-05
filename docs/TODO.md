@@ -9,10 +9,17 @@ Controls:
 * Option: Enable touchscreen = None, Front, Rear, Both
 * Cumulative jumps (like Mario), is this normal? (yes)
 * The game should use the vita code directly, not translating to a virtual keyboard first
+* Optional: SELECT's first press after a load only switches the inventory to its actives page, the second uses the drug (use_drug_hotkey, as the original's "o" key): use it at the first press?
 
 Documentation:
 * Bump to 1.0
 * Explain the changes from the parent project + screenshots in README
+* TESTING.md, found by the full run of 2026-12-05:
+  * S6 can't be done: the game has never allowed a save in cyberspace ("Cannot save games in cyberspace.", can_save_now() in wrapper.c), so the "Save N" without a floor can't be offered there. Rewrite or drop it
+  * `TEST bridge` loads with the bridge off: its "force bridge control" lever on the left wall (a double touch, one step forward) turns it on. R4 and P3 should say so, and how to get on it and under it
+  * `TEST level3` faces a dark corridor with an invisible mutant: R6 and P4 should say where the translucent things are and how to see them
+  * A4, P5 and P7 need a route from `TEST start` through doors into other music zones
+  * U5 and U6: the system box's OK takes × twice (the first only focuses it); a touch doesn't close it
 
 Features:
 * FOV
@@ -23,7 +30,11 @@ Fixes:
 * Audio mixing
 * Crash when hibernated Vita?
 * Seen with a resource trace (2026-12-03): splshpal.res is never closed (one number held for good)
-* In-game menu: after paging with L / R through Load or Save, its title ("Select game to load.", "Select which slot to save game into.") stays drawn over the next pages and the main list, until the menu is closed; the Load page reached with L shows no title
+* In-game menu: after paging with L / R through Load or Save, its title ("Select game to load.", "Select which slot to save game into.") stays drawn over the next pages and the main list, until the menu is closed; the Load page reached with L shows no title. Also without L / R (2026-12-05): × on a save slot, ○ on the keyboard, ○ again: "Type name for savegame and hit ENTER." stays over the main list and the Options page
+* In-game menu, Input page (2026-12-05): the 12-letter labels overflow their buttons in every language, their first letter on the button's left border ("Menu Cursor", "Popup Cursor", "Curseur menu", "Menü-Cursor"); wrapper.c's custom_strings says a button fits about 12 characters
+* Music off (2026-12-05): music = no survives a relaunch and the main menu is silent, but loading a save turns the music on again and writes music = yes to prefs.txt (the save's own music state?)
+* New Game screen (2026-12-05): a 19-letter name (the most the keyboard takes, e.g. 19 "A") is drawn past the Name field and off the screen's right edge
+* In-game menu (2026-12-05): after the help screen (△), the MFDs behind the menu stay blank until the menu is closed
 * Start room (save 1, at=1:26.5,21.9 heading 184): walking forward about one square (to y=20.96) turns the view to the ceiling; walking back levels it at once. Seen only with vitactl's input (2026-11-29): check by hand whether the original game does the same
 
 Performance:
