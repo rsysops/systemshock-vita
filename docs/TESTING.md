@@ -12,6 +12,7 @@ listed in [Not covered here](#not-covered-here) and not repeated.
 
 ## Contents
 
+- [Last passes](#last-passes)
 - [How to use it](#how-to-use-it)
 - [Before you start](#before-you-start)
 - [The test saves](#the-test-saves)
@@ -29,6 +30,74 @@ listed in [Not covered here](#not-covered-here) and not repeated.
 - [Which tests for which change](#which-tests-for-which-change)
 - [Not covered here](#not-covered-here)
 
+## Last passes
+
+The last run each test passed in, filled in after each run (see
+[How to use it](#how-to-use-it)). "—": no pass recorded yet.
+
+| test | last pass | commit | build |
+|---|---|---|---|
+| Quick pass | — | — | — |
+| U1 | — | — | — |
+| U2 | — | — | — |
+| U3 | — | — | — |
+| U4 | — | — | — |
+| U5 | — | — | — |
+| U6 | — | — | — |
+| I1 | — | — | — |
+| I2 | — | — | — |
+| I3 | — | — | — |
+| I4 | — | — | — |
+| I5 | — | — | — |
+| N1 | — | — | — |
+| N2 | — | — | — |
+| N3 | — | — | — |
+| N4 | — | — | — |
+| N5 | — | — | — |
+| N6 | — | — | — |
+| N7 | — | — | — |
+| O1 | — | — | — |
+| O2 | — | — | — |
+| O3 | — | — | — |
+| O4 | — | — | — |
+| O5 | — | — | — |
+| O6 | — | — | — |
+| O7 | — | — | — |
+| O8 | — | — | — |
+| O9 | — | — | — |
+| O10 | — | — | — |
+| O11 | — | — | — |
+| S1 | — | — | — |
+| S2 | — | — | — |
+| S3 | — | — | — |
+| S4 | — | — | — |
+| S5 | — | — | — |
+| S6 | — | — | — |
+| S7 | — | — | — |
+| S8 | — | — | — |
+| A1 | — | — | — |
+| A2 | — | — | — |
+| A3 | — | — | — |
+| A4 | — | — | — |
+| A5 | — | — | — |
+| R1 | — | — | — |
+| R2 | — | — | — |
+| R3 | — | — | — |
+| R4 | — | — | — |
+| R5 | — | — | — |
+| R6 | — | — | — |
+| R7 | — | — | — |
+| R8 | — | — | — |
+| P1 | — | — | — |
+| P2 | — | — | — |
+| P3 | — | — | — |
+| P4 | — | — | — |
+| P5 | — | — | — |
+| P6 | — | — | — |
+| P7 | — | — | — |
+| F1 | — | — | — |
+| F2 | — | — | — |
+
 ## How to use it
 
 - Each test has an ID (`S3`), a tag, the commits it covers, then **Do**
@@ -45,6 +114,11 @@ listed in [Not covered here](#not-covered-here) and not repeated.
 - A failed test is recorded and the run goes on with the next one. A crash,
   a freeze or an error dialog stops the run: take a shot, say what was
   being done, and show the user.
+- After a run, each test that passed gets the run's date, the short
+  commit the main menu showed and the build (game or profile) in
+  [Last passes](#last-passes). A failed or skipped test keeps its old row,
+  and a `-dirty` build doesn't count. The Quick pass row changes only when
+  all nine of its steps pass in one run, on the same build.
 - Claude runs it through the `vita-testing` skill: the project's facts
   (vitactl's path, the folders, what is never touched) are in
   `.claude/vita-testing.md`.
