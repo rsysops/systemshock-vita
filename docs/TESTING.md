@@ -89,7 +89,7 @@ The last run each test passed in, filled in after each run (see
 | R7 | 2026-12-05 | d19a1e84 | profile |
 | R8 | 2026-12-05 | d19a1e84 | profile |
 | P1 | 2026-12-05 | d19a1e84 | profile |
-| P2 | — | — | — |
+| P2 | 2026-12-06 | a86de52f | profile |
 | P3 | 2026-12-06 | a86de52f | profile |
 | P4 | 2026-12-06 | a86de52f | profile |
 | P5 | 2026-12-06 | a86de52f | profile |
@@ -190,7 +190,7 @@ player stood.
 | slot | name | where | used by |
 |---|---|---|---|
 | 1 | `TEST start` | Level 1, the start room just after a New Game, the briefcase in view. The room on the right is dark | R1, R2, R3, P1, P5, P7, I2, I5 |
-| 2 | `TEST hallway` | Level 1, in front of the bulkhead door of the medical room, the door open, looking down the hallway (about `at=1:18.0,22.07`). The heaviest place found on level 1 | P2, R7 |
+| 2 | `TEST hallway` | Level 1, in front of the bulkhead door of the medical room, the door open, looking down the hallway (about `at=1:17.9,21.1`, facing north). The heaviest place found on level 1 | P2, R7 |
 | 3 | `TEST grid` | In front of a grid puzzle panel, not solved, a logic probe in the inventory | F1 |
 | 4 | `TEST bridge` | Level 2, at the start of the force bridge (squares 23 to 26 across, 29 along) | R4, P3 |
 | 5 | `TEST cyber` | In front of a cyberspace terminal | R5, S6, P6 |
@@ -1013,7 +1013,7 @@ the change.
 | test | where | expected |
 |---|---|---|
 | P1 | `TEST start`, full screen, still | `fps=60.0`, `swapwait` > 0 |
-| P2 | `TEST hallway`, behind the bulkhead (about `18.7,23.28`), then in front, the door open | about 58 to 60, then about 51 to 54 fps |
+| P2 | `TEST hallway`, facing north (heading about 0), the bulkhead open (it stayed open on its own for minutes on 2026-12-06): where it loads (about `17.9,21.1`), at the door (about `17.8,21.9`), then behind it (about `18.7,23.3`, through the door); paneled, then full screen | about 58 to 60 fps all six (2026-12-06: 60.0 and 60.0 where it loads, 58.7 and 58.5 at the door, 58.6 and 60.0 behind) |
 | P3 | `TEST bridge`, on the bridge (about `24.5,29.5`, R4), then under it (about `25.7,29.7`, looking up); paneled, then full screen | 60 fps all four |
 | P4 | `TEST level3`, a minute walking back and forth along the corridor (x about 28 to 36.5, y 27.8; in free look, D-pad ↓, turn round at each end); paneled, then full screen | paneled 60 fps throughout; full screen median 60, the slowest second about 53 (dips walking east, toward the lit end) |
 
@@ -1099,9 +1099,10 @@ Commits: cfab535a, 3e7221ee, 7f61c08a.
   time; × pressed then is lost.
 - **The profile build's overlay** covers the top of the screen: the
   menu's hint (O1) among others.
-- **The heavy places:** 48 to 57 fps at level 1 square 18,23 facing north
-  and at 14,30; about 51 to 54 in front of the medical bulkhead, the door
-  open; about 57 on level 3. Those are the places' own weight
+- **The heavy places:** about 58 to 60 fps around the medical bulkhead
+  (level 1, squares 17 to 18, 21 to 23, facing north), the door open;
+  48 to 57 there and at 14,30 before 2026-12-06. About 57 on level 3, and
+  slower standing views there (TODO.md). Those are the places' own weight
   ([PERFORMANCE.md](PERFORMANCE.md), S11 and S13).
 - **Sound:** an audio log's voice starts 0.13 to 0.38 s late; about 8 ms
   the first time a music zone's score is read.
