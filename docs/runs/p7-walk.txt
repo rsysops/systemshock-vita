@@ -1,0 +1,17 @@
+# P7 (docs/TESTING.md): a walk from TEST start through the start room's
+# door, for `vitactl.py run`. Start just after loading TEST start (slot 1,
+# at=1:26.53,21.89 facing 184, free look off), paneled or full screen.
+press down                # free look on
+wait 300
+stick R 255 128 1760      # turn right about 176 degrees, to face north (+y)
+wait 300
+stick L 128 0 1100        # walk up to the door (about y 23.7)
+press down                # free look off, so a tap uses what it touches
+wait 300
+touch 480 220 80          # double-tap the door: it opens, and shuts again
+touch 480 220 80          # after a second or two
+wait 600
+press down                # free look on
+wait 200
+stick L 128 0 2500        # walk through, into the room north (about y 26.8)
+wait 1000

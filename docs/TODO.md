@@ -14,9 +14,7 @@ Controls:
 Documentation:
 * Bump to 1.0
 * Explain the changes from the parent project + screenshots in README
-* TESTING.md, found by the full run of 2026-12-05:
-  * A4, P5 and P7 need a route from `TEST start` through doors into other music zones
-  * P6 needs a lift to ride (a lift ride wasn't measured)
+* Add an in-game manual? Use an online guide if possible
 
 Features:
 * FOV

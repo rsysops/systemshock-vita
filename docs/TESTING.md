@@ -78,7 +78,7 @@ The last run each test passed in, filled in after each run (see
 | A1 | 2026-12-05 | d19a1e84 | profile |
 | A2 | 2026-12-05 | d19a1e84 | profile |
 | A3 | 2026-12-05 | d19a1e84 | profile |
-| A4 | — | — | — |
+| A4 | 2026-12-06 | a86de52f | profile |
 | A5 | 2026-12-05 | d19a1e84 | profile |
 | R1 | 2026-12-05 | d19a1e84 | profile |
 | R2 | — | — | — |
@@ -92,9 +92,9 @@ The last run each test passed in, filled in after each run (see
 | P2 | — | — | — |
 | P3 | 2026-12-06 | a86de52f | profile |
 | P4 | 2026-12-06 | a86de52f | profile |
-| P5 | — | — | — |
-| P6 | — | — | — |
-| P7 | — | — | — |
+| P5 | 2026-12-06 | a86de52f | profile |
+| P6 | 2026-12-06 | a86de52f | profile |
+| P7 | 2026-12-06 | a86de52f | profile |
 | F1 | 2026-12-05 | d19a1e84 | profile |
 | F2 | 2026-12-05 | d19a1e84 | profile |
 
@@ -189,7 +189,7 @@ player stood.
 
 | slot | name | where | used by |
 |---|---|---|---|
-| 1 | `TEST start` | Level 1, the start room just after a New Game, the briefcase in view. The room on the right is dark | R1, R2, R3, P1, I2, I5 |
+| 1 | `TEST start` | Level 1, the start room just after a New Game, the briefcase in view. The room on the right is dark | R1, R2, R3, P1, P5, P7, I2, I5 |
 | 2 | `TEST hallway` | Level 1, in front of the bulkhead door of the medical room, the door open, looking down the hallway (about `at=1:18.0,22.07`). The heaviest place found on level 1 | P2, R7 |
 | 3 | `TEST grid` | In front of a grid puzzle panel, not solved, a logic probe in the inventory | F1 |
 | 4 | `TEST bridge` | Level 2, at the start of the force bridge (squares 23 to 26 across, 29 along) | R4, P3 |
@@ -816,8 +816,36 @@ Commit: 65a33543.
 
 Commits: 6c75512f, 9d83adc1, 07d70cc1.
 
-- **Do:** from `TEST start`, walk through a few doors into other music
-  zones, for two minutes. Pull `profile.txt`.
+The level 1 music zone edge at hand is the lift's door, between squares
+15,36 and 15,37 (on level 2, 15,39 and 15,40). The test saves are at
+mission difficulty 1, where a bulkhead on the way to the lift stays
+locked: start a New Game instead, combat 0 and mission 0 (the name "test"
+is already filled in).
+
+The doors on the way open with a double-tap, free look off (D-pad ↓), and
+shut again after a second or two: free look back on and walk through at
+once. The route (`at=`, headings 0 = +y, 90 = +x):
+
+1. From the bed (`30.5,22.6`) walk west down into the start room, to about
+   `26.7,23.0`; its door is north (`26.7,23.7`).
+2. Through it, west to `20.5,25.5`, south round the console to
+   `20.5,22.6`, then `21.0,21.1` and `20.4,20.5`.
+3. Face about 237: the keypad on the left of the green door. Double-tap
+   the keypad (at mission 1, as in `TEST start`, that is what opens the
+   door; no code), turn right to about 282 and walk through, to
+   `18.3,20.9`.
+4. North: the bulkhead at `17.9,22.7`, then up the hallway along x 17.4
+   to `16.3,34.7`: a second bulkhead (the one locked at mission 1), to
+   `16.0,36.5`.
+5. The lift's orange door at `15.5,36.7`, into the lift (`15.3,37.7`).
+   Cross it out and in a few times: facing about 158 from inside,
+   double-tap, walk out a square and back.
+6. The lift's panel: face about 245, look down a little, double-tap it;
+   the floors show in the left MFD. Tap 2; on level 2 cross its door the
+   same way; back with 1.
+
+- **Do:** the route above, the crossings and the two rides (about five
+  minutes). Pull `profile.txt`.
 - **Pass:** no `spike` line at a zone's edge longer than about 15 ms;
   `mcb0=0`, `amask=60000`; `cutwait` under 1 ms.
 - **Record:** the longest spikes and where they were (`at=`).
@@ -1000,9 +1028,12 @@ Commits: 70d7763d, 4ee1af12, b2dfd4b8, the GPU steps, fc21dbb7, 60b02ca5,
 Commits: 65a33543, 9d9bc637, dc06bdf4, adb89bb4, 6c75512f, 9d83adc1,
 536b26d2, 45b0ac89.
 
-- **Do:** from `TEST start`, two minutes of play: walking, a door, a
-  fight if there is one, a click on an object in the view, a mail opened.
-  Pull `profile.txt`.
+- **Do:** load `TEST start`; two minutes of play: double-tap the
+  briefcase (a click on an object in the view); P7's walk through the
+  door; on along A4's route to the keypad door, where SHODAN's mail
+  arrives ("You have new mail."): show it with the MFD's DATA button (the
+  fifth); through the keypad door and the bulkhead, up the hallway. The
+  serv-bot there doesn't attack (combat 0). Pull `profile.txt`.
 - **Pass:** about one `spike` line a minute or fewer (0.6 at the last
   measure); none from a click, a mail or new art showing.
 - **Record:** spikes a minute, the three longest and what they name.
@@ -1013,19 +1044,26 @@ Commits: bc59a4cd, dc06bdf4.
 
 - **Do:** with recordings, `analyze` each freeze: New Game to the start
   room, a save (S3), a load (S3), into cyberspace and out by the exit
-  (`TEST cyber`, R5),
-  a lift ride if one is at hand.
+  (`TEST cyber`, R5), the lift to level 2 and back (A4's route; `record
+  15 … --before 2`, then tap the floor). The New Game's freeze hides
+  behind the help screen's still picture: take it from its `spike` line
+  (`frame=`), as for the others if a video is unclear.
 - **Pass:** about 0.85 s, 0.9 s, 0.7 s, 0.8 s in and 0.5 s out, and 0.4 to
   0.7 s.
 - **Record:** each time.
 
 ### P7. A walk on video (auto)
 
-- **Do:** `$VITACTL record 30 "$DEST/p7-walk.mkv" &` while `run` plays a
-  walk from `TEST start` through the first door (a file of `stick` and
-  `wait` lines). `analyze` it.
+- **Do:** load `TEST start`, then `$VITACTL record 30 "$DEST/p7-walk.mkv"
+  &` and at once `$VITACTL run docs/runs/p7-walk.txt` (through the start room's
+  door, about 8 s). `analyze` it. Paneled, then full screen (the icon at
+  the top of the left column, after the load).
 - **Pass:** about 60 frames a second at `--size 864x488` or `480x272`;
-  no freeze; no sudden change that isn't the game's.
+  no freeze; no sudden change that isn't the game's. In full screen the
+  view keeps drifting after the walk (the start room's tilt, TODO.md) and
+  the consoles' screens animate: `analyze` flags those as sudden changes,
+  and still stretches of 120 to 150 ms where the view stands still; the
+  log's seconds tell (`fps=60`, no `spike` line).
 - **Record:** `analyze`'s figures, the frames it flags.
 
 ## F: fixed bugs
