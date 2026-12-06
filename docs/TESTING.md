@@ -85,13 +85,13 @@ The last run each test passed in, filled in after each run (see
 | R3 | 2026-12-05 | d19a1e84 | profile |
 | R4 | 2026-12-06 | a86de52f | profile |
 | R5 | 2026-12-06 | a86de52f | profile |
-| R6 | — | — | — |
+| R6 | 2026-12-06 | a86de52f | profile |
 | R7 | 2026-12-05 | d19a1e84 | profile |
 | R8 | 2026-12-05 | d19a1e84 | profile |
 | P1 | 2026-12-05 | d19a1e84 | profile |
 | P2 | — | — | — |
 | P3 | 2026-12-06 | a86de52f | profile |
-| P4 | — | — | — |
+| P4 | 2026-12-06 | a86de52f | profile |
 | P5 | — | — | — |
 | P6 | — | — | — |
 | P7 | — | — | — |
@@ -194,7 +194,7 @@ player stood.
 | 3 | `TEST grid` | In front of a grid puzzle panel, not solved, a logic probe in the inventory | F1 |
 | 4 | `TEST bridge` | Level 2, at the start of the force bridge (squares 23 to 26 across, 29 along) | R4, P3 |
 | 5 | `TEST cyber` | In front of a cyberspace terminal | R5, S6, P6 |
-| 6 | `TEST level3` | Level 3, squares 27 to 29 / 32 to 36: translucent creatures and objects | R6, P4 |
+| 6 | `TEST level3` | Level 3, squares 27 to 29 / 32 to 36: a dark corridor (lit at its east end) with an invisible mutant | R6, P4 |
 | 7 | `TEST log` | Level 1, a few steps before SHODAN's message by the first keypad door (a new log not yet received), the data reader in the inventory | A1, A2 |
 | 8 | scratch | Overwritten by the S tests | S1 to S5 |
 
@@ -924,9 +924,20 @@ take it by hand.
 
 Commits: 07d70cc1, 14fd1682.
 
-- **Do:** load `TEST level3`; shots of the translucent things there.
-- **Pass:** they are see-through, tinted once, and not solid or doubled.
-- **Record:** the shots.
+The translucent thing at `TEST level3` is an invisible mutant (the log's
+`tlucbm` in `gpukinds=`; combat difficulty 0, so it doesn't attack). It
+wanders in the dark part of the corridor: ahead on arrival (facing west),
+later for example north of about `29.5,27.8`, or just ahead when turning
+west at the lit east end (about `35.5,27.8`). The background behind it is
+always pitch black there, so there is nothing to see through or tint
+(checked 2026-12-06, also in a recording by hand); only its label tells
+where it is.
+
+- **Do:** load `TEST level3`; shots with the mutant in view (`tlucbm` > 0
+  in the log), the cursor on it.
+- **Pass:** "INVISIBLE MUTANT" shows under the cursor, and nothing solid
+  or doubled is drawn where it stands.
+- **Record:** the shots and the `tlucbm` values.
 
 ### R7. The self-checks (auto, profile build, Checks)
 
@@ -976,7 +987,7 @@ the change.
 | P1 | `TEST start`, full screen, still | `fps=60.0`, `swapwait` > 0 |
 | P2 | `TEST hallway`, behind the bulkhead (about `18.7,23.28`), then in front, the door open | about 58 to 60, then about 51 to 54 fps |
 | P3 | `TEST bridge`, on the bridge (about `24.5,29.5`, R4), then under it (about `25.7,29.7`, looking up); paneled, then full screen | 60 fps all four |
-| P4 | `TEST level3`, walking through squares 27 to 29 / 32 to 36 | median about 57 fps, the slowest second about 48 |
+| P4 | `TEST level3`, a minute walking back and forth along the corridor (x about 28 to 36.5, y 27.8; in free look, D-pad ↓, turn round at each end); paneled, then full screen | paneled 60 fps throughout; full screen median 60, the slowest second about 53 (dips walking east, toward the lit end) |
 
 Commits: 70d7763d, 4ee1af12, b2dfd4b8, the GPU steps, fc21dbb7, 60b02ca5,
 50e6db2a, 07d70cc1, 42628ddc, the smooth shadows.

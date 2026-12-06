@@ -15,7 +15,6 @@ Documentation:
 * Bump to 1.0
 * Explain the changes from the parent project + screenshots in README
 * TESTING.md, found by the full run of 2026-12-05:
-  * `TEST level3` faces a dark corridor with an invisible mutant: R6 and P4 should say where the translucent things are and how to see them
   * A4, P5 and P7 need a route from `TEST start` through doors into other music zones
   * P6 needs a lift to ride (a lift ride wasn't measured)
 
@@ -38,6 +37,7 @@ Fixes:
 Performance:
 * Optional: FPS lock 30 option
 * Improve performance (GPU) (ongoing)
+* Heavy views at `TEST level3` (2026-12-06), standing: by the lift at about 37.7,26.6 facing 315°, 51 fps full screen (57 paneled), traverse 11.5 ms, render3d 17 ms; at about 29.5,27.8 facing east down the corridor with the view a little up (the ceiling lights), 42.7 fps paneled, traverse 16 ms, render3d 19 ms. Walking the corridor (P4) stays at 53 or more: measure these standing, then list them as normal or work on them
 * A heavy place not in TESTING.md's list (2026-12-05, `TEST log`): level 1 at about 20.8,19.3 facing north (at=1:20.79,19.25,47@0), by the first keypad door: 39 to 45 fps, render3d 17-19 ms, traverse 11-12 ms, gpupolys 49-69. Slower than the listed heavy places (48 to 57 fps): measure it, then list it as normal or work on it
 
 User interface:
