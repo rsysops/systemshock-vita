@@ -26,7 +26,9 @@ Fixes:
 * Crash when hibernated Vita?
 * Seen with a resource trace (2026-12-03): splshpal.res is never closed (one number held for good)
 * In-game menu, Save page (2026-12-06): after × on a slot then ○ on the keyboard, the line still says "Type name for savegame and hit ENTER." over the slots instead of "Select which slot to save game into." (it goes when the page is left)
+* Main menu (2026-12-06, F2): coming back from the game (menu, Quit, Yes), one frame shows the main menu half drawn: a black screen with only "PLAY INTRO". The setup loop (setup.c) clears the screen when its mode changes and calls `journey_draw(draw_stuff)` with `draw_stuff` TRUE, that is part 1: only line 0, without the background; the whole menu comes with a later `journey_draw(0)`. From the parent project (dfe27908c). Not seen after the intro or at launch
 * In-game menu (2026-12-05): after the help screen (△), the MFDs behind the menu stay blank until the menu is closed
+* In-game menu (2026-12-06): "PAUSED" goes from the view after SELECT's description is hidden, a gamma change or a language change, and stays gone until the menu is closed. wrapper.c redraws the view (`opanel_render_view()` for SELECT and the gamma bar, `render_run()` in `language_dealfunc()`) without setting `redraw_paused`, which `draw_pause_string()` (gameloop.c) waits for, as `opanel_show_help()` does
 * In-game menu, bars (2026-12-05): check their steps. The Double-click bar can't be put back on its default by hand: from 21845, moved and brought back to the centre it read 20695, and seven presses right gave 55188. Its value follows the bar's pixels (sliderbase in wrapper.c), so the default may fall between two steps; see whether the other bars (gamma, volumes, look speeds) have the same gaps
 
 Performance:

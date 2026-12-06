@@ -37,58 +37,58 @@ The last run each test passed in, filled in after each run (see
 
 | test | last pass | commit | build |
 |---|---|---|---|
-| Quick pass | 2026-12-05 | d19a1e84 | profile |
-| U1 | 2026-12-05 | d19a1e84 | profile |
+| Quick pass | 2026-12-06 | 779cdc28 | profile |
+| U1 | 2026-12-06 | 779cdc28 | profile |
 | U2 | 2026-12-05 | b253b569 | game |
-| U3 | 2026-12-05 | d19a1e84, b253b569 | profile, game |
+| U3 | 2026-12-06, 2026-12-05 | 779cdc28, b253b569 | profile, game |
 | U4 | 2026-12-05 | d19a1e84 | profile |
 | U5 | 2026-12-05 | b253b569 | game |
 | U6 | 2026-12-05 | d19a1e84 | profile |
 | I1 | 2026-12-05 | d19a1e84 | profile |
 | I2 | 2026-12-05 | d19a1e84 | profile |
 | I3 | 2026-12-05 | d19a1e84 | profile |
-| I4 | 2026-12-05 | d19a1e84 | profile |
+| I4 | 2026-12-06 | 779cdc28 | profile |
 | I5 | 2026-12-05 | d19a1e84 | profile |
 | N1 | 2026-12-05 | d19a1e84 | profile |
 | N2 | 2026-12-05 | d19a1e84 | profile |
-| N3 | 2026-12-05 | d19a1e84 | profile |
+| N3 | 2026-12-06 | 779cdc28 | profile |
 | N4 | 2026-12-05 | 7e4c63d1 | profile |
-| N5 | 2026-12-05 | d19a1e84 | profile |
+| N5 | 2026-12-06 | 779cdc28 | profile |
 | N6 | 2026-12-05 | d19a1e84 | profile |
 | N7 | 2026-12-05 | d19a1e84 | profile |
-| O1 | 2026-12-05 | d19a1e84 | profile |
-| O2 | 2026-12-05 | d19a1e84 | profile |
-| O3 | 2026-12-05 | d19a1e84 | profile |
-| O4 | 2026-12-05 | d19a1e84 | profile |
-| O5 | 2026-12-05 | d19a1e84 | profile |
-| O6 | 2026-12-05 | a86de52f | profile |
-| O7 | 2026-12-05 | d19a1e84 | profile |
-| O8 | 2026-12-05 | b8a0003b | profile |
-| O9 | 2026-12-05 | d19a1e84 | profile |
-| O10 | 2026-12-05 | d19a1e84 | profile |
+| O1 | 2026-12-06 | 779cdc28 | profile |
+| O2 | 2026-12-06 | 779cdc28 | profile |
+| O3 | 2026-12-06 | 779cdc28 | profile |
+| O4 | 2026-12-06 | 779cdc28 | profile |
+| O5 | 2026-12-06 | 779cdc28 | profile |
+| O6 | 2026-12-06 | 779cdc28 | profile |
+| O7 | 2026-12-06 | 779cdc28 | profile |
+| O8 | 2026-12-06 | 779cdc28 | profile |
+| O9 | 2026-12-06 | 779cdc28 | profile |
+| O10 | 2026-12-06 | 779cdc28 | profile |
 | O11 | 2026-12-05 | d19a1e84 | profile |
-| S1 | 2026-12-05 | d19a1e84 | profile |
-| S2 | 2026-12-05 | d19a1e84 | profile |
-| S3 | 2026-12-05 | d19a1e84 | profile |
+| S1 | 2026-12-06 | 779cdc28 | profile |
+| S2 | 2026-12-06 | 779cdc28 | profile |
+| S3 | 2026-12-06 | 779cdc28 | profile |
 | S4 | 2026-12-05 | d19a1e84 | profile |
-| S5 | 2026-12-05 | d19a1e84 | profile |
+| S5 | 2026-12-06 | 779cdc28 | profile |
 | S6 | 2026-12-06 | a86de52f | profile |
 | S7 | 2026-12-05 | b253b569 | game |
 | S8 | — | — | — |
-| A1 | 2026-12-05 | d19a1e84 | profile |
+| A1 | 2026-12-06 | 779cdc28 | profile |
 | A2 | 2026-12-05 | d19a1e84 | profile |
 | A3 | 2026-12-05 | d19a1e84 | profile |
 | A4 | 2026-12-06 | a86de52f | profile |
 | A5 | 2026-12-05 | d19a1e84 | profile |
-| R1 | 2026-12-05 | d19a1e84 | profile |
+| R1 | 2026-12-06 | 779cdc28 | profile |
 | R2 | — | — | — |
 | R3 | 2026-12-05 | d19a1e84 | profile |
 | R4 | 2026-12-06 | a86de52f | profile |
 | R5 | 2026-12-06 | a86de52f | profile |
 | R6 | 2026-12-06 | a86de52f | profile |
-| R7 | 2026-12-05 | d19a1e84 | profile |
+| R7 | 2026-12-06 | 779cdc28 | profile |
 | R8 | 2026-12-05 | d19a1e84 | profile |
-| P1 | 2026-12-05 | d19a1e84 | profile |
+| P1 | 2026-12-06 | 779cdc28 | profile |
 | P2 | 2026-12-06 | a86de52f | profile |
 | P3 | 2026-12-06 | a86de52f | profile |
 | P4 | 2026-12-06 | a86de52f | profile |
@@ -96,7 +96,7 @@ The last run each test passed in, filled in after each run (see
 | P6 | 2026-12-06 | a86de52f | profile |
 | P7 | 2026-12-06 | a86de52f | profile |
 | F1 | 2026-12-05 | d19a1e84 | profile |
-| F2 | 2026-12-05 | d19a1e84 | profile |
+| F2 | 2026-12-06 | 779cdc28 | profile |
 
 ## How to use it
 
