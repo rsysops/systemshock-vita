@@ -25,7 +25,7 @@ Fixes:
 * Audio mixing
 * Crash when hibernated Vita?
 * Seen with a resource trace (2026-12-03): splshpal.res is never closed (one number held for good)
-* In-game menu: after paging with L / R through Load or Save, its title ("Select game to load.", "Select which slot to save game into.") stays drawn over the next pages and the main list, until the menu is closed; the Load page reached with L or R shows no title (again with R from Profiler, 2026-12-06). Also without L / R (2026-12-05): × on a save slot, ○ on the keyboard, ○ again: "Type name for savegame and hit ENTER." stays over the main list and the Options page
+* In-game menu, Save page (2026-12-06): after × on a slot then ○ on the keyboard, the line still says "Type name for savegame and hit ENTER." over the slots instead of "Select which slot to save game into." (it goes when the page is left)
 * In-game menu (2026-12-05): after the help screen (△), the MFDs behind the menu stay blank until the menu is closed
 * In-game menu, bars (2026-12-05): check their steps. The Double-click bar can't be put back on its default by hand: from 21845, moved and brought back to the centre it read 20695, and seven presses right gave 55188. Its value follows the bar's pixels (sliderbase in wrapper.c), so the default may fall between two steps; see whether the other bars (gamma, volumes, look speeds) have the same gaps
 

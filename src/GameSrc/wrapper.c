@@ -170,7 +170,7 @@ static int opanel_save_armed_line = -1;    // save slot whose name keyboard was 
 static uchar opanel_tip_on = FALSE;        // SELECT (F3) turned settings' descriptions on (opanel_draw_hints)
 static uchar opanel_tip_drawn = FALSE;     // and one is on the screen, over the view
 
-static void opanel_screen_begin(void (*self)(void), void (*parent)(void), int page, uchar entry_button);
+static uchar opanel_screen_begin(void (*self)(void), void (*parent)(void), int page, uchar entry_button);
 static void opanel_go_back(void);
 static void opanel_draw_hints(void);
 void opanel_redraw(uchar back);
@@ -1115,8 +1115,13 @@ uchar can_save();
 static uchar can_save_now(uchar say);
 
 // Every screen init calls this right after clear_obuttons(): it records where Back goes
-// (parent, focusing entry_button there) and which page L/R switch from.
-static void opanel_screen_begin(void (*self)(void), void (*parent)(void), int page, uchar entry_button) {
+// (parent, focusing entry_button there) and which page L/R switch from. A screen other
+// than the last one starts with the message line clear (the last one's title or prompt
+// would stay over it), and TRUE says so; the same screen rebuilding itself keeps its
+// message, and a question (self NULL) gets its own from its caller.
+static uchar opanel_screen_begin(void (*self)(void), void (*parent)(void), int page, uchar entry_button) {
+    uchar entering = self != NULL && self != opanel_screen;
+
     // the same screen rebuilding itself (e.g. after a setting change) keeps its focus
     if (self != NULL && self == opanel_screen && opanel_queued_focus < 0)
         opanel_queued_focus = opanel_prev_focus;
@@ -1126,6 +1131,9 @@ static void opanel_screen_begin(void (*self)(void), void (*parent)(void), int pa
     opanel_page = page;
     opanel_entry_button = entry_button;
     opanel_verify_no = NULL;
+    if (entering)
+        message_info("");
+    return entering;
 }
 
 static uchar opanel_focusable(int b) {
@@ -1915,12 +1923,10 @@ void wrapper_pushbutton_func(uchar butid) {
     switch (butid) {
     case LOAD_BUTTON: // Load Game
         load_screen_init();
-        string_message_info(REF_STR_LoadSlot);
         break;
     case SAVE_BUTTON: // Save Game
         if (can_save()) {
             save_screen_init();
-            string_message_info(REF_STR_SaveSlot);
         } else
             wrapper_panel_close(FALSE);
         break;
@@ -1993,7 +1999,6 @@ void save_verify_pushbutton_handler(uchar butid) { do_savegame_guts(savegame_ver
 uchar save_verify_slorker(uchar butid) {
     strcpy(comments[savegame_verify], comments[NUM_SAVE_SLOTS]);
     opanel_go_back();
-    string_message_info(REF_STR_SaveSlot);
     return TRUE;
 }
 #pragma enable_message(202)
@@ -2395,7 +2400,6 @@ static void load_verify_yes(uchar butid) {
 // No: back to the slots, on the one chosen
 static uchar load_verify_no(uchar butid) {
     opanel_go_back();
-    string_message_info(REF_STR_LoadSlot);
     return TRUE;
 }
 
@@ -2410,7 +2414,8 @@ void load_screen_init(void) {
     extern uchar valid_save;
 
     clear_obuttons();
-    opanel_screen_begin(load_screen_init, wrapper_init, PAGE_LOAD, LOAD_BUTTON);
+    if (opanel_screen_begin(load_screen_init, wrapper_init, PAGE_LOAD, LOAD_BUTTON))
+        string_message_info(REF_STR_LoadSlot);
 
     textlist_init(0, *comments, NUM_SAVE_SLOTS, SAVE_COMMENT_LEN, FALSE, 0, valid_save, valid_save, REF_STR_UnusedSave,
                   BUTTON_COLOR, WHITE, BUTTON_COLOR + 2, 0, load_slot_chosen, NULL);
@@ -2474,7 +2479,8 @@ void save_screen_init(void) {
     extern uchar valid_save;
 
     clear_obuttons();
-    opanel_screen_begin(save_screen_init, wrapper_init, PAGE_SAVE, SAVE_BUTTON);
+    if (opanel_screen_begin(save_screen_init, wrapper_init, PAGE_SAVE, SAVE_BUTTON))
+        string_message_info(REF_STR_SaveSlot);
 
     textlist_init(0, *comments, NUM_SAVE_SLOTS, SAVE_COMMENT_LEN, TRUE, 0xFFFF, 0xFFFF, valid_save, REF_STR_UnusedSave,
                   BUTTON_COLOR, WHITE, BUTTON_COLOR + 2, REF_STR_EnterSaveString, save_dealfunc, NULL);
@@ -2681,7 +2687,6 @@ uchar saveload_hotkey_func(ushort keycode, uint32_t context, intptr_t data) {
     if ((!data) && (!can_save()))
         return (TRUE);
     wrapper_start(data ? load_screen_init : save_screen_init);
-    string_message_info(data ? REF_STR_LoadSlot : REF_STR_SaveSlot);
     return (TRUE);
 }
 
