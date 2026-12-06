@@ -72,7 +72,7 @@ The last run each test passed in, filled in after each run (see
 | S3 | 2026-12-05 | d19a1e84 | profile |
 | S4 | 2026-12-05 | d19a1e84 | profile |
 | S5 | 2026-12-05 | d19a1e84 | profile |
-| S6 | — | — | — |
+| S6 | 2026-12-06 | a86de52f | profile |
 | S7 | 2026-12-05 | b253b569 | game |
 | S8 | — | — | — |
 | A1 | 2026-12-05 | d19a1e84 | profile |
@@ -715,14 +715,23 @@ Commits: 94e3c1e5, 20c10327.
   No go back to the slots; Yes loads.
 - **Record:** the shots.
 
-### S6. A save in cyberspace (auto)
+### S6. No save in cyberspace (auto)
 
-Commits: 68d990dc, bc59a4cd.
+Commit: a959bd84.
 
-- **Do:** load `TEST cyber`, go into cyberspace, save to slot 8, then load
-  it.
-- **Pass:** the name offered is "Save N" with no floor; the load puts the
-  player back in cyberspace.
+The game has never saved in cyberspace; this checks that the menu says so
+and that L / R don't stop on a Save page it can't show.
+
+- **Do:** load `TEST cyber`, double-tap the terminal to go into
+  cyberspace. START, × on Save Game. START again, Load Game, then L and R.
+  ○ back to the main list.
+- **Pass:**
+  - × on Save Game closes the menu (as the original game does), and the
+    message line says "Cannot save games in cyberspace.";
+  - L from Load goes to the last page (Profiler in the profile build,
+    Options in the game build) and R from there back to Load: Save is
+    skipped, with no message;
+  - no save file changes (`$VITACTL ls`).
 - **Record:** the shots.
 
 ### S7. A stopped save is finished (by hand)
