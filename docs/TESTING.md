@@ -41,7 +41,7 @@ The last run each test passed in, filled in after each run (see
 | U1 | 2026-12-06 | 779cdc28 | profile |
 | U2 | 2026-12-05 | b253b569 | game |
 | U3 | 2026-12-06, 2026-12-05 | 779cdc28, b253b569 | profile, game |
-| U4 | 2026-12-05 | d19a1e84 | profile |
+| U4 | 2026-12-06 | 779cdc28 | profile |
 | U5 | 2026-12-05 | b253b569 | game |
 | U6 | 2026-12-05 | d19a1e84 | profile |
 | I1 | 2026-12-05 | d19a1e84 | profile |
