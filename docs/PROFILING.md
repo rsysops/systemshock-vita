@@ -115,17 +115,21 @@ commit `1eb33db0`.
 fps=62.8 frame=15.92/16.74ms music=14%
 input=0.2 sim=0.5 render3d=8.1 ui2d=0.0 present=6.9
 traverse=5.1 raster=2.4ms record=0.44ms cmds=131 batches=0 wait=0.0ms
-mode=1 var=1 checks=1 age=0s check=0/123 leaks=0 gpuwait=0.4ms gpucpu=0 gpudiff=59.9/1000
+mode=1 var=1 checks=1 check=0/123 leaks=0 gpuwait=0.4ms gpucpu=0 gpudiff=59.9/1000
 workers job=2/2% spin=98/98% sleep=0/0% lists=1.0 shared, 0.0 solo (0 calls)
 spikes=3 last=212.4ms t=412 (sndload 205.1)
 ```
 
-The figures of the first four lines are those of the second under way,
-so they jump when it starts again. Line 1 is the frame: rate, average
-and longest time, and the share of one core the music takes. Lines 2
+The figures of the first three lines, and line 4's `gpuwait` and
+`gpucpu`, are those of the last whole second, the same as the log's
+last `t=` line (before 2026-12-06 they were those of the second under
+way, and read `fps=0.0` or a wild `music=` just after it started
+again); they read 0 only in the session's first second. Line 1 is
+the frame: rate, average and longest time, and the share of one core
+the music takes. Lines 2
 and 3 are the phases of a frame, in ms. Line 4 says which screen is up
 (`mode`), which path is on (`var`), whether the self-checks run
-(`checks`), and how they are going.
+(`checks`), and how they are going, as they are now.
 The fields are the log's; only `gpudiff` is given per thousand pixels
 here.
 

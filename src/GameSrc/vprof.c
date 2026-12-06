@@ -120,6 +120,14 @@ static vprof_worker_share_t g_worker_share[VPROF_WORKERS];
 // The GPU's lists per frame in that window: cut by all the threads, by the
 // caller alone, and the calls in the latter
 static double g_lists_shared, g_lists_solo, g_lists_solo_calls;
+// The overlay's figures, of the last whole window as its log line gives
+// them: those of the window under way read 0 frames just after it starts
+static struct {
+    double fps, frame_avg, frame_max, music;
+    double input, sim, render3d, ui2d, present;
+    double traverse, raster, record, cmds, batches, wait;
+    double gpuwait, gpucpu;
+} g_shown;
 
 // Frames of the window longer than one, two, three and six screen refreshes
 static const SceInt64 SLOW_US[] = {20000, 34000, 50000, 100000};
@@ -966,6 +974,23 @@ static void vprof_window_flush(SceInt64 now) {
     g_lists_shared = (double)rastq_stats.gpu_lists_shared / g_frame_samples;
     g_lists_solo = (double)rastq_stats.gpu_lists_solo / g_frame_samples;
     g_lists_solo_calls = (double)rastq_stats.gpu_solo_calls / g_frame_samples;
+    g_shown.fps = fps;
+    g_shown.frame_avg = frame_avg;
+    g_shown.frame_max = frame_max;
+    g_shown.music = music_pct(now);
+    g_shown.input = frame_avg_ms(VPROF_INPUT, g_frame_samples);
+    g_shown.sim = frame_avg_ms(VPROF_SIM, g_frame_samples);
+    g_shown.render3d = frame_avg_ms(VPROF_RENDER3D, g_frame_samples);
+    g_shown.ui2d = frame_avg_ms(VPROF_UI2D, g_frame_samples);
+    g_shown.present = frame_avg_ms(VPROF_PRESENT, g_frame_samples);
+    g_shown.traverse = frame_avg_ms(VPROF_TRAVERSE, g_frame_samples);
+    g_shown.raster = frame_avg_ms(VPROF_RASTER, g_frame_samples);
+    g_shown.record = frame_avg_ms(VPROF_RECORD, g_frame_samples);
+    g_shown.cmds = (double)rastq_stats.cmds / g_frame_samples;
+    g_shown.batches = (double)rastq_stats.batches / g_frame_samples;
+    g_shown.wait = us_to_ms(rastq_stats.wait_us) / g_frame_samples;
+    g_shown.gpuwait = us_to_ms(rastq_stats.gpu_wait_us) / g_frame_samples;
+    g_shown.gpucpu = (double)rastq_stats.gpu_cpu_calls / g_frame_samples;
     g_prev_frame_avg_us = g_frame_total_us / g_frame_samples;
     snd_preload_stats(&snd_ready, &snd_total, &snd_decode_ms, &snd_bytes);
     resimage_stats(&img_ready, &img_wanted, &img_bytes, &img_ms);
@@ -1326,11 +1351,6 @@ void vprof_frame_end(void) {
 
 void vprof_overlay_draw(void) {
     char line[128];
-    double frame_avg, frame_max, fps;
-    double raster_calls_per_frame, raster_call_avg_ms;
-    int samples = g_frame_samples > 0 ? g_frame_samples : 1;
-    SceInt64 now = sceKernelGetProcessTimeWide();
-    SceInt64 window_age_us = now - g_window_start_us;
 
     if (g_pgf == NULL) {
         g_pgf = vita2d_load_default_pgf();
@@ -1339,43 +1359,24 @@ void vprof_overlay_draw(void) {
         return;
     }
 
-    frame_avg = us_to_ms(g_frame_total_us) / samples;
-    frame_max = us_to_ms(g_frame_max_us);
-    fps = frame_avg > 0.0 ? 1000.0 / frame_avg : 0.0;
-
-    snprintf(line, sizeof(line), "fps=%.1f frame=%.2f/%.2fms music=%.0f%%", fps, frame_avg, frame_max,
-             music_pct(now));
+    // lines 1 to 3 and line 4's GPU figures: of the last whole window
+    snprintf(line, sizeof(line), "fps=%.1f frame=%.2f/%.2fms music=%.0f%%", g_shown.fps, g_shown.frame_avg,
+             g_shown.frame_max, g_shown.music);
     vita2d_pgf_draw_text(g_pgf, 4, 16, 0xffffffff, 1.0f, line);
 
-    snprintf(line, sizeof(line),
-             "input=%.1f sim=%.1f render3d=%.1f ui2d=%.1f present=%.1f",
-             frame_avg_ms(VPROF_INPUT, samples),
-             frame_avg_ms(VPROF_SIM, samples),
-             frame_avg_ms(VPROF_RENDER3D, samples),
-             frame_avg_ms(VPROF_UI2D, samples),
-             frame_avg_ms(VPROF_PRESENT, samples));
+    snprintf(line, sizeof(line), "input=%.1f sim=%.1f render3d=%.1f ui2d=%.1f present=%.1f", g_shown.input,
+             g_shown.sim, g_shown.render3d, g_shown.ui2d, g_shown.present);
     vita2d_pgf_draw_text(g_pgf, 4, 32, 0xffffffff, 1.0f, line);
 
-    raster_calls_per_frame = (double)g_call_accum[VPROF_RASTER].calls / samples;
-    raster_call_avg_ms = us_to_ms(g_call_accum[VPROF_RASTER].total_us) /
-                          (g_call_accum[VPROF_RASTER].samples ? g_call_accum[VPROF_RASTER].samples : 1);
-
-    (void)raster_calls_per_frame;
     snprintf(line, sizeof(line), "traverse=%.1f raster=%.1fms record=%.2fms cmds=%.0f batches=%.0f wait=%.1fms",
-             frame_avg_ms(VPROF_TRAVERSE, samples),
-             frame_avg_ms(VPROF_RASTER, samples),
-             frame_avg_ms(VPROF_RECORD, samples),
-             (double)rastq_stats.cmds / samples,
-             (double)rastq_stats.batches / samples,
-             us_to_ms(rastq_stats.wait_us) / samples);
+             g_shown.traverse, g_shown.raster, g_shown.record, g_shown.cmds, g_shown.batches, g_shown.wait);
     vita2d_pgf_draw_text(g_pgf, 4, 48, 0xffffffff, 1.0f, line);
 
-    (void)raster_call_avg_ms;
+    // the screen, the path and the self-checks' running counts: as they are now
     snprintf(line, sizeof(line),
-             "mode=%d var=%d checks=%d age=%llds check=%u/%u leaks=%u gpuwait=%.1fms gpucpu=%.0f gpudiff=%.1f/1000",
-             _current_loop, vprof_variant, vprof_checks, (long long)(window_age_us / 1000000), rastq_stats.check_bad_rows,
-             rastq_stats.check_runs, rastq_stats.check_leak_rows, us_to_ms(rastq_stats.gpu_wait_us) / samples,
-             (double)rastq_stats.gpu_cpu_calls / samples,
+             "mode=%d var=%d checks=%d check=%u/%u leaks=%u gpuwait=%.1fms gpucpu=%.0f gpudiff=%.1f/1000",
+             _current_loop, vprof_variant, vprof_checks, rastq_stats.check_bad_rows, rastq_stats.check_runs,
+             rastq_stats.check_leak_rows, g_shown.gpuwait, g_shown.gpucpu,
              rastq_stats.gpu_check_pixels
                  ? 1000.0 * (double)rastq_stats.gpu_check_diff / (double)rastq_stats.gpu_check_pixels
                  : 0.0);
