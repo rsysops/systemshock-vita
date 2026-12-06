@@ -20,7 +20,6 @@ Documentation:
   * `TEST level3` faces a dark corridor with an invisible mutant: R6 and P4 should say where the translucent things are and how to see them
   * A4, P5 and P7 need a route from `TEST start` through doors into other music zones
   * R5 needs the way out of cyberspace from `TEST cyber`, and P6 a lift to ride (the way out and a lift ride weren't measured)
-  * U5 and U6: the system box's OK takes × twice (the first only focuses it); a touch doesn't close it
 
 Features:
 * FOV

@@ -306,7 +306,9 @@ Commit: 9ca286ba.
 
 - **Do:** with the user's OK, rename
   `ux0:data/systemshock/res/data/intro.res` (`$VITACTL mv`), launch, take
-  a shot of the message, close it. Then rename it back, with the same OK
+  a shot of the message, close it with × pressed twice (the first press
+  only shows the focus, as in every system box; vitactl's taps don't reach
+  this box, a tap by hand does). Then rename it back, with the same OK
   noted, and launch again.
 - **Pass:**
   - a system box: "System Shock's data files are missing. This port needs
@@ -324,7 +326,7 @@ This renames a system file in `ur0:`: only with the user's explicit OK,
 and the rename back is checked before anything else is done.
 
 - **Do:** rename `ur0:data/libshacccg.suprx`, launch the profile build,
-  load `TEST start`, stand still for 30 s, quit. Rename it back, check
+  close the message with × twice (as in U5), load `TEST start`, stand still for 30 s, quit. Rename it back, check
   with `$VITACTL stat`, launch again.
 - **Pass:**
   - before the logos: "libshacccg.suprx is not installed in ur0:data/.
