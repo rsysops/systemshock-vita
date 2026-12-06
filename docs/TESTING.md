@@ -84,7 +84,7 @@ The last run each test passed in, filled in after each run (see
 | R2 | — | — | — |
 | R3 | 2026-12-05 | d19a1e84 | profile |
 | R4 | — | — | — |
-| R5 | — | — | — |
+| R5 | 2026-12-06 | a86de52f | profile |
 | R6 | — | — | — |
 | R7 | 2026-12-05 | d19a1e84 | profile |
 | R8 | 2026-12-05 | d19a1e84 | profile |
@@ -889,12 +889,24 @@ Commits: 50e6db2a, 14fd1682.
   with what is behind it showing through.
 - **Record:** the shots.
 
-### R5. Cyberspace (auto)
+### R5. Cyberspace (semi)
 
 Commit: 68e65aef.
 
-- **Do:** load `TEST cyber`, go in; move and turn for 30 s, shots; come
-  out.
+The cyberspace controls (see TODO.md): D-pad ↓ turns free look on, and
+then the right stick turns and pitches; the left stick **pulled back**
+flies forward (pushed up, it pitches the view up, as the right stick
+does). The view on arrival varies (see TODO.md). vitactl gets in and moves
+fine, but caught the exit only once in several tries on 2026-12-06 (through
+the star from close by, then carried into it by the drift): if it misses,
+take it by hand.
+
+- **Do:** load `TEST cyber`, double-tap the terminal to go in; move and
+  turn for 30 s, shots. Come out by the exit: a star of five orange
+  pyramids behind the arrival point and above it. On arrival it is too
+  close to fly into: in free look, fly forward a little (away from it),
+  turn round with the right stick, pitch up about 60°, and fly into the
+  star's centre.
 - **Pass:** the shaded polygons, lines and points draw, with no holes;
   coming in and out are quick (P6); the station looks as before after.
 - **Record:** the shots.
@@ -980,7 +992,8 @@ Commits: 65a33543, 9d9bc637, dc06bdf4, adb89bb4, 6c75512f, 9d83adc1,
 Commits: bc59a4cd, dc06bdf4.
 
 - **Do:** with recordings, `analyze` each freeze: New Game to the start
-  room, a save (S3), a load (S3), into cyberspace and out (`TEST cyber`),
+  room, a save (S3), a load (S3), into cyberspace and out by the exit
+  (`TEST cyber`, R5),
   a lift ride if one is at hand.
 - **Pass:** about 0.85 s, 0.9 s, 0.7 s, 0.8 s in and 0.5 s out, and 0.4 to
   0.7 s.

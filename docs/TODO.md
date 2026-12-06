@@ -1,7 +1,7 @@
 Controls:
 * Add in-game keybinds editor
 * Cameras have only 1 axis on movement?
-* Cyberspace controls are bad? Could add rear touchscreen controls as option?
+* Cyberspace controls are bad? Could add rear touchscreen controls as option? Seen on 2026-12-06 (R5): the left stick pulled back flies forward and pushed up pitches the view; the right stick turns and pitches only in free look (D-pad ↓), else it moves the cursor; a touch held off-centre steers. The exit of `TEST cyber` is too close to the arrival point to fly into at once. Also, the view on arrival isn't always the same: the first four trips of the session faced the tunnel (the yellow block with a red cross up ahead); after trips that pitched and rolled a lot, every arrival came tilted, even after loading `TEST cyber` again (the station view the same). Something of the last trip's orientation outlives a load: check whether the original game does the same
 * Gyro controls 2 axes sensitivity options
 * Pass on the prefs.txt (all options)
 * Refactor keybinds.txt to have the Vita inputs instead of PC keyboard
@@ -18,7 +18,7 @@ Documentation:
   * `TEST bridge` loads with the bridge off: its "force bridge control" lever on the left wall (a double touch, one step forward) turns it on. R4 and P3 should say so, and how to get on it and under it
   * `TEST level3` faces a dark corridor with an invisible mutant: R6 and P4 should say where the translucent things are and how to see them
   * A4, P5 and P7 need a route from `TEST start` through doors into other music zones
-  * R5 needs the way out of cyberspace from `TEST cyber`, and P6 a lift to ride (the way out and a lift ride weren't measured)
+  * P6 needs a lift to ride (a lift ride wasn't measured)
 
 Features:
 * FOV
