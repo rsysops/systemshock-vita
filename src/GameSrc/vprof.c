@@ -429,10 +429,11 @@ static FILE *vprof_open_log(void) {
 
 #define LOG_TEXT_BYTES 12288
 #define LOG_QUEUE_BYTES 65536 // a power of two
+// The file is opened for each write and closed after it: on the Vita what
+// was written reaches the card only when the file is closed, and a game
+// closed from LiveArea never gets to close it. A kill loses at most the
+// second being built and one nap.
 #define LOG_WRITER_NAP_MS 250
-// the file is closed and opened again after this many writes, so that what
-// was written is safely in it
-#define LOG_WRITES_PER_OPEN 30
 
 static char g_log_text[LOG_TEXT_BYTES]; // the lines being built
 static int g_log_len;
@@ -463,9 +464,6 @@ static void log_putc(char c) {
 }
 
 static int log_writer(void *unused) {
-    FILE *fp = NULL;
-    int writes = 0;
-
     (void)unused;
     // on any core, when nothing of the game's wants it
     sceKernelChangeThreadCpuAffinityMask(sceKernelGetThreadId(), SCE_KERNEL_CPU_MASK_USER_ALL);
@@ -476,10 +474,9 @@ static int log_writer(void *unused) {
 
         if (head != tail) {
             SceInt64 t0 = sceKernelGetProcessTimeWide();
+            FILE *fp = vprof_open_log();
             unsigned took;
 
-            if (fp == NULL)
-                fp = vprof_open_log();
             if (fp != NULL) {
                 if (head > tail) {
                     fwrite(g_log_queue + tail, 1, head - tail, fp);
@@ -487,11 +484,7 @@ static int log_writer(void *unused) {
                     fwrite(g_log_queue + tail, 1, LOG_QUEUE_BYTES - tail, fp);
                     fwrite(g_log_queue, 1, head, fp);
                 }
-                fflush(fp);
-                if (++writes % LOG_WRITES_PER_OPEN == 0) {
-                    fclose(fp);
-                    fp = NULL;
-                }
+                fclose(fp);
             }
             SDL_AtomicSet(&g_log_tail, head);
             took = (unsigned)(sceKernelGetProcessTimeWide() - t0);
@@ -502,8 +495,6 @@ static int log_writer(void *unused) {
             break;
         SDL_Delay(LOG_WRITER_NAP_MS);
     }
-    if (fp != NULL)
-        fclose(fp);
     return 0;
 }
 

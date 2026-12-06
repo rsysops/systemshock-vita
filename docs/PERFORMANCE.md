@@ -3934,8 +3934,10 @@ workers woken once a second).
 - **The log is written by a thread of its own.** The main thread builds
   the second's lines in memory and queues them (64 KB of queue; a line
   that finds it full is dropped and counted, never waited for); the
-  writer takes them out four times a second, through a file it keeps
-  open and reopens every 30 writes. At exit what is left is written.
+  writer takes them out four times a second, through a file it opens
+  and closes for each write (until 2026-12-06 it kept it open and
+  reopened it every 30 writes, and a game closed from LiveArea lost up
+  to 30 s of lines). At exit what is left is written.
 - **Two flavours**: `./build.sh profile` builds without the self-checks
   and the frame dumps, for measuring; `./build.sh profile checks`
   builds with them, into `build-profile-checks/`, for work on the
