@@ -1060,8 +1060,7 @@ Commits: bc59a4cd, dc06bdf4.
   the top of the left column, after the load).
 - **Pass:** about 60 frames a second at `--size 864x488` or `480x272`;
   no freeze; no sudden change that isn't the game's. In full screen the
-  view keeps drifting after the walk (the start room's tilt, TODO.md) and
-  the consoles' screens animate: `analyze` flags those as sudden changes,
+  view keeps drifting after the walk and the consoles' screens animate: `analyze` flags those as sudden changes,
   and still stretches of 120 to 150 ms where the view stands still; the
   log's seconds tell (`fps=60`, no `spike` line).
 - **Record:** `analyze`'s figures, the frames it flags.
