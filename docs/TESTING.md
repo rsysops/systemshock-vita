@@ -74,14 +74,14 @@ The last run each test passed in, filled in after each run (see
 | S5 | 2026-12-06 | 779cdc28 | profile |
 | S6 | 2026-12-06 | a86de52f | profile |
 | S7 | 2026-12-05 | b253b569 | game |
-| S8 | — | — | — |
+| S8 | 2026-12-06 | 779cdc28 | profile |
 | A1 | 2026-12-06 | 779cdc28 | profile |
 | A2 | 2026-12-05 | d19a1e84 | profile |
 | A3 | 2026-12-05 | d19a1e84 | profile |
 | A4 | 2026-12-06 | a86de52f | profile |
 | A5 | 2026-12-05 | d19a1e84 | profile |
 | R1 | 2026-12-06 | 779cdc28 | profile |
-| R2 | — | — | — |
+| R2 | 2026-12-06 | 779cdc28 | profile |
 | R3 | 2026-12-05 | d19a1e84 | profile |
 | R4 | 2026-12-06 | a86de52f | profile |
 | R5 | 2026-12-06 | a86de52f | profile |
@@ -753,22 +753,29 @@ for each push and each delete.
   is gone, and slot 8 holds slot 1's game, under its name.
 - **Record:** the listings; slot 8 is then just a copy of slot 1.
 
-### S8. A failed save (by hand, experimental)
+### S8. A failed save (by hand)
 
 Commits: f2077413, ca66c4c9.
 
-No hook forces a save to fail and a full card can't be set up. This tries
-a folder in the way of the save's first file. It hasn't been tried yet:
-if no box shows, the test tells nothing.
+No hook forces a save to fail and a full card can't be set up. A folder
+in the way of the save's first file makes it fail. The folder needs a
+file in it: an empty one is deleted by the save's `remove()` of a
+leftover `.tmp` (`file_replace_finish()` in `filecopy.c`), and the save
+then goes through (seen on 2026-12-06).
 
-- **Do:** with the user's OK, `$VITACTL mkdir
-  ux0:data/systemshock/savgam07.dat.tmp`; save to slot 8; then `rmdir` it,
-  with the same OK noted.
+- **Do:** with the user's OK for each change on the Vita, copy
+  `savgam07.dat` to `$DEST` first. `$VITACTL mkdir
+  ux0:data/systemshock/savgam07.dat.tmp`, then `push` a small file into
+  it; save to slot 8. The box takes × twice (the first gives OK the
+  focus). Then load slot 8. Afterwards `rm` the file and `rmdir` the
+  folder.
 - **Pass:** a system box: "The game couldn't be saved. Check that the
   memory card isn't full, then try again. Existing saves have not been
   altered."; the save slots come back with slot 8 focused under its old
-  name, and it still loads.
-- **Record:** whether the box showed; that the folder is gone.
+  name; `savgam07.dat` is the same as its copy, byte for byte, with no
+  `.new` beside it; it still loads.
+- **Record:** whether the box showed; the checksums; that the folder is
+  gone.
 
 ## A: logs, music and sound
 
@@ -883,9 +890,13 @@ Commits: e0c00843, 2526be3e, f5a738cf, b162ec14 (SHADOWS.md steps 1 to
 Commits: 7be370f8, 42628ddc, 4106d50a, 2a07e880.
 
 - **Do:** load `TEST start` and, a shot each: the options panel open and
-  the Gamma bar moved (then put back); the zoom box (touch and drag the
-  briefcase); a video mail if one is at hand; the help screen; the
-  cursor across the view's edge; the map. Do it in full screen and in the
+  the Gamma bar moved (then put back); the zoom box (a quick double-tap
+  on the closed briefcase opens it in an MFD, with a recording: the box
+  lasts about a third of a second; a drag turns the view, and □ sends an
+  object to the inventory without a box; load again for the other view,
+  as the briefcase stays open); a video mail if one is at hand; the help
+  screen; the cursor across the view's edge; the map (`TEST hallway`:
+  the map MFD's FULL, then DONE). Do it in full screen and in the
   paneled view.
 - **Pass:**
   - behind the panel, the gamma and the help, the view stays smooth;
@@ -1152,7 +1163,7 @@ Commits: cfab535a, 3e7221ee, 7f61c08a.
   - `shadelut`: the smooth shadows' colour table.
 - **Can't be set off on purpose:** the "object system damaged" warning
   and its No (c42af66c), "Not enough graphics memory for the screen", a
-  full card (S8 is an attempt), a worker thread that fails to start
+  full card (S8 makes a save fail another way), a worker thread that fails to start
   (77ce7e64, `tests/rastq`).
 - **The commits with nothing to see in the game:** the build
   (b6f87d85, afc44ede, 4d0c359d), the docs (6f8c2383 among them) and the
