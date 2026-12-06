@@ -15,7 +15,6 @@ Documentation:
 * Bump to 1.0
 * Explain the changes from the parent project + screenshots in README
 * TESTING.md, found by the full run of 2026-12-05:
-  * `TEST bridge` loads with the bridge off: its "force bridge control" lever on the left wall (a double touch, one step forward) turns it on. R4 and P3 should say so, and how to get on it and under it
   * `TEST level3` faces a dark corridor with an invisible mutant: R6 and P4 should say where the translucent things are and how to see them
   * A4, P5 and P7 need a route from `TEST start` through doors into other music zones
   * P6 needs a lift to ride (a lift ride wasn't measured)

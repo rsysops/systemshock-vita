@@ -83,14 +83,14 @@ The last run each test passed in, filled in after each run (see
 | R1 | 2026-12-05 | d19a1e84 | profile |
 | R2 | — | — | — |
 | R3 | 2026-12-05 | d19a1e84 | profile |
-| R4 | — | — | — |
+| R4 | 2026-12-06 | a86de52f | profile |
 | R5 | 2026-12-06 | a86de52f | profile |
 | R6 | — | — | — |
 | R7 | 2026-12-05 | d19a1e84 | profile |
 | R8 | 2026-12-05 | d19a1e84 | profile |
 | P1 | 2026-12-05 | d19a1e84 | profile |
 | P2 | — | — | — |
-| P3 | — | — | — |
+| P3 | 2026-12-06 | a86de52f | profile |
 | P4 | — | — | — |
 | P5 | — | — | — |
 | P6 | — | — | — |
@@ -883,8 +883,17 @@ Commits: 4106d50a, 42628ddc, ca759e68.
 
 Commits: 50e6db2a, 14fd1682.
 
-- **Do:** load `TEST bridge`; shots on the bridge, looking down through
-  it, and from under it looking up.
+The save starts with the bridge off, at `at=2:23.0,28.5` facing 37°. Its
+lever is on the left wall: one step forward, then a double tap on it with
+free look off ("force bridge control"). The bridge then spans x 23.5 to
+26.5 along y 29.5, at height 141 (the floor at either end is 143); the
+trench under it is at 79, with stairs back up at about x 24.4, y 30.5.
+
+- **Do:** load `TEST bridge`, turn the bridge on. Free look on (D-pad ↓),
+  turn right to 91° (along the bridge), strafe left onto it and walk to
+  its middle (about `24.5,29.5`); shots looking down through it. Then
+  strafe left off its side into the trench, go back under it to about
+  `25.7,29.7`, face about 255° and look up; shots.
 - **Pass:** the bridge is translucent, coloured once (not twice over),
   with what is behind it showing through.
 - **Record:** the shots.
@@ -966,7 +975,7 @@ the change.
 |---|---|---|
 | P1 | `TEST start`, full screen, still | `fps=60.0`, `swapwait` > 0 |
 | P2 | `TEST hallway`, behind the bulkhead (about `18.7,23.28`), then in front, the door open | about 58 to 60, then about 51 to 54 fps |
-| P3 | `TEST bridge`, on the bridge, then under it | 60 fps both |
+| P3 | `TEST bridge`, on the bridge (about `24.5,29.5`, R4), then under it (about `25.7,29.7`, looking up); paneled, then full screen | 60 fps all four |
 | P4 | `TEST level3`, walking through squares 27 to 29 / 32 to 36 | median about 57 fps, the slowest second about 48 |
 
 Commits: 70d7763d, 4ee1af12, b2dfd4b8, the GPU steps, fc21dbb7, 60b02ca5,
