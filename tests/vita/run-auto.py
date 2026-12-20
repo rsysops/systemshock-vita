@@ -2,19 +2,28 @@
 """Runs the (auto) tests of docs/TESTING.md on the Vita, through vitactl, and
 writes a report: what passed, what failed, what to look at.
 
-  tests/vita/run-auto.py [--quick | --only O1,S3] [--dest DIR] [--install]
+  tests/vita/run-auto.py [--pick] [--quick | --only O1,S3 | --for-change [REF]]
+                         [--long] [--dest DIR] [--install]
   tests/vita/run-auto.py --approve DIR [--only O1,O6]
   tests/vita/run-auto.py --list
 
   --quick        the quick pass only (docs/TESTING.md, "Quick pass")
-  --only IDS     these tests only, comma-separated
+  --pick         choose the tests in a list first, with the time each takes
+                 (those of --quick, --only or --for-change are ticked)
+  --only IDS     these tests only, comma-separated: O1, O (all of the O
+                 tests) or S1-S3
+  --for-change [REF]  the tests docs/TESTING.md lists for the files changed: not
+                 committed yet, or else in the last commit. With a REF
+                 (dev, a commit), all that changed since. The build installed
+                 must hold the change: --install builds it
+  --long         the timed tests at full length (P1, P2, A5, R7, U4, F2)
   --dest DIR     where the shots, the recordings and the report go
                  (default /tmp/systemshock-tests-DATE-TIME)
   --install      first build the profile build and, once you say yes, copy it
                  over the installed one
   --approve DIR  make that run's pictures the references the next runs are
                  compared with. Look at them first, in its report.html
-  --list         list the tests, and stop
+  --list         list the tests (those chosen, with the options above), and stop
 
 Results: pass, FAIL, look (a picture for you to judge: no reference yet, or a
 figure under the expected one), skipped, and not automated yet.
@@ -48,12 +57,20 @@ import time
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import drive                                            # noqa: E402
-from drive import HERE, ROOT, Refused, Stop, Vita       # noqa: E402
+from drive import HERE, ROOT, Lost, Refused, Stop, Vita     # noqa: E402
 
 PASS, FAIL, LOOK, SKIP, LATER = "pass", "FAIL", "look", "skipped", "not automated yet"
 NOT_RUN = "not run"
 REFS = os.path.join(HERE, "refs")
 QUICK = ("U1", "U3", "N3", "N5", "O1", "O2", "S2", "S3", "R1", "R7", "P1", "A1", "F2")
+# About how long each takes, in seconds (2026-12-20), for --pick and --list
+SECONDS = {"U1": 51, "U2": 72, "U3": 1, "U4": 246, "I1": 65, "I2": 42, "I4": 121,
+           "N1": 29, "N2": 13, "N3": 35, "N4": 60, "N5": 20, "N6": 65, "N7": 95,
+           "O1": 61, "O2": 109, "O3": 45, "O4": 52, "O5": 39, "O6": 197,
+           "O7": 53, "O8": 295, "O9": 57, "O10": 66, "O11": 21, "S1": 108,
+           "S2": 79, "S3": 82, "S5": 60, "S6": 78, "A1": 161, "A3": 63, "A5": 58,
+           "R1": 25, "R2": 255, "R3": 104, "R7": 215, "P1": 101, "P2": 120, "P7": 121,
+           "F1": 106, "F2": 111}
 SAME = 0.005            # two pictures are the same under this share of changed pixels
 RUN = {}                # test ID: the function that plays it
 
@@ -84,23 +101,41 @@ def catalogue():
     return found
 
 
+def as_approved(ref, now, box, steady=None, overlaid=False):
+    """steady: the part of the screen that must be the same, the rest (the
+    view, which sways a little) only about the same; () for none. overlaid: the overlay's
+    text is over the picture, and what it hides isn't compared."""
+    if overlaid:
+        return drive.differs_under_overlay(ref, now) < 0.002
+    if steady is None or ref.size != now.size:
+        return drive.differs(ref, now) < SAME
+    if steady:
+        part = tuple(v - box[i % 2] for i, v in enumerate(steady))
+        if drive.differs(ref.crop(part), now.crop(part)) >= SAME:
+            return False
+    return drive.differs(ref, now) < 0.05
+
+
 class Run:
     """One run: the Vita, the results folder, the pictures taken."""
 
-    def __init__(self, vita, dest, quick=False):
-        self.vita, self.dest, self.quick = vita, dest, quick
+    def __init__(self, vita, dest, long=False):
+        self.vita, self.dest, self.long = vita, dest, long
+        self.commit = None          # the profile build's, when it is known
         self.tid = ""
         self.pictures = []          # {test, name, shot, box, result}
 
-    def picture(self, name, box, shot=None, moving=False):
+    def picture(self, name, box, shot=None, moving=False, of=None, steady=None, overlaid=False):
         """Takes a shot (or uses one) and compares its part in box with the
         approved one: True, False, or None without a reference. moving: never
-        twice the same (the view after a walk), so always for you to judge."""
+        twice the same (the view after a walk), so always for you to judge.
+        of: another test, whose approved picture this is too. steady, overlaid:
+        see as_approved()."""
         path, im = shot or self.vita.shot(f"{self.tid.lower()}-{name}")
-        same, ref = None, os.path.join(REFS, f"{self.tid}-{name}.png")
+        same, ref = None, os.path.join(REFS, f"{of or self.tid}-{name}.png")
         if not moving and os.path.exists(ref):
-            same = drive.differs(drive.picture(ref), im.crop(box)) < SAME
-        self.pictures.append({"test": self.tid, "name": name, "box": list(box), "same": same, "moving": moving,
+            same = as_approved(drive.picture(ref), im.crop(box), box, steady, overlaid)
+        self.pictures.append({"test": self.tid, "ref": f"{of or self.tid}-{name}.png", "name": name, "box": list(box), "same": same, "moving": moving,
                               "shot": os.path.relpath(path, self.dest)})
         return same
 
@@ -130,6 +165,10 @@ class Run:
 
 PANEL = (250, 370, 710, 544)        # the in-game menu, in the middle panel
 VIEW = (80, 140, 900, 360)          # the 3D view, paneled, under the overlay
+SCREEN = (0, 114, 960, 544)         # all of it, under the overlay
+BAND = (0, 370, 960, 544)           # the panels under the view, or the view's foot
+LEFT_MFD, RIGHT_MFD, INVENTORY = (0, 370, 250, 544), (710, 370, 930, 544), (262, 394, 698, 530)
+HINT = (84, 70, 400, 106)           # the menu's hint: the overlay's last line is over it
 BARS = (250, 440, 710, 544)         # the same, under the message line and the first row
 WALK = os.path.join(ROOT, "docs", "runs", "p7-walk.txt")
 
@@ -168,6 +207,38 @@ def gpu_startup(head):
     return bad + [f"not \"{w}\"" for w in want if w not in head[1]]
 
 
+VERSION = (756, 516, 960, 544)      # the main menu's bottom right corner
+
+
+@test("U2")
+def u2(run):
+    """The game build has no log: its main menu is waited for on the shots."""
+    vita = run.vita
+    if not vita.stat(f"ux0:app/{drive.APPS['game']}/eboot.bin"):
+        return SKIP, "the game build isn't installed"
+    at_main_menu(vita)
+    ours = vita.shot("u2-profile")[1].crop(VERSION)
+    vita.quit()
+    vita.launch("game")
+    end = time.time() + 60
+    while drive.main_menu_focus(vita.shot("u2-game")[1]) is None:
+        if time.time() > end:
+            vita.quit()
+            vita.launch()
+            return FAIL, "no main menu of the game build within 60 s"
+        time.sleep(2)
+    shot = vita.shot("u2-version")
+    vita.quit()
+    vita.launch()
+    theirs = shot[1].crop(VERSION)
+    if sum(1 for p in theirs.getdata() if p[0] > 130 and max(p[1:]) < 60) < 150:
+        return FAIL, "no red text in the main menu's corner"
+    if run.commit and drive.differs(ours, theirs) == 0:
+        return PASS, f"as the profile build's: v00.82 ({run.commit})"
+    run.picture("version", VERSION, shot, moving=True)
+    return LOOK, "is it v00.82 and the installed game build's commit? (not the same build as the profile one)"
+
+
 @test("U3")
 def u3(run):
     log = run.vita.log_read()
@@ -198,7 +269,8 @@ def u4(run):
             vita.close_menu()
             time.sleep(1.5)
             since = vita.mark()
-            time.sleep(65)
+            # the variants change every 20 s: 45 s hold one whole stretch
+            time.sleep(65 if run.long else 45 if variants == "alternate" else 20)
             rows = [r for r in vita.log_read().seconds(since) if r.playing]
             seconds = float(rows[-1]["t"]) - float(rows[0]["t"])
             if abs(seconds - (len(rows) - 1)) > 2:
@@ -230,8 +302,157 @@ def u4(run):
     finally:
         for k, v in was.items():
             vita.setting(k, v)
-    return run.verdict(bad, "two bubbles, checks and alternate for a minute, timings and one for another, "
+    return run.verdict(bad, "two bubbles, checks and alternate, then timings and one for a while, "
                             "kept after a relaunch")
+
+
+# ---- I: input ----
+
+@test("I1", slots=(2,))
+def i1(run):
+    vita, bad = run.vita, []
+    vita.load(2)                                # with two drugs
+    since = vita.mark()
+    vita.press("START", settle=2)
+    if drive.focused_cell(vita.shot("i1-menu")[1]) is None:
+        bad.append("START doesn't open the menu")
+    vita.press("START", settle=1)
+    vita.wait_for(lambda r: r.playing, "closed menu after START", 10, since + 2)
+    vita.touch(612, 440, settle=1)              # B'SERK, in the inventory
+    before = vita.shot("i1-selected")[1]
+    drug = (580, 432, 692, 450)
+
+    def left(im):
+        return sum(1 for p in im.crop(drug).getdata() if p[0] > 150 and p[1] > 150 and p[2] < 120)
+
+    for _ in range(2):      # after a load, the first only shows the drugs' page
+        vita.press("SELECT", settle=1.5)
+    after = vita.shot("i1-used")[1]
+    if left(before) < 60:
+        bad.append("the drug wasn't selected")
+    elif left(after) > left(before) / 3:
+        bad.append("the drug is still in the inventory after SELECT")
+    if same(before, after, INVENTORY, 0.2):     # the view's own colours come and go
+        bad.append("no effect on the colours (B'SERK's)")
+    vita.relaunch()         # the drug's colours last, and the menu can't be read in them
+    return run.verdict(bad, "START opens and closes the menu, SELECT uses the drug (gone, and its colours show)")
+
+
+def same(a, b, box, least=0.01):
+    return drive.differs(a.crop(box), b.crop(box)) < least
+
+
+@test("I2", slots=(1,))
+def i2(run):
+    vita, bad = run.vita, []
+    vita.load(1)
+    vita.free_look_off()
+    vita.load(1)
+    time.sleep(1)
+
+    def after(name, *command):
+        vita.ctl(*command)
+        time.sleep(0.8)
+        return vita.shot("i2-" + name)[1]
+
+    start = vita.shot("i2-loaded")[1]
+    for name, at, box in (("item", (290, 422), INVENTORY), ("map-button", (945, 447), RIGHT_MFD)):
+        im = after(name, "touch", *at)
+        if same(start, im, box, 0.001):
+            bad.append(f"a touch on {name} changes nothing")
+    dragged = after("drag", "swipe", 300, 150, 650, 300, 600)
+    cursor = (625, 275, 690, 325)
+    if same(im, dragged, cursor):
+        bad.append("the drag doesn't take the cursor along")
+    now = dragged
+    for side, x, mine, other in (("left", 240, LEFT_MFD, RIGHT_MFD), ("right", 720, RIGHT_MFD, LEFT_MFD)):
+        for way, a, b in (("up", 400, 100), ("down", 100, 400)):
+            im = after(f"rear-{side}-{way}", "swipe", "--rear", x, a, x, b)
+            if same(now, im, mine, 0.002):
+                bad.append(f"rear {side} {way}: the {side} MFD keeps its page")
+            if not same(now, im, other) or not same(now, im, INVENTORY, 0.002):
+                bad.append(f"rear {side} {way}: something else changes too")
+            if not same(now, im, cursor, 0.1):
+                bad.append(f"rear {side} {way}: the cursor moves")
+            now = im
+    return run.verdict(bad, "item, MFD button, drag, and the rear pad's four swipes, each on its own MFD")
+
+
+@test("I4", slots=(1,))
+def i4(run):
+    vita, bad = run.vita, []
+    vita.load(1)
+    vita.free_look_off()
+    vita.load(1)
+    time.sleep(1)
+    before, place = vita.shot("i4-before")[1], vita.wait_for(lambda r: r.playing, "play").place
+
+    def main_list(what, want="save"):
+        at = drive.focused_cell(vita.shot("i4-" + what)[1])
+        if at != want:
+            bad.append(f"{what}: the focus is on {at}, not on {want}")
+
+    vita.open_menu()
+    for button, want in (("DOWN", "input"), ("RIGHT", "options"), ("UP", "load"), ("LEFT", "save")):
+        vita.press(button)
+        main_list(button.lower(), want)
+    for x, y in ((128, 255), (255, 128), (128, 0), (0, 128)):
+        vita.ctl("stick", "L", x, y, 200)
+        time.sleep(0.3)
+    if drive.focused_cell(vita.shot("i4-stick")[1]) is None:
+        bad.append("the left stick leaves the main list")
+    for button in ("SQUARE", "SELECT"):         # twice: the music, the descriptions
+        vita.open_menu()
+        vita.press(button, settle=0.8)
+        vita.press(button, settle=0.8)
+        main_list(button.lower())
+    vita.press("CROSS", settle=0.8)
+    if drive.list_page(vita.shot("i4-cross")[1]) != "save":
+        bad.append("x on Save Game doesn't show its slots")
+    vita.press("CIRCLE", settle=0.8)
+    main_list("circle")
+    vita.press("TRIANGLE", settle=1)
+    if not drive.help_screen(vita.shot("i4-triangle")[1]):
+        bad.append("triangle doesn't show the help")
+    vita.press("TRIANGLE", settle=1)
+    for button in ("L", "R"):
+        vita.open_menu()
+        vita.press(button, settle=0.8)
+        vita.shot("i4-" + button)
+    vita.close_menu()
+    time.sleep(1.5)
+    after, now = vita.shot("i4-after")[1], vita.wait_for(lambda r: r.playing, "play").place
+    if now[0] != place[0] or max(abs(a - b) for a, b in zip(now[1:], place[1:])) > 0.1:
+        bad.append(f"the player went from {place} to {now}")
+    # the view sways by up to 5 % on its own, standing
+    for what, box, least in (("the weapon's MFD", LEFT_MFD, 0.01), ("the inventory", INVENTORY, 0.01),
+                             ("the view", VIEW, 0.12)):
+        if not same(before, after, box, least):
+            bad.append(f"{what} isn't as before the menu")
+    vita.ctl("stick", "L", 128, 0, 300)
+    time.sleep(1)
+    moved = vita.wait_for(lambda r: r.playing, "play").place
+    if abs(moved[1] - now[1]) + abs(moved[2] - now[2]) < 0.1:
+        bad.append("the left stick doesn't move the player once the menu is closed")
+    still = vita.shot("i4-upright")[1]
+    vita.press("LEFT", settle=0.8)
+    if same(still, vita.shot("i4-lean")[1], VIEW):
+        bad.append("the D-pad doesn't lean")
+
+    new_game(run)
+    vita.clear_field()
+    vita.type("tester")
+    name = confirm_name(run, "i4-name")[0][1]
+    field = (140, 124, 840, 176)
+    for x, y in ((30, 128), (220, 128)):
+        vita.ctl("stick", "L", x, y, 400)
+        time.sleep(0.3)
+    vita.press("LEFT")
+    vita.press("RIGHT")
+    if not same(name, vita.shot("i4-name-after")[1], field, 0.001):
+        bad.append("the stick or the D-pad changes the name")
+    vita.press("CIRCLE", settle=1)
+    return run.verdict(bad, "every button in the menu, then the game as before it; the name keeps still")
 
 
 # ---- N: main menu and New Game ----
@@ -266,6 +487,38 @@ def confirm_name(run, what):
 def at_main_menu(vita):
     if vita.wait_for(lambda r: True, "line in the log").in_game:
         vita.to_main_menu()
+
+
+@test("N1")
+def n1(run):
+    vita, bad = run.vita, []
+    at_main_menu(vita)
+    names = list(drive.MAIN_MENU)
+
+    def focus(what):
+        return drive.main_menu_focus(vita.shot("n1-" + what)[1])
+
+    vita.main_to("intro")
+    for button, want in (("DOWN", names[1:] + names[:1]), ("UP", names[::-1])):
+        seen = []
+        for _ in names:
+            vita.press(button)
+            seen.append(focus(button.lower()))
+        if seen != want:
+            bad.append(f"{button.lower()}: {' '.join(map(str, seen))}")
+    vita.main_to("continue")
+    for button in ("SQUARE", "TRIANGLE"):
+        vita.press(button, settle=1)
+        if focus(button.lower()) != "continue":
+            bad.append(f"{button.lower()} does something")
+    vita.press("CROSS", settle=1)
+    if drive.continue_slot(vita.shot("n1-cross")[1]) is None:
+        bad.append("x doesn't open Continue")
+    vita.press("CIRCLE", settle=1)
+    if focus("circle") is None:
+        bad.append("circle doesn't go back")
+    return run.verdict(bad, "down and up wrap, x opens, circle goes back, square and triangle do nothing "
+                            "(not checked: Continue skipped on a card without saves)")
 
 
 @test("N2")
@@ -321,6 +574,36 @@ def n3(run):
     return run.verdict(bad, "focus, difficulties and keyboard followed")
 
 
+@test("N4")
+def n4(run):
+    vita, bad = run.vita, []
+    new_game(run)
+    vita.clear_field()
+    vita.type("a" * 10)
+    time.sleep(1)
+    ten = vita.shot("n4-ten")[1]
+    vita.type("a" * 5)
+    time.sleep(1)
+    if drive.differs(ten.crop(NAME_FIELD), vita.shot("n4-fifteen")[1].crop(NAME_FIELD)) > 0.003:
+        bad.append("the keyboard takes more than 10 characters")
+    after, wrong = confirm_name(run, "n4-confirmed")
+    bad += wrong
+    run.picture("ten-a", (40, 120, 960, 180), after)
+    vita.press("CROSS", settle=1.5)
+    if not drive.keyboard_open(vita.keyboard_shot("n4-on-name")[1]):
+        raise RuntimeError("x on Name doesn't open the keyboard")
+    vita.type("\b" * 11)
+    time.sleep(1)
+    vita.type("\n")
+    time.sleep(1.5)
+    if not drive.keyboard_open(vita.keyboard_shot("n4-empty")[1]):
+        bad.append("an empty name doesn't open the keyboard again")
+    vita.type("tester")
+    bad += confirm_name(run, "n4-tester")[1]
+    vita.press("CIRCLE", settle=1)
+    return run.verdict(bad, "10 characters at most, an empty name isn't taken")
+
+
 @test("N5")
 def n5(run):
     vita = run.vita
@@ -343,6 +626,23 @@ def n5(run):
     level, x, y, _ = row.place
     ok = level == "1" and abs(x - 30.5) < 1 and abs(y - 22.6) < 1
     return (PASS if ok else FAIL), f"in the game at {row['at']}, after its help screen"
+
+
+@test("N6", slots=(1,))
+def n6(run):
+    vita = run.vita
+    vita.load(1)
+    vita.save_keyboard()
+    confirm_save(run, "bob")
+    if (slot8(vita)[1] or "").lower() != "bob":
+        return FAIL, "slot 8 isn't named bob"
+    new_game(run)
+    vita.clear_field()
+    vita.type("alice")
+    after, bad = confirm_name(run, "n6-alice")
+    run.picture("alice", (140, 124, 840, 176), after)
+    vita.press("CIRCLE", settle=1)
+    return run.verdict(bad, "a game saved as bob, then a new one for alice")
 
 
 @test("N7")
@@ -479,6 +779,115 @@ def cursor(vita, name):
     return drive.differs(still, vita.shot(name + "-moved")[1].crop(PANEL))
 
 
+DESCRIPTION = (84, 104, 886, 168)   # SELECT's box, at the top of the view
+
+
+def described(im):
+    """SELECT's box is there: its frame's bottom line, across the view."""
+    return any(sum(1 for x in range(120, 860, 10) if 60 < (p := im.getpixel((x, y)))[0] < 170
+                   and p[1] > 120 and p[2] < 110) > 65 for y in range(150, 172))
+
+
+@test("O4", slots=(1,))
+def o4(run):
+    vita, bad, last = run.vita, [], None
+    vita.load(1)
+    vita.menu_page("options")
+    vita.press("SELECT")
+    for i, button in enumerate((None, "RIGHT", "RIGHT", "DOWN", "LEFT", "LEFT", "DOWN")):
+        if button:
+            vita.press(button)
+        shot = vita.shot("o4-description")
+        cell = drive.lit_cell(shot[1])
+        if not described(shot[1]):
+            bad.append(f"no description, {i + 1} presses into the page")
+        elif last and same(last, shot[1], DESCRIPTION, 0.001):
+            bad.append("the description doesn't follow the focus")
+        run.picture(f"description-{i + 1}" if cell is None else f"description-of-{cell + 1}", DESCRIPTION, shot)
+        last = shot[1]
+    vita.press("CIRCLE", settle=0.8)
+    if described(vita.shot("o4-main-list")[1]):
+        bad.append("it shows on the main list")
+    for page in ("save", "load"):
+        if described(vita.menu_page(page)[1]):
+            bad.append(f"it shows on the {page} page")
+    if described(vita.menu_page("options")[1]):
+        bad.append("it is still on after the menu was closed")
+    vita.close_menu()
+    return run.verdict(bad, "seven descriptions, hidden on the main list, Save and Load, off when the menu opens again")
+
+
+@test("O5", slots=(1,))
+def o5(run):
+    vita, bad = run.vita, []
+    vita.load(1)
+    vita.setting("music", "yes")
+    vita.open_menu()
+    for button in ("CROSS", "CIRCLE", "TRIANGLE"):
+        vita.press("TRIANGLE", settle=1)
+        shot = vita.shot("o5-help")
+        if not drive.help_screen(shot[1]):
+            return FAIL, "triangle doesn't show the help"
+        vita.press(button, settle=1)
+        if drive.focused_cell(vita.shot("o5-closed")[1]) is None:
+            bad.append(f"{button.lower()} doesn't close the help, back on the menu")
+            vita.open_menu()
+    run.picture("help", SCREEN, shot)
+    figures = []
+    for _ in range(2):
+        vita.press("SQUARE", settle=3)
+        figures.append(vita.wait_for(lambda r: True, "line in the log").num("music"))
+    if figures[0] > 3 or figures[1] < 3:
+        bad.append(f"square, then square again: music={figures[0]}%, then {figures[1]}%")
+    vita.close_menu()
+    return run.verdict(bad, "x, circle and triangle close the help; square stops the music and brings it back")
+
+
+@test("O6", slots=(1,))
+def o6(run):
+    vita, bad = run.vita, []
+    vita.load(1)
+    was = vita.prefs()["language"]
+    try:
+        for value, name in (("1", "french"), ("2", "german")):
+            vita.setting("language", value)
+            for page, shot in pages(run).items():
+                run.picture(f"{name}-{page.replace(' ', '-')}", PANEL, shot)
+            vita.menu_page("options")
+            vita.press("SELECT")
+            for _ in range(2):
+                vita.press("DOWN")
+            shot = vita.shot("o6-description")
+            run.picture(name + "-save-template", DESCRIPTION, shot)
+            vita.open_menu()
+            shot = vita.shot("o6-hint")
+            run.picture(name + "-hint", HINT, shot, overlaid=True)
+            vita.press("TRIANGLE", settle=1)
+            run.picture(name + "-help", SCREEN, vita.shot("o6-help"))
+            vita.press("CROSS", settle=1)
+            vita.menu_to("quit")
+            vita.press("CROSS", settle=0.8)
+            shot = vita.shot("o6-quit")
+            run.picture(name + "-quit", PANEL, shot)
+            if drive.question_focus(shot[1]) != "no":
+                raise Refused("Quit doesn't ask its question")
+            vita.press("CROSS", settle=0.8)     # No
+            if drive.focused_cell(vita.shot("o6-no")[1]) is None:
+                bad.append(f"{name}: No doesn't go back to the main list")
+    finally:
+        vita.setting("language", was)
+    return run.verdict(bad, "French and German, then the language as before")
+
+
+@test("O7", slots=(1,))
+def o7(run):
+    """Nothing gone is back when the pages are those approved for O1."""
+    run.vita.load(1)
+    for page, shot in pages(run).items():
+        run.picture(page.replace(" ", "-"), PANEL, shot, of="O1")
+    return run.verdict([], "the five pages, at 960x544")
+
+
 @test("O8", slots=(1,))
 def o8(run):
     vita, bad = run.vita, []
@@ -549,24 +958,23 @@ def o9(run):
 
 @test("O10", slots=(1,))
 def o10(run):
-    """The dates are read to the minute: a minute between each step."""
     vita, bad = run.vita, []
 
     def date():
+        time.sleep(3)               # the card keeps dates to two seconds
         return vita.listing()["prefs.txt"][1]
 
     vita.load(1)
+    vita.open_menu()                # the volume of the save, if it is another
+    vita.close_menu()
     was = vita.prefs()["popup-cursors"]
     dates = [date()]
-    time.sleep(61)
     vita.menu_page("options")
     vita.close_menu()
-    time.sleep(3)
     dates.append(date())
     if dates[1] != dates[0]:
         bad.append("written with nothing changed")
     try:
-        time.sleep(max(0, 61 - 10))
         vita.setting("popup-cursors", "no" if was == "yes" else "yes")
         dates.append(date())
         if dates[2] == dates[1]:
@@ -574,6 +982,19 @@ def o10(run):
     finally:
         vita.setting("popup-cursors", was)
     return run.verdict(bad, f"dated {dates[0]}; menu opened and closed: {dates[1]}; a setting changed: {dates[2]}")
+
+
+@test("O11", slots=(1,))
+def o11(run):
+    vita = run.vita
+    vita.load(1)
+    time.sleep(1)
+    shot = vita.shot("o11-view")
+    run.picture("panels", BAND, shot)
+    run.picture("target", (600, 300, 900, 360), shot)
+    vita.open_menu()
+    run.picture("main-list", PANEL, vita.shot("o11-menu"), of="O1")
+    return run.judge_pictures()
 
 
 # ---- S: saving and loading ----
@@ -837,13 +1258,14 @@ def a5(run):
     try:
         time.sleep(3)
         since = vita.mark()
-        time.sleep(60)
+        seconds = 60 if run.long else 20
+        time.sleep(seconds)
         music = statistics.median(r.num("music") for r in vita.log_read().seconds(since))
         vita.ensure_watch(audio=True)
         film = vita.recording("a5-music", 15)()
     finally:
         vita.setting("music", was)
-    note = f"music={music:.1f}% of a core over a minute (about 12 expected)"
+    note = f"music={music:.1f}% of a core over {seconds} s (about 12 expected)"
     if not 8 <= music <= 16:
         return FAIL, note
     return LOOK, note + f". Do the instruments sound right? Play {os.path.basename(film)}"
@@ -866,6 +1288,139 @@ def r1(run):
     return run.judge_pictures()
 
 
+def zoom_box(run, name, at):
+    """Opens the briefcase by a double tap, on video: the frames that show the
+    white box, kept in a folder."""
+    vita = run.vita
+    wait = vita.recording(name, 4)
+    time.sleep(1)
+    vita.double_tap(*at)
+    film = wait()
+    folder = os.path.join(run.dest, name + "-frames")
+    os.makedirs(folder, exist_ok=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-nostdin", "-y", "-ss", "1", "-t", "2", "-i", film, "-vf", "fps=30",
+                    os.path.join(folder, "%03d.png")], check=True, timeout=60)
+    frames = sorted(os.path.join(folder, f) for f in os.listdir(folder))
+    boxed = [f for f in frames if drive.white_box(drive.picture(f))]
+    for f in set(frames) - set(boxed):
+        os.remove(f)
+    return boxed
+
+
+@test("R2", slots=(1, 3))
+def r2(run):
+    vita, bad, notes = run.vita, [], []
+    vita.load(1)
+    vita.free_look_off()
+    gamma = vita.prefs()["gamma"]
+    for full, case, edge in ((False, (515, 266), (480, 356)), (True, (515, 332), (480, 356))):
+        view = "full" if full else "paneled"
+        steady = () if full else BAND     # in full screen it all sways
+        vita.load(1)
+        vita.full_screen(full)
+        vita.touch(480, 200)                    # the cursor, away from the icon
+        time.sleep(4)                           # "Fullscreen Mode Engaged." goes
+        before = vita.shot(f"r2-{view}")[1]
+        vita.touch(*edge)
+        run.picture(f"{view}-cursor-on-the-edge", SCREEN, vita.shot("r2-cursor"), steady=steady)
+        vita.touch(480, 200)
+        time.sleep(4)                           # what was touched is named a while
+        # in full screen there is no panel under the view, which sways
+        if not full and not same(before, vita.shot("r2-cursor-back")[1], BAND, 0.003):
+            bad.append(f"{view}: the cursor leaves something on the view's edge")
+
+        vita.menu_page("options")
+        vita.press("DOWN")
+        vita.press("RIGHT")
+        if drive.lit_cell(vita.shot("r2-gamma-bar")[1]) is not None:
+            raise Refused("the focus isn't on the Gamma bar")   # the page's only one
+        vita.press("CROSS")
+        for button in ["RIGHT"] * 3:
+            vita.press(button)
+        run.picture(f"{view}-gamma", SCREEN, vita.shot("r2-gamma"), steady=steady)
+        for button in ["LEFT"] * 3:
+            vita.press(button)
+        vita.press("CROSS")
+        vita.open_menu()
+        vita.press("TRIANGLE", settle=1)
+        run.picture(f"{view}-help", SCREEN, vita.shot("r2-help"), steady=steady)
+        vita.press("CROSS", settle=1)
+        vita.close_menu()
+
+        vita.load(1)
+        vita.full_screen(full)
+        time.sleep(4)
+        boxed = zoom_box(run, f"r2-zoom-{view}", case)
+        notes.append(f"{view}: zoom box on {len(boxed)} pictures of 30 a second")
+        if not boxed:
+            bad.append(f"{view}: no zoom box seen")
+        time.sleep(4)
+        run.picture(f"{view}-after-the-box", SCREEN, vita.shot("r2-after-box"), steady=steady)
+
+        vita.load(3)                            # the map is in its MFD
+        vita.full_screen(full)
+        vita.touch(890, 525, settle=1.5)
+        run.picture(f"{view}-map", SCREEN, vita.shot("r2-map"))
+        since = vita.mark()
+        vita.touch(895, 498, settle=1)
+        vita.wait_for(lambda r: r.playing, "game after the map's DONE", 10, since)
+    vita.full_screen(False)
+    if vita.prefs()["gamma"] != gamma:
+        bad.append(f"the gamma bar didn't come back: {gamma} to {vita.prefs()['gamma']}")
+    return run.verdict(bad, "; ".join(notes) + " (no video mail played)")
+
+
+@test("R3", slots=(1, 3))
+def r3(run):
+    vita, bad = run.vita, []
+    vita.load(1)
+    vita.free_look_off()
+    vita.load(1)
+    time.sleep(1)
+    layouts = {False: vita.shot("r3-paneled")[1]}
+    vita.full_screen(True)
+    time.sleep(4)                               # "Fullscreen Mode Engaged." goes
+    full_shot = vita.shot("r3-full")
+    layouts[True] = full_shot[1]
+    if same(layouts[False], layouts[True], BAND, 0.2):
+        return FAIL, "the icon doesn't switch the view"
+
+    def layout(im):
+        """Which one the band shows: the full view sways by a few percent."""
+        return next((full for full, want in layouts.items() if same(im, want, BAND, 0.08)), None)
+
+    for i in range(6):
+        full = i % 2 == 1
+        vita.touch(*drive.VIEW_ICON, settle=0)
+        if layout(vita.shot("r3-at-once")[1]) is None:      # the old one for a frame is fine
+            bad.append(f"switch {i + 1}: a mix of the two layouts")
+        time.sleep(0.8)
+        settled = vita.shot("r3-settled")
+        if layout(settled[1]) != full:
+            bad.append(f"switch {i + 1}: not the {'full screen' if full else 'paneled'} layout")
+        if i == 0:
+            run.picture("paneled", BAND, settled)
+    run.picture("full", (0, 170, 960, 544), full_shot, moving=True)
+    vita.full_screen(False)
+
+    vita.load(3)
+    vita.touch(370, 537)                        # the hardware's page
+    vita.double_tap(310, 421)                   # the navigation unit: the compass
+    vita.press("DOWN")                          # free look
+    headings = []
+    for full in (False, True):
+        vita.full_screen(full)
+        for i in range(4):
+            vita.ctl("stick", "R", 230, 128, 500)
+            time.sleep(1.2)
+            heading = vita.wait_for(lambda r: r.playing, "play").place[3]
+            headings.append(f"{heading:.0f}")
+            run.picture(f"compass-{'full' if full else 'paneled'}-{heading:.0f}", (0, 60, 960, 360), moving=True)
+    vita.press("DOWN")
+    vita.full_screen(False)
+    return run.verdict(bad, f"six switches; compass at headings {' '.join(headings)} (0 north, 90 east)")
+
+
 def dumps(vita):
     """The frame dumps' notes on the Vita: {name: date}."""
     try:
@@ -882,6 +1437,7 @@ def r7(run):
     was = vita.setting("profile", "checks")
     try:
         for slot, seconds, full in ((1, 90, False), (1, 60, True), (2, 60, False)):
+            seconds = seconds if run.long else seconds / 2
             vita.load(slot)
             vita.full_screen(full)
             end = time.time() + seconds
@@ -953,9 +1509,9 @@ def measure(vita, seconds, full):
             for f in ("fps", "frame_avg", "swapwait", "render3d", "gpuwait", "gpuscenes")}
 
 
-def speed(run, slot, least, seconds=60):
+def speed(run, slot, least):
     """Standing where a save loads, paneled then full screen."""
-    vita, notes, slow = run.vita, [], False
+    vita, notes, slow, seconds = run.vita, [], False, 60 if run.long else 20
     vita.load(slot)
     was = {k: vita.setting(k, v) for k, v in (("profile", "timings"), ("profile-variants", "one"))}
     vita.load(slot)
@@ -1017,9 +1573,42 @@ def p7(run):
 
 # ---- F: fixed bugs ----
 
+@test("F1", slots=(3,))
+def f1(run):
+    vita, bad = run.vita, []
+    vita.load(3)
+    vita.free_look_off()
+    vita.load(3)
+    time.sleep(1)
+    panel = (480, 260)
+    result = (722, 396, 930, 530)               # the MFD at the right
+    vita.double_tap(*panel)
+    time.sleep(1.5)
+    opened = vita.shot("f1-opened")[1]
+    vita.touch(440, 537, settle=1)              # the general items' page
+    vita.double_tap(330, 421)                   # the logic probe, on the cursor
+    time.sleep(2)
+    vita.double_tap(*panel)
+    time.sleep(2)
+    solved = vita.shot("f1-solved")
+    run.picture("solved", result, solved)
+    if same(opened, solved[1], result, 0.005):
+        return FAIL, "the probe doesn't solve the panel"
+    vita.wait_for(lambda r: r.playing, "game after the probe")
+    vita.save_keyboard()
+    confirm_save(run, "autotest")
+    vita.load(drive.SCRATCH_SLOT)
+    time.sleep(1)
+    vita.double_tap(*panel)
+    time.sleep(1.5)
+    if not same(solved[1], vita.shot("f1-loaded")[1], result, 0.005):
+        bad.append("the panel isn't solved any more after the load")
+    return run.verdict(bad, "solved by the probe, and still after a save and a load")
+
+
 @test("F2", slots=(1,))
 def f2(run):
-    vita, rounds, back = run.vita, 2 if run.quick else 10, []
+    vita, rounds, back = run.vita, 10 if run.long else 3, []
     at_main_menu(vita)
     for i in range(rounds):
         vita.continue_from(1)
@@ -1059,9 +1648,7 @@ def write_report(dest, results, pictures, about):
     passed = [x["id"] for x in results if x["result"] == PASS]
     rows = []
     if passed and commit and not commit.endswith("-dirty"):
-        # F2 is shorter in the quick pass: no row of its own from there
-        rows = [f"| {t} | {when[:10]} | {commit} | profile |" for t in passed
-                if not (about["quick"] and t == "F2")]
+        rows = [f"| {t} | {when[:10]} | {commit} | profile |" for t in passed]
         if about["quick"] and {x["result"] for x in results} <= {PASS, LOOK}:
             rows.insert(0, f"| Quick pass | {when[:10]} | {commit} | profile |"
                         + ("" if len(passed) == len(results) else "   <- once the \"look\" ones are judged good"))
@@ -1125,12 +1712,156 @@ def approve(dest, only):
     for p in pictures:
         if p["moving"] or only and p["test"] not in only:
             continue
-        name = f"{p['test']}-{p['name']}.png"
+        name = p["ref"]
         drive.picture(os.path.join(dest, p["shot"])).crop(p["box"]).save(os.path.join(REFS, name))
         print(("replaced " if p["same"] is False else "approved ") + name)
         done += 1
     print(f"{done} pictures in {os.path.relpath(REFS)}")
     return 0 if done else 1
+
+
+# ---- choosing the tests ----
+
+def minutes(ids):
+    """"about 12 min" for these tests, starting and quitting the game included."""
+    total = sum(SECONDS.get(t, 60) for t in ids) + 60
+    return f"about {total // 3600} h {total % 3600 // 60:02d} min" if total >= 3600 else f"about {total / 60:.0f} min"
+
+
+def parse_only(text, tests):
+    """--only's IDs: (those of tests, the words that aren't any)."""
+    ids, unknown = set(), []
+    for word in filter(None, (w.strip().upper() for w in text.split(","))):
+        m = re.fullmatch(r"([A-Z])(?:(\d+)(?:-\1?(\d+))?)?", word)
+        first, last = (int(m[2] or 0), int(m[3] or m[2] or 999)) if m else (0, 0)
+        found = {t for t, _ in tests if m and t[0] == m[1] and first <= int(t[1:]) <= last}
+        ids |= found
+        if not found:
+            unknown.append(word)
+    return ids, unknown
+
+
+# The files behind each row of docs/TESTING.md's "Which tests for which change":
+# the row's first words, and what their paths match. Any other file of the
+# game, its build's too, calls for the quick pass.
+FILES = (
+    ("`src/MacSrc/VitaGpu.c`", r"MacSrc/VitaGpu|Libraries/(3D|2D)/|GameSrc/(Headers/)?(fr[a-z0-9]+|render|rendtool|gamerend|"
+                               r"star|view360|textmaps|citmat)\.[ch]$|GameSrc/(Headers/)?FrUtils"),
+    ("The smooth shadows", r"ShadeLut|GameSrc/(Headers/)?(frsetup|frterr)\."),
+    ("The HUD", r"GameSrc/(Headers/)?(hud|hudobj|hudkeep|gr2ss|fullscrn|invent|status|vitals|sideicon|leanmetr|"
+                r"[a-z]*mfd[a-z]*|target|viewhelp)\.|Libraries/2D/Source/string/"),
+    ("`src/GameSrc/wrapper.c`", r"GameSrc/(Headers/)?wrapper\."),
+    ("`src/GameSrc/setup.c`", r"GameSrc/(Headers/)?(setup|cutsloop)\."),
+    ("`src/Libraries/INPUT", r"Libraries/(INPUT|UI)/|GameSrc/(Headers/)?(input|mouselook|movekeys|hkeyfunc)\."),
+    ("Saving", r"GameSrc/(Headers/)?(filecopy|gamewrap|saveload|archiveformat|resimage|objload)\.|Libraries/(RES|LZW)/"),
+    ("`src/MacSrc/Prefs.c`", r"MacSrc/Prefs\."),
+    ("Sound, music", r"GameSrc/(Headers/)?(audiolog|musicai|mlimbs|digifx|sndcall|bark|email|vmail)\.|"
+                     r"MacSrc/(MacTune|SDLSound|Xmi)|MusicSrc/|Libraries/(adlmidi|SND|AFILE)/"),
+    ("Start-up", r"MacSrc/(Shock|InitMac|Modding)\.|GameSrc/(Headers/)?init\."),
+    ("The profile build", r"vprof\."),
+    ("The help screen", r"GameSrc/(Headers/)?olh"),
+    ("Any language string", r"GameSrc/(Headers/)?(gamestrn|wrapper)\."),
+)
+GAME_FILES = r"^(src/|vita/|CMakeLists\.txt$|build\.sh$)"
+
+
+def for_change(ref, tests):
+    """The tests for the files changed, as docs/TESTING.md lists them, and
+    prints why: their IDs, or None when there is nothing to run."""
+    def git(*args):
+        r = subprocess.run(["git", "-C", ROOT, *args], capture_output=True, text=True)
+        if r.returncode:
+            raise ValueError(r.stderr.strip().splitlines()[0])
+        return r.stdout.splitlines()
+
+    new = git("ls-files", "--others", "--exclude-standard")
+    if ref:
+        base = git("merge-base", ref, "HEAD")[0]        # what a branch got since doesn't count
+        files, what = git("diff", "--name-only", base, "--") + new, f"since {ref}"
+    else:
+        files, what = git("diff", "--name-only", "HEAD", "--") + new, "not committed yet"
+        if not any(re.search(GAME_FILES, f) for f in files):
+            files, what = git("diff", "--name-only", "HEAD~1", "HEAD", "--"), "in the last commit"
+    files = sorted({f for f in files if re.search(GAME_FILES, f)})
+    if not files:
+        print(f"no file of the game changed {what}: nothing to test. For a longer way back, "
+              "--for-change REF (a commit, a branch)")
+        return None
+
+    with open(os.path.join(ROOT, "docs", "TESTING.md"), encoding="utf-8") as f:
+        table = f.read().split("## Which tests for which change", 2)[-1].split("\n## ")[0]
+    rows = re.findall(r"^\| (.+?) \| (.+?) \|$", table, re.M)
+    ids = set()
+    print(f"changed {what}:")
+    for path in files:
+        mine = [row for row, pattern in FILES if re.search(pattern, path)]
+        for row in mine:
+            found = [text for start, text in rows if start.startswith(row)]
+            if len(found) != 1:
+                raise ValueError(f"no row \"{row}...\" in docs/TESTING.md's table")
+            for group, first, last in re.findall(r"\b([A-Z])(\d+)(?: to [A-Z](\d+))?", found[0]):
+                ids |= {f"{group}{n}" for n in range(int(first), int(last or first) + 1)}
+        if not mine:
+            ids |= set(QUICK)
+        print(f"  {path}: " + (", ".join(row.strip("`") for row in mine) or "the quick pass"))
+    known = {t for t, _ in tests}
+    other = sorted((t for t in ids if t not in RUN), key=lambda t: (t[0], int(t[1:])))
+    if other:
+        print("also for this change, but not by this script: " + ", ".join(other))
+    return ids & known & set(RUN)
+
+
+def pick(tests, ticked):
+    """A list to tick tests in: the IDs chosen, or None if it was left."""
+    import curses
+
+    def show(window):
+        curses.curs_set(0)
+        on, at, top = set(ticked), 0, 0
+        while True:
+            height, width = window.getmaxyx()
+            rows = max(height - 4, 1)
+            top = min(max(top, at - rows + 1), at)
+            window.erase()
+
+            def line(y, text, how=curses.A_NORMAL):
+                if 0 <= y < height:
+                    window.addnstr(y, 0, text, width - 1, how)
+
+            chosen = [t for t, _ in tests if t in on]
+            line(0, f"{len(chosen)} of {len(tests)} tests" + (f", {minutes(chosen)}" if chosen else ""), curses.A_BOLD)
+            for y, (tid, title) in enumerate(tests[top:top + rows]):
+                line(y + 2, f" [{'x' if tid in on else ' '}] {tid:4} {title[:46]:46} {SECONDS.get(tid, 60) / 60:4.1f} min"
+                     + ("  quick pass" if tid in QUICK else ""),
+                     curses.A_REVERSE if top + y == at else curses.A_NORMAL)
+            line(height - 1, "space: tick   g: its group   a: all   n: none   k: quick pass   Enter: run   q: leave")
+            window.refresh()
+
+            key = window.getch()
+            tid = tests[at][0]
+            if key in (curses.KEY_UP, curses.KEY_DOWN, curses.KEY_PPAGE, curses.KEY_NPAGE, curses.KEY_HOME, curses.KEY_END):
+                at += {curses.KEY_UP: -1, curses.KEY_DOWN: 1, curses.KEY_PPAGE: -rows, curses.KEY_NPAGE: rows,
+                       curses.KEY_HOME: -len(tests), curses.KEY_END: len(tests)}[key]
+                at = min(max(at, 0), len(tests) - 1)
+            elif key == ord(" "):
+                on ^= {tid}
+                at = min(at + 1, len(tests) - 1)
+            elif key == ord("g"):
+                group = {t for t, _ in tests if t[0] == tid[0]}
+                on = on - group if group <= on else on | group
+            elif key == ord("a"):
+                on = {t for t, _ in tests}
+            elif key == ord("n"):
+                on = set()
+            elif key == ord("k"):
+                on = {t for t, _ in tests if t in QUICK}
+            elif key in (10, 13, curses.KEY_ENTER) and chosen:
+                return set(chosen)
+            elif key in (ord("q"), 27):
+                return None
+
+    os.environ.setdefault("ESCDELAY", "25")
+    return curses.wrapper(show)
 
 
 # ---- the run ----
@@ -1200,7 +1931,13 @@ def play(run, chosen, results, missing):
             try:
                 run.vita.check_alive()
                 run.vita.recover()
-                entry["result"], entry["note"] = RUN[tid](run)
+                try:
+                    entry["result"], entry["note"] = RUN[tid](run)
+                except Lost as e:
+                    print(f"(again: {e})", end=" ", flush=True)
+                    run.pictures = [p for p in run.pictures if p["test"] != tid]
+                    run.vita.recover()
+                    entry["result"], entry["note"] = RUN[tid](run)
             except Stop as e:
                 entry["result"], entry["note"] = FAIL, f"the run stopped here: {str(e).splitlines()[0]}"
                 results.append(entry)
@@ -1216,6 +1953,20 @@ def play(run, chosen, results, missing):
             run.vita.check_saves()
         else:
             results.append(entry)
+
+
+def volume_back(vita):
+    """A save holds its own music volume, which the next settings written keep
+    (docs/TODO.md). Those of TEST start and the others differ by one: TEST
+    start's is tried, and settings_back() tells if it isn't yours."""
+    before = drive.read_prefs(os.path.join(vita.dest, "before", "prefs.txt")).get("music-volume")
+    if 1 in vita.no_slots or vita.prefs()["music-volume"] == before:
+        return
+    vita.recover()
+    vita.load(1)
+    vita.open_menu()
+    vita.close_menu()
+    time.sleep(2)
 
 
 def settings_back(vita, notes):
@@ -1242,6 +1993,9 @@ def main():
     p.add_argument("-h", "--help", action="store_true")
     p.add_argument("--quick", action="store_true")
     p.add_argument("--only", default="")
+    p.add_argument("--for-change", nargs="?", const="", metavar="REF")
+    p.add_argument("--pick", action="store_true")
+    p.add_argument("--long", action="store_true")
     p.add_argument("--dest")
     p.add_argument("--install", action="store_true")
     p.add_argument("--approve", metavar="DIR")
@@ -1252,24 +2006,42 @@ def main():
         return 0
 
     tests = catalogue()
-    only = {t.strip().upper() for t in args.only.split(",") if t.strip()}
-    unknown = only - {t for t, _ in tests}
+    only, unknown = parse_only(args.only, tests)
     if unknown:
-        print(f"not (auto) tests of docs/TESTING.md: {', '.join(sorted(unknown))}", file=sys.stderr)
+        print(f"not (auto) tests of docs/TESTING.md: {', '.join(unknown)}", file=sys.stderr)
         return 2
     if args.approve:
         return approve(args.approve, only)
-    if args.list:
-        for tid, title in tests:
-            print(f"{tid:4} {title}" + (" [quick pass]" if tid in QUICK else "")
-                  + ("" if tid in RUN else f" ({LATER})"))
-        return 0
+    if args.for_change is not None:
+        try:
+            only = for_change(args.for_change, tests)
+        except ValueError as e:
+            print(f"--for-change: {e}", file=sys.stderr)
+            return 2
+        if not only:
+            return 0
+    if args.pick:
+        if not sys.stdin.isatty() or not sys.stdout.isatty():
+            print("--pick needs a terminal: use --only", file=sys.stderr)
+            return 2
+        only = pick([t for t in tests if t[0] in RUN], only or (set(QUICK) if args.quick else set()))
+        if only is None:
+            return 0
+        if only == set(QUICK):
+            only, args.quick = set(), True      # the quick pass itself, in its own order
     if only:
         chosen = [t for t in tests if t[0] in only]
     elif args.quick:
         chosen = sorted((t for t in tests if t[0] in QUICK), key=lambda t: QUICK.index(t[0]))
     else:
         chosen = tests
+    if args.list:
+        for tid, title in chosen:
+            print(f"{tid:4} {title}" + (" [quick pass]" if tid in QUICK else "")
+                  + (f" ({SECONDS.get(tid, 60) / 60:.1f} min)" if tid in RUN else f" ({LATER})"))
+        mine = [t for t, _ in chosen if t in RUN]
+        print(f"{len(mine)} tests to run, {minutes(mine)}" if mine else "none of them is automated yet")
+        return 0
 
     now = datetime.datetime.now()
     dest = os.path.abspath(args.dest or f"/tmp/systemshock-tests-{now:%Y%m%d-%H%M}")
@@ -1280,19 +2052,20 @@ def main():
     vita = run = None
     try:
         vita = Vita(dest)
-        run = Run(vita, dest, args.quick)
+        run = Run(vita, dest, args.long)
         vita.check_alive()
         if args.install:
             install(vita)
-        about["commit"] = vita.installed_commit()
+        about["commit"] = run.commit = vita.installed_commit()
         print(f"installed profile build: {about['commit'] or 'commit unknown'}; results in {dest}")
         vita.backup()
-        missing = test_saves(vita)
+        missing = vita.no_slots = test_saves(vita)
         vita.ensure_watch()
         vita.log_skip()
         if any(t in RUN for t, _ in chosen):
             vita.launch()
         play(run, chosen, results, missing)
+        volume_back(vita)
         vita.quit()
         settings_back(vita, about["notes"])
     except (Stop, RuntimeError, OSError, subprocess.SubprocessError) as e:

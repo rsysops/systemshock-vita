@@ -14,6 +14,7 @@ listed in [Not covered here](#not-covered-here) and not repeated.
 
 - [Last passes](#last-passes)
 - [How to use it](#how-to-use-it)
+- [Run it with the script](#run-it-with-the-script)
 - [Before you start](#before-you-start)
 - [The test saves](#the-test-saves)
 - [Quick pass](#quick-pass)
@@ -123,6 +124,74 @@ The last run each test passed in, filled in after each run (see
   (vitactl's path, the folders, what is never touched) are in
   `.claude/vita-testing.md`.
 
+## Run it with the script
+
+`tests/vita/run-auto.py` plays most of the (auto) tests by itself, without
+Claude, and writes a report:
+
+```bash
+tests/vita/run-auto.py --for-change # the tests the change calls for
+tests/vita/run-auto.py              # all it knows, about an hour
+tests/vita/run-auto.py --quick      # the quick pass, about 20 minutes
+tests/vita/run-auto.py --pick       # tick the tests in a list first
+tests/vita/run-auto.py --only O1,S1-S3,F     # these, the F ones all
+tests/vita/run-auto.py --list       # which tests it has, and their time
+```
+
+It needs Python 3 with Pillow, ffmpeg, and vitactl, found through the
+`VITACTL` environment variable or `.claude/vita-testing.md`. On the Vita: the
+cable in, the VitaSync plugin running, no other game open, and System Shock
+Profile on one of the home screen's first three pages, not in a folder. It
+tests the profile build installed; `--install` first builds one and asks
+before copying it over.
+
+**After a change**, `--for-change` reads which files git says changed (not
+committed yet, or else in the last commit; with `--for-change dev`, since the
+branch left `dev`) and runs the tests of their rows in
+[Which tests for which change](#which-tests-for-which-change), the quick pass
+for a file in none of them. It says which tests of those rows it can't run.
+With `--list`, it only lists them. The build installed must hold the change.
+
+**The timed tests are shorter** than written below, unless `--long` is given:
+20 s of measuring instead of a minute (P1, P2, A5), half the time (R7), 45 and
+20 s (U4), three rounds instead of ten (F2). Use `--long` before a merge, or
+when a figure looks odd.
+
+**The report** is `report.html` (and `report.md`) in
+`/tmp/systemshock-tests-DATE-TIME/`, or in `--dest DIR`, next to every shot
+and recording. A test's result is one of:
+
+- **pass**, **FAIL**: judged by the script, from the log, the files and what
+  it reads on the screen;
+- **look**: for you to judge. A picture has no approved one yet or isn't the
+  same any more, the picture is never twice the same, there is a sound to
+  listen to, or a speed is under the expected one;
+- **skipped**: its test save isn't in its slot, or the game build isn't
+  installed;
+- **not automated yet**: A4, R4, R6 and P3 to P6 need a route. P2 is only
+  measured where its save loads.
+
+The rows for [Last passes](#last-passes) are at the end, when the build's
+commit is known and clean. A test on "look" that you judge good gets its row
+by hand.
+
+**The approved pictures.** Look at the pictures in `report.html`, then
+`tests/vita/run-auto.py --approve DIR` (with `--only O1,O6` for some tests)
+makes them the ones the next runs are compared with. They are kept in
+`tests/vita/refs/`, which git ignores, as no capture is committed here. After a
+wanted change of the look, approve the new ones the same way.
+
+**What it changes on the Vita.** It saves to slot 8 only, and stops if a save
+in slots 1 to 7 changes. Settings are changed through the menu and put back.
+Anything else is asked first: copying the test saves in, putting yours or
+`prefs.txt` back. `prefs.txt` and every save are copied to `DIR/before/`
+at the start. It deletes nothing, so `profile.txt` goes on growing.
+
+The code is in `run-auto.py` (the tests, the report) and `drive.py` (vitactl,
+the log, what a shot shows, the menus). Two things the tests rely on, found
+while writing them: a press right after a stick lets go is lost (200 ms are
+enough), and a double tap needs about 100 ms between its two taps.
+
 ## Before you start
 
 - **Which build.** The profile build (System Shock Profile, `SHOK00002`,
@@ -186,8 +255,8 @@ by hand, `$VITACTL push` them to `ux0:data/systemshock/`, after a copy of
 the saves already there. Slot 8 is the save tests' scratch slot: they may
 overwrite it, and they write to no other. To make a save again, play to the
 place, Save from the in-game menu into the slot given, and pull the file
-over the one in `tests/vita/saves/`. The tests go by slot number: the names in the table are only labels, and a save kept
-under the keyboard's own `Save N (floor)` does as well. With the
+over the one in `tests/vita/saves/`. The tests go by slot number:
+the names in the table are only labels, and a save kept under the keyboard's own `Save N (floor)` does as well. With the
 profile build, the log's `at=level:x,y,z@heading` field
 ([PROFILING.md](PROFILING.md), "The HUD and loading") says where the
 player stood.
@@ -203,8 +272,8 @@ player stood.
 | 7 | `TEST log` | Level 1, a few steps before SHODAN's message by the first keypad door (a new log not yet received), the data reader in the inventory | A1, A2 |
 | 8 | scratch | Overwritten by the S tests | S1 to S5 |
 
-If a save is missing from its slot, the tests that use it are skipped and the report
-says so.
+If a save is missing from its slot, the tests that use it are skipped and
+the report says so.
 
 ## Quick pass
 
@@ -1130,6 +1199,9 @@ Commits: cfab535a, 3e7221ee, 7f61c08a.
   Vita sleeps (no test puts it to sleep).
 
 ## Which tests for which change
+
+`run-auto.py --for-change` reads this table: a row's first words are in its
+`FILES`, with the files they stand for.
 
 | changed | tests |
 |---|---|

@@ -56,3 +56,4 @@ savgam*.dat
 
 # Reference pictures of tests/vita/run-auto.py (captures are not committed)
 tests/vita/refs/
+__pycache__/

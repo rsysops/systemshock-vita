@@ -4,6 +4,8 @@ what a screenshot shows, the menus, starting and quitting.
 The readers (Log.feed, focused_cell, selected_slot, save_name...) work on
 plain text, pictures and files, so readers_test.py checks them on the PC.
 """
+import datetime
+import functools
 import glob
 import hashlib
 import importlib.util
@@ -15,7 +17,7 @@ import subprocess
 import sys
 import time
 
-from PIL import Image, ImageChops, ImageStat
+from PIL import Image, ImageChops, ImageFilter, ImageStat
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
@@ -28,6 +30,11 @@ SCRATCH_SLOT = 8        # the only slot ever saved to (docs/TESTING.md)
 
 class Stop(Exception):
     """The run can't go on: the Vita is gone, a save changed, a freeze."""
+
+
+class Lost(Exception):
+    """A recording wasn't written: the tool's fault, not the game's. The test
+    is played once more."""
 
 
 class Refused(Exception):
@@ -234,6 +241,16 @@ def in_shell(im):
     return all(min(im.getpixel((x, y))) > 235 for x in (100, 300, 600, 700) for y in (4, 24))
 
 
+UNDER_BAR = (0, 40, 960, 544)
+
+
+def page_corner(im):
+    """The turned corner, top right, of the lock screen and of an app's page:
+    a light blue triangle with a dark one behind."""
+    light, dark = im.getpixel((860, 140)), im.getpixel((900, 85))
+    return in_shell(im) and light[1] > 150 and light[2] > 200 and max(dark[:2]) < 70 and 90 < dark[2] < 190
+
+
 def open_apps(im):
     """The open apps' view: its white house ("Home"), on blue, at the left."""
     return (in_shell(im) and all(min(im.getpixel(xy)) > 225 for xy in ((60, 96), (48, 122), (72, 122)))
@@ -260,6 +277,18 @@ def differs(a, b):
     return ImageStat.Stat(d).mean[0] / 255
 
 
+def differs_under_overlay(a, b):
+    """differs(), but for the pixels under the overlay's white text in one or
+    the other, and those next to it."""
+    def text(im):
+        least = functools.reduce(ImageChops.darker, im.split())
+        return least.point(lambda v: 255 if v > 110 else 0).filter(ImageFilter.MaxFilter(5))
+    if a.size != b.size:
+        return 1.0
+    hidden = ImageChops.lighter(text(a), text(b))
+    return differs(*(Image.composite(Image.new("RGB", im.size), im, hidden) for im in (a, b)))
+
+
 def find_bubble(im, app="profile"):
     """Where the app's bubble is on the home screen, or None. Both apps have
     the same icon: the profile build's name takes two lines, the game's one."""
@@ -282,6 +311,34 @@ def find_bubble(im, app="profile"):
 
 
 VIEW_ICON = (38, 145)   # paneled view to full screen and back
+def white_box(im):
+    """The zoom box over the view (an object opened in an MFD): a rectangle of
+    white lines. Its (left, top, right, bottom), or None."""
+    w, h = im.size
+    px = im.load()
+
+    def run(points):
+        """The longest stretch of white ones, as (start, end)."""
+        best, start = (0, 0), None
+        for i, xy in enumerate(points + [None]):
+            if xy and min(px[xy]) > 200:
+                start = i if start is None else start
+            elif start is not None:
+                if i - start > best[1] - best[0]:
+                    best = (start, i)
+                start = None
+        return best
+    rows = [(y, *run([(x, y) for x in range(w)])) for y in range(OVERLAY_H, h)]
+    rows = [r for r in rows if r[2] - r[1] > 12]
+    for y, a, b in rows:
+        for y2, a2, b2 in reversed(rows):
+            if y2 - y > 6 and abs(a - a2) < 4 and abs(b - b2) < 4:
+                sides = [run([(x, t) for t in range(y, y2 + 1)]) for x in (a, b - 1)]
+                if all(e - s > 0.9 * (y2 - y) for s, e in sides):
+                    return a, y, b, y2
+    return None
+
+
 OVERLAY_H = 114         # the profile build's lines of figures, at the top
 
 
@@ -367,6 +424,14 @@ class Quiet:
         pass
 
 
+def file_date(*utc):
+    """A file's date, to the second (vitactl's own stops at the minute)."""
+    try:
+        return f"{datetime.datetime(*utc, tzinfo=datetime.timezone.utc).astimezone():%Y-%m-%d %H:%M:%S}"
+    except ValueError:              # unset, or a date the Vita got wrong
+        return str(utc)
+
+
 class Vita:
     """The Vita, the game on it, and the run's results folder."""
 
@@ -382,9 +447,11 @@ class Vita:
         spec = importlib.util.spec_from_file_location("vitactl", self.tool)
         self.lib = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(self.lib)
+        self.lib.vita_time = file_date
         self.log, self.log_at = Log(), 0
         self.shots = 0
         self.started_watch = False
+        self.no_slots = []          # the slots without their test save
         self.placed = []            # the test saves copied to the Vita by this run
 
     # -- commands --
@@ -470,12 +537,15 @@ class Vita:
         """Starts a recording; call what it returns to wait for the file."""
         path = os.path.join(self.dest, name + ".mkv")
         rec = subprocess.Popen([sys.executable, self.tool, "record", str(seconds), path],
-                               stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                               stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True,
                                stdin=subprocess.DEVNULL)
         time.sleep(0.3)
 
         def wait():
-            rec.wait(timeout=seconds + 60)
+            said = rec.communicate(timeout=seconds + 60)[0].strip()
+            if rec.returncode or not os.path.exists(path):
+                self.check_alive()
+                raise Lost(f"{name}.mkv wasn't recorded: {said.splitlines()[-1] if said else rec.returncode}")
             return path
         return wait
 
@@ -582,7 +652,13 @@ class Vita:
         screen to the open apps' view, and the house there to the home screen."""
         for attempt in range(4):
             if attempt:
+                before = self.shot("home")[1]
                 self.press("PS", settle=2)
+                # The lock screen, after the Vita slept: the only one that PS
+                # doesn't change. Its corner is peeled off.
+                if page_corner(before) and differs(before.crop(UNDER_BAR), self.shot("home")[1].crop(UNDER_BAR)) < 0.03:
+                    self.ctl("swipe", 885, 60, 300, 450, 600)
+                    time.sleep(2)
             if open_apps(self.shot("home")[1]):
                 self.touch(60, 112, settle=2)
             for page in range(3):
@@ -610,7 +686,8 @@ class Vita:
         elif sys.stdin.isatty():
             input(f"The {APPS[app]} bubble isn't on the screen: start the app by hand, then Enter ")
         else:
-            raise Stop(f"the {APPS[app]} bubble isn't on the home screen's first three pages")
+            raise Stop(f"the {APPS[app]} bubble isn't on the home screen's first three pages "
+                       "(or the Vita is locked by a passcode)")
         rec = self.recording(record, 28) if record else None
         began = time.time()
         if at:
@@ -755,16 +832,19 @@ class Vita:
         if lit_cell(self.shot(f"{page}-{cell}")[1]) != cell:
             raise Refused(f"the focus isn't on button {cell} of the {page} page")
 
-    # Where the settings with two values are: the page, the button's place
+    # Where the settings with a few values are: the page, the button's place
     SETTINGS = {"vita-cursor": ("input", 1), "popup-cursors": ("input", 2),
                 "autoplay-logs": ("options", 5), "save-template": ("options", 6),
-                "profile": ("profiler", 0), "profile-variants": ("profiler", 1)}
+                "profile": ("profiler", 0), "profile-variants": ("profiler", 1),
+                "language": ("options", 2)}
 
     def setting(self, key, value):
-        """A setting with two values, changed through the menu if need be;
+        """A setting with a few values, changed through the menu if need be;
         what it was."""
-        was = self.prefs()[key]
-        if was != value:
+        was = now = self.prefs()[key]
+        for _ in range(3):
+            if now == value:
+                break
             if key == "music":
                 self.open_menu()
                 self.press("SQUARE")
@@ -773,8 +853,9 @@ class Vita:
                 self.press("CROSS")
             self.close_menu()
             time.sleep(2)               # prefs.txt is written a little later
-            if self.prefs()[key] != value:
-                raise RuntimeError(f"{key} is {self.prefs()[key]}, not {value}")
+            now = self.prefs()[key]
+        if now != value:
+            raise RuntimeError(f"{key} is {now}, not {value}")
         return was
 
     def relaunch(self):
