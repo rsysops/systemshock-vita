@@ -178,10 +178,15 @@ The last run each test passed in, filled in after each run (see
 ## The test saves
 
 Places are reached by loading a save made once by the user and only ever
-loaded by the tests. Slot 8 is the save tests' scratch slot: they may
-overwrite it, and they write to no other. To make a save, play to the
-place, then Save from the in-game menu into the slot given. The tests go
-by slot number: the names in the table are only labels, and a save kept
+loaded by the tests. They are kept in
+[tests/vita/saves/](../tests/vita/saves/), under the names the game gives
+them: `savgam00.dat` is slot 1, `savgam06.dat` slot 7. `tests/vita/run-auto.py`
+checks that they are in their slots and offers to copy those that aren't;
+by hand, `$VITACTL push` them to `ux0:data/systemshock/`, after a copy of
+the saves already there. Slot 8 is the save tests' scratch slot: they may
+overwrite it, and they write to no other. To make a save again, play to the
+place, Save from the in-game menu into the slot given, and pull the file
+over the one in `tests/vita/saves/`. The tests go by slot number: the names in the table are only labels, and a save kept
 under the keyboard's own `Save N (floor)` does as well. With the
 profile build, the log's `at=level:x,y,z@heading` field
 ([PROFILING.md](PROFILING.md), "The HUD and loading") says where the
@@ -198,7 +203,7 @@ player stood.
 | 7 | `TEST log` | Level 1, a few steps before SHODAN's message by the first keypad door (a new log not yet received), the data reader in the inventory | A1, A2 |
 | 8 | scratch | Overwritten by the S tests | S1 to S5 |
 
-If a save is missing, the tests that use it are skipped and the report
+If a save is missing from its slot, the tests that use it are skipped and the report
 says so.
 
 ## Quick pass

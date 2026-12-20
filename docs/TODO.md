@@ -37,6 +37,9 @@ Performance:
 * Heavy views at `TEST level3` (2026-12-06), standing: by the lift at about 37.7,26.6 facing 315°, 51 fps full screen (57 paneled), traverse 11.5 ms, render3d 17 ms; at about 29.5,27.8 facing east down the corridor with the view a little up (the ceiling lights), 42.7 fps paneled, traverse 16 ms, render3d 19 ms. Walking the corridor (P4) stays at 53 or more: measure these standing, then list them as normal or work on them
 * A heavy place not in TESTING.md's list (2026-12-05, `TEST log`): level 1 at about 20.8,19.3 facing north (at=1:20.79,19.25,47@0), by the first keypad door: 39 to 45 fps, render3d 17-19 ms, traverse 11-12 ms, gpupolys 49-69. Slower than the listed heavy places (48 to 57 fps): measure it, then list it as normal or work on it
 
+Testing:
+* `tests/vita/run-auto.py` runs 27 of TESTING.md's 49 (auto) tests on the Vita without Claude, and writes a report (2026-12-20). Left: the tests judged by pictures (U2, I1, I2, I4, N1, N4, N6, O4 to O7, O11, R2, R3, F1), those that need a route (A4, R4, R6, P3 to P6, P2's door and behind it), and a "Run it with the script" section in TESTING.md. Not tried yet: the cable pulled during a run, the test saves copied to the Vita, `--install`
+
 User interface:
 * Optional: "Double-click to..."
 * Optional: Revoir l'écran d'aide / tuto
