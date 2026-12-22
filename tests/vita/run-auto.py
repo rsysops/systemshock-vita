@@ -1853,7 +1853,7 @@ def p5(run):
     to_hallway(vita)
     log = vita.log_read()
     played = [(log.seconds(since), log.spikes(since))]
-    # The mail: TEST log's, as A1 (it doesn't come on this way from TEST start).
+    # The mail: TEST log's, as A1. It needs the data reader, on the floor in TEST start.
     vita.load(7)
     since = vita.mark()
     vita.ctl("stick", "L", 128, 0, 2000)

@@ -1125,9 +1125,9 @@ Commits: 65a33543, 9d9bc637, dc06bdf4, adb89bb4, 6c75512f, 9d83adc1,
   briefcase (a click on an object in the view); P7's walk through the
   door; on along A4's route through the keypad door and the bulkhead, up
   the hallway. The serv-bot there doesn't attack (combat 0). Then a mail:
-  load `TEST log` and walk to it, as in A1 (on 2026-12-06 SHODAN's mail
-  came by the keypad door on the way above, but on 2026-12-21 it didn't,
-  in four tries). Pull `profile.txt`; a load's own freeze is P6's.
+  load `TEST log` and walk to it, as in A1 (the mail needs the data
+  reader: in `TEST start` it is still on the floor, in `TEST log` it is in
+  the inventory). Pull `profile.txt`; a load's own freeze is P6's.
 - **Pass:** about one `spike` line a minute or fewer (0.6 at the last
   measure); none from a click, a mail or new art showing.
 - **Record:** spikes a minute, the three longest and what they name.
