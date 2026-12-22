@@ -471,11 +471,31 @@ static void log_putc(char c) {
         g_log_text[g_log_len++] = c;
 }
 
+// A thread of the profiler's that writes to the card (the log's, the frame
+// dumps') runs at the main thread's priority, on the workers' two cores.
+//
+// It used to run at the lowest priority (SDL's LOW, 191), on any core. The
+// main thread (160, core 0) and the rasterizer's workers (161, one on each
+// of cores 1 and 2) are above that, and a worker without a job watches for
+// one without giving up its core. In a view under 60 fps none of the three
+// ever waits, so the writer had no core for as long as the view lasted: a
+// write of the log took 14 to 178 s there (TEST hallway, docs/PERFORMANCE.md,
+// "The log's writer kept off the cores"), lines were dropped, and others
+// that used the card waited with it.
+//
+// At the main thread's priority it takes a core from a worker. It stays off
+// core 0, because a thread there at the same priority would hold the main
+// thread up until it waits (a thread isn't interrupted by another of its own
+// priority). Its work is small: most of a write is waiting for the card.
+void vprof_writer_setup(void) {
+    sceKernelChangeThreadCpuAffinityMask(sceKernelGetThreadId(),
+                                         SCE_KERNEL_CPU_MASK_USER_1 | SCE_KERNEL_CPU_MASK_USER_2);
+    sceKernelChangeThreadPriority(sceKernelGetThreadId(), g_main_prio > 0 ? g_main_prio : 160);
+}
+
 static int log_writer(void *unused) {
     (void)unused;
-    // on any core, when nothing of the game's wants it
-    sceKernelChangeThreadCpuAffinityMask(sceKernelGetThreadId(), SCE_KERNEL_CPU_MASK_USER_ALL);
-    SDL_SetThreadPriority(SDL_THREAD_PRIORITY_LOW);
+    vprof_writer_setup();
     for (;;) {
         int stop = SDL_AtomicGet(&g_log_stop);
         int head = SDL_AtomicGet(&g_log_head), tail = SDL_AtomicGet(&g_log_tail);

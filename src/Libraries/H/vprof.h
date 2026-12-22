@@ -68,6 +68,10 @@ extern int vprof_checks;
 // Leaves the current frame out of the window's statistics.
 void vprof_frame_discard(void);
 
+// Called first by a thread of the profiler's that writes to the card: gives
+// it the priority and the cores it needs to get its turn (see vprof.c).
+void vprof_writer_setup(void);
+
 // Called from the audio thread with the time spent synthesizing one buffer,
 // and before it as that begins.
 void vprof_audio_begin(void);
