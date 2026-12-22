@@ -1532,7 +1532,9 @@ void setup_loop(void) {
         difficulty_draw(draw_stuff);
         break;
     case SETUP_JOURNEY:
-        journey_draw(draw_stuff);
+        // part 0, the whole menu, every frame: draw_stuff (TRUE, part 1) drew only
+        // line 0 over the cleared screen, a frame of "PLAY INTRO" alone on black
+        journey_draw(0);
         break;
     case SETUP_CONTINUE:
         journey_continue_func(draw_stuff);
