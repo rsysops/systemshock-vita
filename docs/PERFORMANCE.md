@@ -4393,7 +4393,10 @@ memory card, and not the game's doing:
   preferences (`SavePrefs`, `src/MacSrc/Prefs.c`): a small file written
   to the card. That write waited until the card came back, at t=705.
 
-Why the card held a write for 30 s the capture doesn't say. The normal
+Why the card held a write for 30 s the capture doesn't say. (Since
+2026-12-22, "The log's writer kept off the cores" at the end of Part 3
+explains most such stalls: the writer got no core in a heavy view. It
+doesn't explain the last twenty seconds of this one.) The normal
 build has no log to write. But the panel saved the preferences every
 time it closed, changed or not, and any stall of the card then froze
 the game the same way: **the preferences are now written only when
@@ -5368,3 +5371,88 @@ afterwards).**
   both spots, with the smooth shadows on. Where the frame isn't waiting
   on the GPU there is nothing to gain, and nothing is lost.
 
+### The log's writer kept off the cores
+
+Why: standing in the heavy hallway by the medical room (`TEST hallway`),
+mostly in full screen, a write of the profiler's log took 14 to 178 s
+(`logio=`), lines were dropped (`logdrop`), and the VitaSync plugin's
+file requests timed out (2026-12-20). The card was taken for the cause.
+
+It was not the card. The writer (`log_writer` in `src/GameSrc/vprof.c`)
+ran at SDL's lowest priority, 191, on any core. Above it were the main
+thread (160, pinned to core 0, `mprio=160 mmask=10000`) and the
+rasterizer's two workers (161, one on core 1 and one on core 2). A worker
+without a job watches for the next one and keeps its core while it does
+(`wspin=`). A thread gets a core only when nothing above it wants one:
+
+- at 60 fps the main thread waits for the screen at the end of each
+  frame, and the writer gets core 0 then;
+- under 60 fps none of the three threads ever waits, and the writer
+  gets no core for as long as the view lasts.
+
+The 2026-12-22 capture (89 sessions in one `profile.txt`) agrees:
+
+- 36 writes over 1 s. The 29 long ones, 14 to 178 s, all came with the
+  workers watching about 90% of the time, at 53 to 59 fps.
+- Most of them ended in the very second the workers fell asleep (a menu
+  or a load opened): that freed a core.
+- The few of 1 to 2 s came with the workers asleep: the card's own slow
+  moments, as before.
+
+The plugin's timeouts were most likely the writer starved in the middle
+of a write, holding the card's file system while it waited. That part is
+read from the timing, not measured.
+
+**The change** (profile build only: the normal build has no such
+thread). The writer now runs at the main thread's priority, on cores 1
+and 2 only (`vprof_writer_setup`):
+
+- at 160 it takes a core from a worker (161), watching or working;
+- off core 0 it never shares a core with the main thread. Two threads
+  of the same priority don't interrupt each other, so on core 0 it
+  could hold the main thread up until its write waited for the card;
+- its own work is small: four writes a second, most of each spent
+  waiting for the card.
+
+The frame dumps' writer (`dump_writer` in `src/MacSrc/VitaGpu.c`, Checks
+only) was made like the log's writer and had the same flaw. It gets the
+same treatment.
+
+**Results (2026-12-22, profile build, Timings, On-line help off).**
+583 s standing at the door (about 17.8,21.8, facing north, full screen,
+the video on), against 33 s at the same spot in the capture before:
+
+| | before | after |
+|---|---|---|
+| the longest write of the log | 14 to 178 s | 1.02 s, once |
+| a usual write | about 26 ms | 25 to 78 ms |
+| lines dropped | 11 to 253 a stall | 0 |
+| the plugin's file requests | timed out | 30 of 30, each under 0.1 s |
+| fps, median | 58.7 | 58.9 |
+| `render3d`, median | 14.4 ms | 14.3 ms |
+| workers working / watching | 7.1% / 92% | 7.6% / 92% |
+
+- **No stall** in nearly ten minutes where the old build stalled within
+  one. The writes of 0.75 to 1.02 s came in three seconds in a row
+  (t=428 to 431), about what the card gives on its own.
+- A usual write now climbs from 25 to about 78 ms and starts again,
+  over some 16 s. It does the same in the menus with the workers
+  asleep: the card and the file's size (26 MB), not this change.
+- **No cost found**: the speed and the 3D view's time are the same; the
+  workers' share in jobs is within the noise.
+- Saving to slot 8 from that view took its usual 1.16 s frame, and
+  quitting to the main menu its usual 0.47 s frame.
+- The player slid slowly from 21.82 to 21.27 while standing, as at that
+  spot before. The view grew lighter in the second half (60 fps); the
+  first 280 s were at the heavy spot itself.
+
+**Still open**:
+
+- whether the normal build's own card readers wait the same way.
+  `res_images`, `xmi_ahead` and `sfx_preload` run two steps below the
+  main thread (162), below the workers. They are start-up work, but one
+  still reading in a heavy view gets no core either. The audio logs'
+  reader runs at SDL's default (160) and is not concerned;
+- the freeze at quitting (S7c, "The freeze at quitting"). Its first
+  ten seconds fit this cause. Its last twenty don't: the main thread
+  was then waiting and core 0 was free, yet the write went on.

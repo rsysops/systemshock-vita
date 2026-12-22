@@ -24,7 +24,7 @@ Features:
 Fixes:
 * Audio mixing
 * Crash when hibernated Vita?
-* The memory card held up in heavy views (2026-12-20): standing at `TEST hallway`, mostly in full screen, a write of the profiler's log took 35 to 178 s (`logio=`), lines were dropped (`logdrop`), and the VitaSync plugin's file requests timed out. Every stall over 1 s came in seconds where the workers watched for jobs (`wspin` about 90 %, `wsleep` 0); none in some 6000 s with them asleep. Probably the three cores kept busy leave the system's file threads no time, and the same as the 30.8 s freeze that PERFORMANCE.md ("The freeze at quitting") leaves unexplained. Not tried: whether a save, the settings or an audio log wait as long there, and whether the normal build does it
+* The normal build's card readers in heavy views (2026-12-22): `res_images`, `xmi_ahead` and `sfx_preload` run at 162, below the rasterizer's workers (161), which keep their cores in a view under 60 fps. One still reading there gets no core until the workers sleep, as the profiler's log writer did (PERFORMANCE.md, "The log's writer kept off the cores"). Not seen yet: check whether it happens (e.g. load straight into `TEST hallway`, full screen) before changing anything. Also still unexplained: the last 20 s of the quit freeze in S7c
 
 Performance:
 * Optional: FPS lock 30 option

@@ -325,7 +325,7 @@ A second with a large `frame_max` and a large `sndload`, `resload` or
 | `slow=20:a,34:b,50:c,100:d` | frames of this second longer than 20, 34, 50 and 100 ms: one, two, three and six screen refreshes (not per frame) |
 | `skipped=a/b` | frames left out of the timings in this second, and the longest in ms. A self-check draws its frame twice: a hitch you can see, but the profiler's own |
 | `logwrite` | how long the main thread took to build the previous second's lines and queue them, in ms. Between two frames, so in no frame's time, but the screen waits for it |
-| `logio` | the longest write of the log's own thread since the line before, in ms. Nothing waits for it, unless a read or a write of the game's falls on it. 0.00 for seconds on end, then a large figure: the card held a write that long (30.8 s once, in S7c's capture), and anything of the game's that touched the card in that time waited with it |
+| `logio` | the longest write of the log's own thread since the line before, in ms. Nothing waits for it, unless a read or a write of the game's falls on it. About 25 to 80 ms as a rule; over 1 s now and then is the card's own. Before 2026-12-22 a figure of tens of seconds came in heavy views: the writer, below the workers, got no core (PERFORMANCE.md, "The log's writer kept off the cores"), and others that used the card waited with it. Such a figure now is a bug |
 | `logdrop` | total: times the lines found the queue full and were dropped. Must be 0 |
 
 A frame is a stutter when it takes at least 25 ms and half again as
