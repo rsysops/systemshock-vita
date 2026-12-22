@@ -39,7 +39,7 @@ The last run each test passed in, filled in after each run (see
 | test | last pass | commit | build |
 |---|---|---|---|
 | Quick pass | 2026-12-06 | 779cdc28 | profile |
-| U1 | 2026-12-22 | 6a297705 | profile |
+| U1 | 2026-12-22 | 82080f74 | profile |
 | U2 | 2026-12-05 | b253b569 | game |
 | U3 | 2026-12-06, 2026-12-05 | 779cdc28, b253b569 | profile, game |
 | U4 | 2026-12-06 | 779cdc28 | profile |
@@ -294,7 +294,7 @@ next):
 
 ### U1. Launch and logos (auto)
 
-Commits: 7f61c08a, 2a521899, 7fee0575, 23a36c12.
+Commits: 7f61c08a, 2a521899, 7fee0575, 23a36c12, 82080f74.
 
 - **Do:** start the app from LiveArea. Take a shot every second through
   the logos, and one between the last logo and the intro movie
