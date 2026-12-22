@@ -5446,13 +5446,47 @@ the video on), against 33 s at the same spot in the capture before:
   spot before. The view grew lighter in the second half (60 fps); the
   first 280 s were at the heavy spot itself.
 
-**Still open**:
+**The game's own readers.** The normal build has three threads that
+read the card at start-up, two steps below the main thread (162), below
+the workers as the writer was: `res_images` (the art files,
+`src/GameSrc/resimage.c`), `sfx_preload` (the sound effects, read and
+decoded, `src/MacSrc/SDLSound.c`) and `xmi_ahead` (the scores,
+`src/MacSrc/Xmi.c`). One still at work in a heavy view would get no core
+either. The audio logs' reader runs at SDL's default (160) and is not
+concerned. Checked on 2026-12-22 before changing anything: **none of
+them can be reached in a heavy view**, so they are left as they are.
 
-- whether the normal build's own card readers wait the same way.
-  `res_images`, `xmi_ahead` and `sfx_preload` run two steps below the
-  main thread (162), below the workers. They are start-up work, but one
-  still reading in a heavy view gets no core either. The audio logs'
-  reader runs at SDL's default (160) and is not concerned;
-- the freeze at quitting (S7c, "The freeze at quitting"). Its first
-  ten seconds fit this cause. Its last twenty don't: the main thread
-  was then waiting and core 0 was free, yet the write went on.
+- The profile build logs when each began and was through, and when the
+  first frame began (`readers=`, `firstframe=`). Three cold launches,
+  in seconds since the game started:
+
+  | | `res_images` | `xmi_ahead` | `sfx_preload` | first frame | main menu on screen, after Start |
+  |---|---|---|---|---|---|
+  | 1 | 0.84-6.36 | 6.53-7.37 | 6.53-17.08 | 17.70 | 21.8 |
+  | 2 | 0.84-6.42 | 6.63-7.47 | 6.63-17.28 | 17.80 | 22.2 |
+  | 3 | 0.84-6.37 | 6.64-7.47 | 6.65-17.25 | 17.85 | 22.2 |
+
+- The game's main menu shows 18.7 s after Start, 3.3 s before the
+  profile build's (both timed on the screen). Taking all of the
+  difference as coming after the readers start (the worst case), it
+  shows at about 17 s since the start: up to 0.3 s before
+  `sfx_preload` is through. The other two are through ten seconds
+  before.
+- The main menu runs at 60 fps with the workers asleep: a reader there
+  gets a core.
+- Play starts at the soonest some 3 s after the main menu (Continue,
+  the slot, a load of about 2 s). Loaded straight into `TEST hallway`
+  with the profile build, the view where it loads ran at 60 fps; the
+  first seconds under 60 fps came at t=41, on the way to the door (58.5
+  to 59 fps there, the workers watching 92% of the time), all three
+  readers long through.
+- Why the first frame comes 0.5 to 0.6 s after `sfx_preload` is through,
+  every time, isn't known: nothing of the start-up's waits for it in the
+  code. Perhaps the card, which both use.
+
+Should a reader ever start later (a change of language, a new file
+read ahead in a level), it would want the writer's treatment.
+
+**Still open**: the freeze at quitting (S7c, "The freeze at quitting").
+Its first ten seconds fit this cause. Its last twenty don't: the main
+thread was then waiting and core 0 was free, yet the write went on.

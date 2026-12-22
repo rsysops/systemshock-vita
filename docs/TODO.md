@@ -24,7 +24,7 @@ Features:
 Fixes:
 * Audio mixing
 * Crash when hibernated Vita?
-* The normal build's card readers in heavy views (2026-12-22): `res_images`, `xmi_ahead` and `sfx_preload` run at 162, below the rasterizer's workers (161), which keep their cores in a view under 60 fps. One still reading there gets no core until the workers sleep, as the profiler's log writer did (PERFORMANCE.md, "The log's writer kept off the cores"). Not seen yet: check whether it happens (e.g. load straight into `TEST hallway`, full screen) before changing anything. Also still unexplained: the last 20 s of the quit freeze in S7c
+* The quit freeze in S7c: its last 20 s are still unexplained (PERFORMANCE.md, "The log's writer kept off the cores")
 
 Performance:
 * Optional: FPS lock 30 option

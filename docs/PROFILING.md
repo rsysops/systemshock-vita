@@ -286,6 +286,8 @@ All zero in the seconds the CPU draws.
 | `resload` | reading a resource: from the card, or from its file's copy in memory once that is there |
 | `resimg=a/b` | total: art files read whole into memory, of those wanted (`src/GameSrc/resimage.c`). At the end of the line |
 | `resimgmb`, `resimgms` | total: what those copies take up, in MB, and how long their thread has taken to read them, in ms |
+| `readers=img:a-b,snd:a-b,xmi:a-b` | when each thread that reads ahead at start-up began and was through, in seconds since the game started (`t=`'s clock, `0.00`: not yet): the art files (`res_images`), the sound effects (`sfx_preload`), the scores (`xmi_ahead`). About 0.8-6.4, 6.6-17.2 and 6.6-7.5 on 2026-12-22 |
+| `firstframe` | when the first frame began, in the same seconds: before the profile build's start-up checks (`vprof_startup_checks`). The profile build's main menu shows about 3 s later than the game's (22.0 against 18.7 s after Start on 2026-12-22) |
 | `applog=lines:ms` | the game's own log (`log_log`, warnings and errors): lines written in this second, by any thread, and what they took together. A line goes out to the console's debug output and holds its thread up meanwhile |
 | `applogmax=address:ms` | the longest of them and the function it was written from. In a stutter's line the same is a note, `log@address` |
 | `at=level:x,y,z@heading` | where the player is when the line is written: the level's number (a `c` after it in cyberspace), the map square across and along with how far into it (`23.50` is the middle of square 23), the height and the heading in degrees, both as the game counts them. `-` outside the game. At the end of the line; a stutter's line has the same, for where the player was at the end of that frame |
