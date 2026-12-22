@@ -39,7 +39,7 @@ The last run each test passed in, filled in after each run (see
 | test | last pass | commit | build |
 |---|---|---|---|
 | Quick pass | 2026-12-06 | 779cdc28 | profile |
-| U1 | 2026-12-06 | 779cdc28 | profile |
+| U1 | 2026-12-22 | 6a297705 | profile |
 | U2 | 2026-12-05 | b253b569 | game |
 | U3 | 2026-12-06, 2026-12-05 | 779cdc28, b253b569 | profile, game |
 | U4 | 2026-12-06 | 779cdc28 | profile |
@@ -50,13 +50,13 @@ The last run each test passed in, filled in after each run (see
 | I3 | 2026-12-05 | d19a1e84 | profile |
 | I4 | 2026-12-06 | 779cdc28 | profile |
 | I5 | 2026-12-05 | d19a1e84 | profile |
-| N1 | 2026-12-05 | d19a1e84 | profile |
-| N2 | 2026-12-05 | d19a1e84 | profile |
-| N3 | 2026-12-06 | 779cdc28 | profile |
-| N4 | 2026-12-05 | 7e4c63d1 | profile |
-| N5 | 2026-12-06 | 779cdc28 | profile |
-| N6 | 2026-12-05 | d19a1e84 | profile |
-| N7 | 2026-12-05 | d19a1e84 | profile |
+| N1 | 2026-12-22 | 6a297705 | profile |
+| N2 | 2026-12-22 | 6a297705 | profile |
+| N3 | 2026-12-22 | 6a297705 | profile |
+| N4 | 2026-12-22 | 6a297705 | profile |
+| N5 | 2026-12-22 | 6a297705 | profile |
+| N6 | 2026-12-22 | 6a297705 | profile |
+| N7 | 2026-12-22 | 6a297705 | profile |
 | O1 | 2026-12-22 | f9b10d7d | profile |
 | O2 | 2026-12-06 | 779cdc28 | profile |
 | O3 | 2026-12-22 | f9b10d7d | profile |
@@ -64,8 +64,8 @@ The last run each test passed in, filled in after each run (see
 | O5 | 2026-12-06 | 779cdc28 | profile |
 | O6 | 2026-12-06 | 779cdc28 | profile |
 | O7 | 2026-12-06 | 779cdc28 | profile |
-| O8 | 2026-12-06 | 779cdc28 | profile |
-| O9 | 2026-12-06 | 779cdc28 | profile |
+| O8 | 2026-12-22 | 6a297705 | profile |
+| O9 | 2026-12-22 | 6a297705 | profile |
 | O10 | 2026-12-06 | 779cdc28 | profile |
 | O11 | 2026-12-05 | d19a1e84 | profile |
 | O13 | 2026-12-22 | f9b10d7d | profile |
@@ -672,17 +672,20 @@ a959bd84.
 
 ### O8. Settings kept (auto)
 
-Commits: c7025f36, 98828677, a6b2adb8, 6197aae3, a76d4865.
+Commits: c7025f36, 98828677, a6b2adb8, 6197aae3, a76d4865, 6a297705.
 
 - **Do:** change these from their current values: the music off (□),
   Popup Curs., Menu Curs., Log Auto. Quit, launch again, look at
-  each. Put each back, quit, launch, and look again.
+  each; on the main menu, before any touch, push the right stick up
+  and left. Put each back, quit, launch, and look again.
 - **Pass:**
   - each one is as left after the relaunch, both times;
   - with the music off, the main menu and the game are silent after the
     relaunch;
   - with Menu Curs. on, a cursor shows in the menus and the right stick
-    moves it; off, there is none, and touch still selects.
+    moves it, on the main menu too just after the launch, before any
+    touch (it starts in the middle); off, there is none, and touch still
+    selects.
 - **Record:** the shots, and `prefs.txt` against `prefs-before.txt`.
 
 ### O9. Quit goes to the main menu (auto)

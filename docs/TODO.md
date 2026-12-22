@@ -40,4 +40,3 @@ Testing:
 User interface:
 * Optional: "Double-click to..."
 * Optional: Revoir l'écran d'aide / tuto
-* Main menu, Menu Curs. on (2026-12-05, O8): just after a launch no cursor shows, and the right stick alone doesn't bring it (two tries, 0.8 and 1 s); after a first touch it shows and the stick moves it, there and on the Continue list

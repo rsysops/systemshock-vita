@@ -812,6 +812,19 @@ def cursor(vita, name):
     return drive.differs(still, vita.shot(name + "-moved")[1].crop(PANEL))
 
 
+BELOW_TEXT = (0, 130, 960, 544)     # the main menu, under the profiler's text
+
+
+def launch_cursor(vita, name):
+    """cursor() on the main menu just after a launch, with no touch first: the
+    pointer once sat at 0,0, its cursor off the corner and out of the stick's
+    reach up and left."""
+    still = vita.shot(name)[1].crop(BELOW_TEXT)
+    vita.ctl("stick", "R", 40, 60, 250)
+    time.sleep(0.5)
+    return drive.differs(still, vita.shot(name + "-moved")[1].crop(BELOW_TEXT))
+
+
 DESCRIPTION = (84, 104, 886, 168)   # SELECT's box, at the top of the view
 
 
@@ -939,6 +952,10 @@ def o8(run):
         silent = want["music"] == "no"
         time.sleep(4)
         rows = [vita.log_read().last]
+        moved = launch_cursor(vita, "o8-launch")
+        if (moved > 0.002) != (want["vita-cursor"] == "yes"):
+            bad.append(f"{when}: menu cursor {want['vita-cursor']}, but {moved:.1%} of the main menu "
+                       "moves with the stick after the launch")
         vita.load(1)
         time.sleep(4)
         rows.append(vita.log_read().last)
