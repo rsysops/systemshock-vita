@@ -57,9 +57,9 @@ The last run each test passed in, filled in after each run (see
 | N5 | 2026-12-06 | 779cdc28 | profile |
 | N6 | 2026-12-05 | d19a1e84 | profile |
 | N7 | 2026-12-05 | d19a1e84 | profile |
-| O1 | 2026-12-06 | 779cdc28 | profile |
+| O1 | 2026-12-22 | f9b10d7d | profile |
 | O2 | 2026-12-06 | 779cdc28 | profile |
-| O3 | 2026-12-06 | 779cdc28 | profile |
+| O3 | 2026-12-22 | f9b10d7d | profile |
 | O4 | 2026-12-06 | 779cdc28 | profile |
 | O5 | 2026-12-06 | 779cdc28 | profile |
 | O6 | 2026-12-06 | 779cdc28 | profile |
@@ -68,6 +68,7 @@ The last run each test passed in, filled in after each run (see
 | O9 | 2026-12-06 | 779cdc28 | profile |
 | O10 | 2026-12-06 | 779cdc28 | profile |
 | O11 | 2026-12-05 | d19a1e84 | profile |
+| O13 | 2026-12-22 | f9b10d7d | profile |
 | S1 | 2026-12-06 | 779cdc28 | profile |
 | S2 | 2026-12-06 | 779cdc28 | profile |
 | S3 | 2026-12-06 | 779cdc28 | profile |
@@ -737,6 +738,31 @@ volumes of `prefs.txt` are the player's, and a save's are not used.
 - **Record:** the `prefs.txt` read after each step, and the Audio page's
   shots.
 
+### O13. Bars' defaults and steps (auto)
+
+Commit: f9b10d7d.
+
+The default's mark gives the default itself, even where it falls between
+two pixels (Double-click, 21845 at pixel 12.67, gave 20695); the look
+speeds move one value a press. PC side: `tests/sliderbar/run.sh`.
+
+- **Do:** start from the defaults (`double-click = 21845`, `gamma = 29`,
+  `vita-gyro-speed = 5`, `vita-controller-speed = 10`, the volumes at
+  their ends). On the Input page, grab Double-click: → three times, ←
+  three times, ×; grab Gyro Speed: →, ×, close the menu and read
+  `prefs.txt`, then the same with ←. Look Speed the same. On Options,
+  Gamma → twice, ← twice; on Audio, a volume ← twice, → twice. Close the
+  menu and read `prefs.txt` after each page.
+- **Pass:**
+  - Double-click's handle stops on the mark on the way back, and
+    `double-click = 21845`;
+  - each press moves Gyro Speed and Look Speed by one: 6 then 5, 11 then
+    10; from 0 to the end takes 15 (gyro) and 25 presses;
+  - Gamma is back at 29, the volume at its end;
+  - each handle at its default sits on its mark.
+- **Record:** the shots of each bar at its default, and the `prefs.txt`
+  reads.
+
 ## S: saving and loading
 
 Every save goes to slot 8. Overwriting it needs no question each time:
@@ -1247,7 +1273,7 @@ Commits: cfab535a, 3e7221ee, 7f61c08a.
 | `src/MacSrc/VitaGpu.c`, the shaders, the 3D renderer, the multicore rasterizer | U3, R1 to R7, P1 to P4, P7, F2 |
 | The smooth shadows, `shadows` | U3, R1, R2, R7, R8, P1, P2 |
 | The HUD, `hudkeep.c`, the fonts | R2, R3, R7, O11, P5 |
-| `src/GameSrc/wrapper.c`, the in-game menu | O1 to O10, S1, S2, S5, I4 |
+| `src/GameSrc/wrapper.c`, the in-game menu | O1 to O10, O13, S1, S2, S5, I4 |
 | `src/GameSrc/setup.c`, the main menu, New Game | U1, U2, N1 to N7, O9 |
 | `src/Libraries/INPUT/Source/sdl_events.c`, the controls | I1 to I5, N1, N3, O1, O2 |
 | Saving, `filecopy.c`, the resource files | S1 to S8, F1, P6 |

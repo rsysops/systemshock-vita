@@ -24,7 +24,6 @@ Features:
 Fixes:
 * Audio mixing
 * Crash when hibernated Vita?
-* In-game menu, bars (2026-12-05): check their steps. The Double-click bar can't be put back on its default by hand: from 21845, moved and brought back to the centre it read 20695, and seven presses right gave 55188. Its value follows the bar's pixels (sliderbase in wrapper.c), so the default may fall between two steps; see whether the other bars (gamma, volumes, look speeds) have the same gaps
 * The memory card held up in heavy views (2026-12-20): standing at `TEST hallway`, mostly in full screen, a write of the profiler's log took 35 to 178 s (`logio=`), lines were dropped (`logdrop`), and the VitaSync plugin's file requests timed out. Every stall over 1 s came in seconds where the workers watched for jobs (`wspin` about 90 %, `wsleep` 0); none in some 6000 s with them asleep. Probably the three cores kept busy leave the system's file threads no time, and the same as the 30.8 s freeze that PERFORMANCE.md ("The freeze at quitting") leaves unexplained. Not tried: whether a save, the settings or an audio log wait as long there, and whether the normal build does it
 
 Performance:

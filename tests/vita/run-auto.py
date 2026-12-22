@@ -68,7 +68,7 @@ QUICK = ("U1", "U3", "N3", "N5", "O1", "O2", "S2", "S3", "R1", "R7", "P1", "A1",
 SECONDS = {"U1": 51, "U2": 72, "U3": 1, "U4": 246, "I1": 65, "I2": 42, "I4": 121,
            "N1": 29, "N2": 13, "N3": 35, "N4": 60, "N5": 20, "N6": 65, "N7": 95,
            "O1": 61, "O2": 109, "O3": 45, "O4": 52, "O5": 39, "O6": 197,
-           "O7": 53, "O8": 295, "O9": 57, "O10": 66, "O11": 21, "O12": 420, "S1": 108,
+           "O7": 53, "O8": 295, "O9": 57, "O10": 66, "O11": 21, "O12": 420, "O13": 150, "S1": 108,
            "S2": 79, "S3": 82, "S5": 60, "S6": 78, "A1": 161, "A3": 63, "A4": 500, "A5": 58,
            "R1": 25, "R2": 255, "R3": 104, "R4": 101, "R6": 40, "R7": 215, "P1": 101, "P2": 332, "P3": 290, "P4": 190, "P5": 330, "P6": 175, "P7": 121,
            "F1": 106, "F2": 111}
@@ -1109,6 +1109,72 @@ def o12(run):
         push_prefs(vita, mine, "prefs-o12-back.txt")
     return run.verdict(bad, "music-volume 72 read as music-level 96; music 96, effects 80, logs 90 kept "
                             "through slots 1 to 7, a New Game and a log playing")
+
+
+# The bars' defaults, as in ResetDefaults (Prefs.c); a volume's is its end
+BAR_DEFAULTS = {"double-click": "21845", "gamma": "29", "vita-gyro-speed": "5",
+                "vita-controller-speed": "10", "music-level": "100"}
+
+
+@test("O13", slots=(1,))
+def o13(run):
+    vita, bad, seen = run.vita, [], []
+    vita.load(1)
+    vita.open_menu()                # the first close since the launch writes them, changed or not
+    vita.close_menu()
+    time.sleep(2)
+    now = vita.prefs("prefs-o13-before.txt")
+    off = [f"{k} = {now.get(k)}" for k, v in BAR_DEFAULTS.items() if now.get(k) != v]
+    if off:
+        return SKIP, "not at the defaults: " + ", ".join(off)
+
+    def bar(page, moves, *presses):
+        """Grabs a bar (the focus moved there from the page's first button),
+        presses, lets go, closes the menu; prefs.txt after it."""
+        vita.menu_page(page)
+        for button in moves:
+            vita.press(button)
+        vita.press("CROSS")
+        for button in presses:
+            vita.press(button)
+        vita.press("CROSS")
+        vita.close_menu()
+        time.sleep(2)
+        return vita.prefs(f"prefs-o13-{len(seen)}.txt")
+
+    def want(key, value, after, page, moves, *presses):
+        got = bar(page, moves, *presses)[key]
+        seen.append(f"{key} {got}")
+        if got != value:
+            bad.append(f"{key} is {got} after {after}, not {value}")
+
+    try:
+        # the look speeds: one value a press, stopping at 0
+        want("vita-gyro-speed", "6", "one press right", "input", ["DOWN"], "RIGHT")
+        want("vita-gyro-speed", "5", "one press left", "input", ["DOWN"], "LEFT")
+        want("vita-gyro-speed", "0", "six presses left", "input", ["DOWN"], *["LEFT"] * 6)
+        want("vita-gyro-speed", "5", "five presses right", "input", ["DOWN"], *["RIGHT"] * 5)
+        want("vita-controller-speed", "11", "one press right", "input", ["DOWN", "RIGHT"], "RIGHT")
+        want("vita-controller-speed", "10", "one press left", "input", ["DOWN", "RIGHT"], "LEFT")
+        # Double-click: away, then back onto the mark, which gives the default itself
+        got = bar("input", ["DOWN", "RIGHT", "RIGHT"], *["RIGHT"] * 3)["double-click"]
+        seen.append(f"double-click {got}")
+        if got == BAR_DEFAULTS["double-click"]:
+            bad.append("three presses right don't move Double-click")
+        want("double-click", "21845", "three presses left", "input", ["DOWN", "RIGHT", "RIGHT"], *["LEFT"] * 3)
+        run.picture("input-defaults", PANEL, vita.menu_page("input"))
+        vita.close_menu()
+        want("gamma", "29", "two presses right and two left", "options", ["DOWN", "RIGHT"],
+             "RIGHT", "RIGHT", "LEFT", "LEFT")
+        want("music-level", "100", "two presses left and two right", "audio", [],
+             "LEFT", "LEFT", "RIGHT", "RIGHT")
+    finally:
+        vita.recover()
+        now = vita.prefs("prefs-o13-after.txt")
+        off = [f"{k} = {now.get(k)}" for k, v in BAR_DEFAULTS.items() if now.get(k) != v]
+        if off:
+            bad.append("left off its default: " + ", ".join(off))
+    return run.verdict(bad, "; ".join(seen))
 
 
 # ---- S: saving and loading ----
