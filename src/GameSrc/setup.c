@@ -105,6 +105,7 @@ extern uchar fullscrn_vitals;
 extern uchar fullscrn_icons;
 extern uchar map_notes_on;
 extern uchar audiolog_setting;
+extern void middleize_mouse(void); // sdl_events.c
 
 errtype draw_difficulty_char(int char_num);
 errtype draw_difficulty_description(int which_cat, int color);
@@ -1611,7 +1612,12 @@ void setup_start(void) {
         setup_mode = SETUP_JOURNEY;
     }
 
-    if (!start_first_time)
+    // At launch nothing has placed the pointer yet: it was at 0,0, with
+    // Menu Curs. on its cursor three quarters off the top left corner, and
+    // the right stick, pushed up or left, couldn't bring it out of there
+    if (start_first_time)
+        middleize_mouse();
+    else
         closedown_game(TRUE);
     start_first_time = FALSE;
 
