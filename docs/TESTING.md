@@ -623,7 +623,7 @@ Commit: b44f6ef2.
 
 ### O5. Help and music keys (auto)
 
-Commits: 97d524c4, a1122b3c.
+Commits: 97d524c4, a1122b3c, 60a3c3b5.
 
 - **Do:** in the menu, △, a shot; ×. Again with ○ and △ to close. Then □
   twice, with the sound recorded (`--audio`).
