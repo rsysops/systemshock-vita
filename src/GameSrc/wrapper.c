@@ -67,6 +67,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "audiolog.h"
 #include "resimage.h"
+#include "sliderbar.h"
 
 #include "mfdart.h" // for the slider bar
 
@@ -149,7 +150,7 @@ enum {
 };
 
 #define PAGE_NONE -1           // main list: PgUp/PgDn do nothing there
-#define OPANEL_SLIDER_STEP 5   // pixels a grabbed bar moves per Left/Right press (same as the mouse wheel)
+#define OPANEL_SLIDER_STEP 5   // pixels a grabbed bar moves per Left/Right press (same as the mouse wheel), but see SLIDERBAR_FINE_MAX
 #define OPANEL_ALIGN_SLACK 8   // alignment tolerance, in doubled-centre units (4 px): bars sit lower in their slot than buttons
 #define FOCUS_BUTTON_COLOR (BUTTON_COLOR - 2) // focused widget: lighter green
 // current choice (e.g. the resolution in use): gold matching the button green's brightness,
@@ -212,6 +213,9 @@ extern grs_canvas inv_view360_canvas;
 // when the value changes, and is passed the new value.  The value is
 // updated continuously if smooth==TRUE; otherwise it is updated upon
 // mouse-up.
+// The pixel and the value are converted by sliderbar.h: to the nearest
+// both ways, and the default's mark (baseval) gives the default (defval)
+// exactly, even where it falls between two pixels.
 //
 typedef struct {
     uchar color;
@@ -221,7 +225,8 @@ typedef struct {
     uchar dragging; // press started on this slider; only then does it follow the pointer
     Ref descrip;
     uint maxval;
-    uchar baseval;
+    uchar baseval; // the default's mark, a pixel
+    uint defval;   // the default, a value
     uchar type;
     uchar smooth;
     void *curval;
@@ -508,8 +513,7 @@ void slider_deal(uchar butid, uchar deal) {
 
     deal = deal || st->smooth;
 
-    val = (st->sliderpos * (st->maxval + 1)) / (BR(butid).lr.x - BR(butid).ul.x - 3);
-    if (val > st->maxval) val = st->maxval;
+    val = sliderbar_val(st->sliderpos, st->maxval, BR(butid).lr.x - BR(butid).ul.x - 3, st->baseval, st->defval);
 
     multi_set_curval(st->type, st->curval, val, deal ? st->dealfunc : NULL);
 }
@@ -556,25 +560,29 @@ uchar slider_handler(uiEvent *ev, uchar butid) {
     return FALSE;
 }
 
-void slider_init(uchar butid, Ref descrip, uchar type, uchar smooth, void *var, uint maxval, uchar baseval,
+// defval: the setting's default, whose mark the bar shows
+void slider_init(uchar butid, Ref descrip, uchar type, uchar smooth, void *var, uint maxval, uint defval,
                  void *dealfunc, LGRect *r) {
     opt_slider_state *st = &OButtons[butid].user.slider_st;
-    uint val;
+    uint span = r->lr.x - r->ul.x - 3;
+    uint val, base;
 
     if (maxval)
     {
-        val = ((r->lr.x - r->ul.x - 3) * multi_get_curval(type, var)) / maxval;
+        val = sliderbar_pos(multi_get_curval(type, var), maxval, span);
+        base = sliderbar_pos(defval, maxval, span);
     }
     else
     {
         // just put it in the middle
-        val = (r->lr.x - r->ul.x - 3) / 2;
+        val = base = span / 2;
     }
 
     st->color = BUTTON_COLOR;
     st->bvalcol = GREEN_YELLOW_BASE + 1;
     st->sliderpos = val;
-    st->baseval = baseval;
+    st->baseval = base;
+    st->defval = defval;
     st->maxval = maxval;
     st->active = FALSE;
     st->dragging = FALSE;
@@ -1280,10 +1288,25 @@ static void opanel_move_focus(int key) {
         opanel_set_focus(best);
 }
 
-static void opanel_slider_step(int b, int delta) {
+// dir: -1 left, 1 right. A bar of few values moves one a press (the look
+// speeds: in pixels, some values would be out of the D-pad's reach)
+static void opanel_slider_step(int b, int dir) {
     opt_slider_state *st = &OButtons[b].user.slider_st;
     int max = BR(b).lr.x - BR(b).ul.x - 3;
-    int pos = st->sliderpos + delta;
+    int pos = st->sliderpos + dir * OPANEL_SLIDER_STEP;
+
+    if (st->maxval && sliderbar_fine(st->maxval)) {
+        int val = (int)multi_get_curval(st->type, st->curval) + dir;
+
+        if (val < 0)
+            val = 0;
+        else if (val > (int)st->maxval)
+            val = st->maxval;
+        st->sliderpos = sliderbar_pos(val, st->maxval, max);
+        multi_set_curval(st->type, st->curval, val, st->dealfunc);
+        draw_button(b);
+        return;
+    }
 
     // a step over the default's mark stops on it, the next one goes on
     if ((st->sliderpos < st->baseval && pos > st->baseval) || (st->sliderpos > st->baseval && pos < st->baseval))
@@ -1685,7 +1708,7 @@ static uchar opanel_nav_key(uiEvent *ev, int key) {
                 textlist_handler(ev, b); // moves between slots
         } else if (b >= 0 && opanel_slider_editing) {
             if (key == KEY_LEFT || key == KEY_RIGHT)
-                opanel_slider_step(b, key == KEY_LEFT ? -OPANEL_SLIDER_STEP : OPANEL_SLIDER_STEP);
+                opanel_slider_step(b, key == KEY_LEFT ? -1 : 1);
         } else {
             opanel_move_focus(key);
         }
@@ -2139,7 +2162,6 @@ void audiolog_dealfunc(short val) {
 
 void sound_screen_init(void) {
     LGRect r;
-    uchar sliderbase;
 
     clear_obuttons();
     opanel_screen_begin(sound_screen_init, wrapper_init, PAGE_AUDIO, AUDIO_BUTTON);
@@ -2149,10 +2171,9 @@ void sound_screen_init(void) {
     r.lr.x += 2 * OPANEL_SLOT_W; // spans three slots
     // the bars hold quest variables, a volume's square over 100 (VOLUME_TO_QVAR); each
     // one's default, 100, is its end (the music's plays as loud as MUSIC_VOLUME_FULL)
-    sliderbase = r.lr.x - r.ul.x - 3;
     if (music_card) {
         slider_init(0, REF_STR_MusicText, sizeof(ushort), TRUE, &player_struct.questvars[MUSIC_VOLUME_QVAR], 100,
-                    sliderbase, recompute_music_level, &r);
+                    100, recompute_music_level, &r);
     } else {
         standard_button_rect(&r, 0);
         r.lr.x += 2 * OPANEL_SLOT_W;
@@ -2163,7 +2184,7 @@ void sound_screen_init(void) {
         standard_slider_rect(&r, 3);
         r.lr.x += 2 * OPANEL_SLOT_W;
         slider_init(1, REF_STR_MusicText + 1, sizeof(ushort), FALSE, &player_struct.questvars[SFX_VOLUME_QVAR], 100,
-                    sliderbase, recompute_digifx_level, &r);
+                    100, recompute_digifx_level, &r);
     } else {
         standard_button_rect(&r, 3);
         multi_init(1, get_temp_string(REF_STR_MusicText + 1)[0], REF_STR_MusicText + 1, REF_STR_OffonText,
@@ -2173,7 +2194,7 @@ void sound_screen_init(void) {
     standard_slider_rect(&r, 6);
     r.lr.x += 2 * OPANEL_SLOT_W;
     slider_init(2, REF_STR_MusicText + 4, sizeof(ushort), FALSE, &player_struct.questvars[ALOG_VOLUME_QVAR], 100,
-                sliderbase, recompute_audiolog_level, &r);
+                100, recompute_audiolog_level, &r);
 
     // FIXME: Cannot pass a keycode with modifier flags as uchar
     keywidget_init(QUIT_BUTTON, /*KB_FLAG_ALT |*/ 'x', wrapper_pushbutton_func);
@@ -2268,7 +2289,6 @@ static void cursor_dealfunc(uchar unused) {
 void input_screen_init(void) {
     LGRect r;
     char *keys;
-    uchar sliderbase;
 
     keys = get_temp_string(REF_STR_KeyEquivs1);
     clear_obuttons();
@@ -2291,19 +2311,16 @@ void input_screen_init(void) {
                &popup_cursors, 2, NULL, &r);
 
     // row 2: the bars
+    // (the defaults are those of ResetDefaults in Prefs.c)
     standard_slider_rect(&r, 3);
-    sliderbase = ((r.lr.x - r.ul.x - 3) * 5 / 15);
-    slider_init(3, REF_STR_GyroLookSpeed, sizeof(ushort), FALSE, &gShockPrefs.gyroAimingSpeed, 15,
-                sliderbase, NULL, &r);
+    slider_init(3, REF_STR_GyroLookSpeed, sizeof(ushort), FALSE, &gShockPrefs.gyroAimingSpeed, 15, 5, NULL, &r);
 
     standard_slider_rect(&r, 4);
-    sliderbase = ((r.lr.x - r.ul.x - 3) * 10 / 25);
-    slider_init(4, REF_STR_ControllerLookSpeed, sizeof(ushort), FALSE, &gShockPrefs.controllerAimingSpeed, 25,
-                sliderbase, NULL, &r);
+    slider_init(4, REF_STR_ControllerLookSpeed, sizeof(ushort), FALSE, &gShockPrefs.controllerAimingSpeed, 25, 10,
+                NULL, &r);
 
     standard_slider_rect(&r, 5);
-    sliderbase = ((r.lr.x - r.ul.x - 3) * DCLICK_DEFAULT) / USHRT_MAX;
-    slider_init(5, REF_STR_DoubleClick, sizeof(ushort), FALSE, &gShockPrefs.goDoubleClick, USHRT_MAX, sliderbase,
+    slider_init(5, REF_STR_DoubleClick, sizeof(ushort), FALSE, &gShockPrefs.goDoubleClick, USHRT_MAX, DCLICK_DEFAULT,
                 dclick_dealfunc, &r);
 
     // FIXME: Cannot pass a keycode with modifier flags as uchar
@@ -2326,7 +2343,6 @@ void gamma_slider_dealfunc(ushort gamma_qvar) {
 void options_screen_init(void) {
     LGRect r;
     char *keys;
-    uchar sliderbase;
 
     keys = get_temp_string(REF_STR_KeyEquivs2);
     clear_obuttons();
@@ -2356,9 +2372,8 @@ void options_screen_init(void) {
                olh_dealfunc, &r);
 
     standard_slider_rect(&r, 4);
-    sliderbase = ((r.lr.x - r.ul.x - 3) * 29 / 100);
-    slider_init(4, REF_STR_OptionsText + 3, sizeof(ushort), TRUE, &(gShockPrefs.doGamma), 100,
-                sliderbase, gamma_slider_dealfunc, &r);
+    slider_init(4, REF_STR_OptionsText + 3, sizeof(ushort), TRUE, &(gShockPrefs.doGamma), 100, 29,
+                gamma_slider_dealfunc, &r);
 
     // a new e-mail or log plays on arrival (see select_email in email.c)
     standard_button_rect(&r, 5);
