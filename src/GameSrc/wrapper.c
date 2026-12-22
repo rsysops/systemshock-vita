@@ -1510,6 +1510,9 @@ static const char *opanel_tip_text(void) {
 
 static void opanel_render_view(void);
 
+// "PAUSED" is drawn by game_loop() when this is set; a render_run() paints over it
+extern uchar redraw_paused;
+
 // "(triangle) Help (square) Music (select) Info": the pad's F1 / F2 / F3 in opanel_nav_key(),
 // drawn in the button style, and under them the focused setting's description while F3 has
 // them on. The 3D view doesn't redraw while the panel keeps the game paused, so this only
@@ -1594,16 +1597,17 @@ static void opanel_draw_hints(void) {
     gr2ss_override = old_over;
 }
 
-// render_run() repaints the 3D view, over the hints (and a description)
+// render_run() repaints the 3D view, over the hints (and a description) and "PAUSED",
+// which game_loop() draws again
 static void opanel_render_view(void) {
     opanel_tip_drawn = FALSE;
     render_run();
     opanel_draw_hints();
+    redraw_paused = TRUE;
 }
 
 // the help / controls screen, over the whole screen; returns once it's closed
 static void opanel_show_help(void) {
-    extern uchar redraw_paused;
     short page = inv_last_page; // page shown before the panel opened
 
     if (global_fullmap->cyber) {
@@ -2204,6 +2208,7 @@ void language_dealfunc(uchar lang) {
 
     render_run();
     opanel_redraw(FALSE);
+    redraw_paused = TRUE; // render_run() painted over "PAUSED"
 }
 
 // The double-click bar (0 to USHRT_MAX) to one of the UI's two timings, in
