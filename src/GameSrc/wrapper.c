@@ -2030,13 +2030,25 @@ void quit_verify_init(void) { verify_screen_init(quit_verify_pushbutton_handler,
 //
 // THE SOUND OPTIONS SCREEN: Initialization, update funcs
 
+// The music's volume as it plays, the bar's (0 to 100) or lowered under a log; the
+// player's is gShockPrefs.soMusicVolume. The effects' and the logs' are the player's.
 uchar curr_vol_lev = 100;
 uchar curr_sfx_vol = 100;
 uchar curr_alog_vol = 100;
 
+// The player's volumes (prefs.txt) into the game's quest variables, which the bars
+// show and a save keeps: at New Game and at each load, the volumes a save holds
+// being no choice. The effects' is 0 when they are off, as prefs.txt has it.
+void volumes_to_qvars(void) {
+    QUESTVAR_SET(MUSIC_VOLUME_QVAR, VOLUME_TO_QVAR(gShockPrefs.soMusicVolume));
+    QUESTVAR_SET(SFX_VOLUME_QVAR, VOLUME_TO_QVAR(sfx_on ? curr_sfx_vol : 0));
+    QUESTVAR_SET(ALOG_VOLUME_QVAR, VOLUME_TO_QVAR(curr_alog_vol));
+}
+
 void recompute_music_level(ushort vol) {
     //   curr_vol_lev=long_sqrt(100*vol);
     curr_vol_lev = QVAR_TO_VOLUME(vol);
+    gShockPrefs.soMusicVolume = curr_vol_lev;
     if (vol == 0) {
         music_on = FALSE;
         // stop_music_func(0,0,0);
@@ -2052,9 +2064,9 @@ void recompute_music_level(ushort vol) {
     MacTuneUpdateVolume();
 }
 
-// The music's volume from a loaded game. Unlike the bar's recompute_music_level, it
-// leaves on or off to the player (□ or the bar, kept in prefs.txt): the volume a save
-// holds is no choice, so a load neither turns the music on nor writes it to the prefs.
+// The music's volume at a load, the player's (volumes_to_qvars). Unlike the bar's
+// recompute_music_level, it leaves on or off to the player (□ or the bar, kept in
+// prefs.txt): a load doesn't turn the music on.
 void load_music_level(ushort vol) {
     curr_vol_lev = QVAR_TO_VOLUME(vol);
     music_on = gShockPrefs.soBackMusic && vol != 0;
@@ -2107,12 +2119,12 @@ void sound_screen_init(void) {
     // one bar per row, each the full width of the page
     standard_slider_rect(&r, 0);
     r.lr.x += 2 * OPANEL_SLOT_W; // spans three slots
-    // the bars hold quest variables, a volume's square over 100 (VOLUME_TO_QVAR): the
-    // effects' and the logs' default, 100, is the bar's end, the music's isn't
+    // the bars hold quest variables, a volume's square over 100 (VOLUME_TO_QVAR); each
+    // one's default, 100, is its end (the music's plays as loud as MUSIC_VOLUME_FULL)
     sliderbase = r.lr.x - r.ul.x - 3;
     if (music_card) {
         slider_init(0, REF_STR_MusicText, sizeof(ushort), TRUE, &player_struct.questvars[MUSIC_VOLUME_QVAR], 100,
-                    sliderbase * VOLUME_TO_QVAR(MUSIC_VOLUME_DEFAULT) / 100, recompute_music_level, &r);
+                    sliderbase, recompute_music_level, &r);
     } else {
         standard_button_rect(&r, 0);
         r.lr.x += 2 * OPANEL_SLOT_W;

@@ -692,7 +692,7 @@ int MyThread(void *arg) {
                         if (MusicDev && MusicDev->isOpen) {
                             // scale new volume according to global music volume
                             extern uchar curr_vol_lev; // 0-100
-                            const int scaledVolume = ((int)p2 * (int)curr_vol_lev) / 100;
+                            const int scaledVolume = MUSIC_VOLUME_PLAYED((int)p2, (int)curr_vol_lev);
                             MusicDev->sendControllerChange(MusicDev, channel, p1, scaledVolume);
                         }
                         SDL_UnlockMutex(MyMutex);
@@ -1040,7 +1040,8 @@ void GetOutputNameXMI(const unsigned int outputIndex, char *buffer, const unsign
 void UpdateVolumeXMI(void) {
     // global volume has been changed
     extern uchar curr_vol_lev; // 0-100
-    INFO("UpdateVolumeXMI(): Global music volume change to %d percent", curr_vol_lev);
+    INFO("UpdateVolumeXMI(): Global music volume change to %d percent of the bar, %d played", curr_vol_lev,
+         curr_vol_lev * MUSIC_VOLUME_FULL / 100);
 
     // tell the music driver
     SDL_LockMutex(MyMutex);
@@ -1051,7 +1052,7 @@ void UpdateVolumeXMI(void) {
             if (i != 9 && ChannelThread[i] == -1)
                 continue;
             // scale new volume according to global music volume
-            const int scaledVolume = ((int)SDL_AtomicGet(&DeviceChannelVolume[i]) * (int)curr_vol_lev) / 100;
+            const int scaledVolume = MUSIC_VOLUME_PLAYED((int)SDL_AtomicGet(&DeviceChannelVolume[i]), (int)curr_vol_lev);
             MusicDev->sendControllerChange(MusicDev, i, 7, scaledVolume);
         }
     }

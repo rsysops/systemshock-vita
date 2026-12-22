@@ -101,13 +101,10 @@ static uchar direct_into_cutscene = FALSE;
 extern char which_lang;
 extern uchar clear_player_data;
 extern char current_cutscene;
-extern char curr_vol_lev;
-extern char curr_sfx_vol;
 extern uchar fullscrn_vitals;
 extern uchar fullscrn_icons;
 extern uchar map_notes_on;
 extern uchar audiolog_setting;
-extern uchar curr_alog_vol;
 
 errtype draw_difficulty_char(int char_num);
 errtype draw_difficulty_description(int which_cat, int color);
@@ -998,10 +995,7 @@ void go_and_start_the_game_already(void) {
 
     QUESTVAR_SET(SCREENMODE_QVAR, convert_use_mode);
 
-    QUESTVAR_SET(MUSIC_VOLUME_QVAR, (curr_vol_lev * curr_vol_lev) / 100);
-    QUESTVAR_SET(SFX_VOLUME_QVAR, (curr_sfx_vol * curr_sfx_vol) / 100);
-
-    QUESTVAR_SET(ALOG_VOLUME_QVAR, (curr_alog_vol * curr_alog_vol) / 100);
+    volumes_to_qvars();
     QUESTVAR_SET(ALOG_OPT_QVAR, audiolog_setting);
 
     QUESTVAR_SET(FULLSCRN_ICON_QVAR, fullscrn_icons);

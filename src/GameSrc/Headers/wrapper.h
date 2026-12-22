@@ -69,6 +69,7 @@ void recompute_audiolog_level(ushort vol);
 void recompute_digifx_level(ushort vol);
 void recompute_music_level(ushort vol);
 void load_music_level(ushort vol);
+void volumes_to_qvars(void);
 
 void language_change(uchar lang);
 

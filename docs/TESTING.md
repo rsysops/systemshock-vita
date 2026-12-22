@@ -605,7 +605,7 @@ Commit: c3592e74.
 - **Pass:** Gamma, then the music volume, are where they were: the bar
   that appears under the finger didn't move.
 - **Record:** the shots, compared with `prefs.txt` (`gamma`,
-  `music-volume`).
+  `music-level`).
 
 ### O4. Setting descriptions (auto)
 
@@ -712,6 +712,28 @@ Commit: 1e4a9db8.
 - **Pass:** the small text is sharp, not blocky, and nothing is cut off
   or drawn over something else.
 - **Record:** the shots.
+
+### O12. Volumes kept through loads and New Game (auto)
+
+The music bar's end plays as loud as its old default, 75, did; the
+volumes of `prefs.txt` are the player's, and a save's are not used.
+
+- **Do:** with the game closed, put `music-volume = 72` in `prefs.txt` in
+  place of `music-level`; launch, load slot 1, open and close the menu.
+  Then, the game closed, `music-level = 96`, `sfx-volume = 80` and
+  `alog-volume = 90`; launch. Load slots 1 to 7 in turn, opening and
+  closing the menu after each and looking at the Audio page; then a New
+  Game, the same. Last, Log Auto. on, load slot 7, walk into the log and
+  open and close the menu while it plays. Put `prefs.txt` back.
+- **Pass:**
+  - the old file's 72 is written back as `music-level = 96`, with no
+    `music-volume`;
+  - after each load, the New Game and the log, `prefs.txt` still has 96,
+    80 and 90, and the Audio page's bars are where slot 1 put them;
+  - by ear, on the Vita: the music at the bar's end, the new default, is
+    as loud as before.
+- **Record:** the `prefs.txt` read after each step, and the Audio page's
+  shots.
 
 ## S: saving and loading
 

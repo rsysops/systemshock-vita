@@ -68,7 +68,7 @@ QUICK = ("U1", "U3", "N3", "N5", "O1", "O2", "S2", "S3", "R1", "R7", "P1", "A1",
 SECONDS = {"U1": 51, "U2": 72, "U3": 1, "U4": 246, "I1": 65, "I2": 42, "I4": 121,
            "N1": 29, "N2": 13, "N3": 35, "N4": 60, "N5": 20, "N6": 65, "N7": 95,
            "O1": 61, "O2": 109, "O3": 45, "O4": 52, "O5": 39, "O6": 197,
-           "O7": 53, "O8": 295, "O9": 57, "O10": 66, "O11": 21, "S1": 108,
+           "O7": 53, "O8": 295, "O9": 57, "O10": 66, "O11": 21, "O12": 420, "S1": 108,
            "S2": 79, "S3": 82, "S5": 60, "S6": 78, "A1": 161, "A3": 63, "A4": 500, "A5": 58,
            "R1": 25, "R2": 255, "R3": 104, "R4": 101, "R6": 40, "R7": 215, "P1": 101, "P2": 332, "P3": 290, "P4": 190, "P5": 330, "P6": 175, "P7": 121,
            "F1": 106, "F2": 111}
@@ -779,6 +779,9 @@ def o2(run):
 def o3(run):
     vita, bad = run.vita, []
     vita.load(1)
+    vita.open_menu()                # the first close since the launch writes them, changed or not
+    vita.close_menu()
+    time.sleep(2)
     before = vita.prefs()
     for page, at in (("options", (480, 462)), ("audio", (624, 418))):
         _, want = vita.menu_page(page)
@@ -792,10 +795,10 @@ def o3(run):
         vita.close_menu()
         time.sleep(2)
     now = vita.prefs()
-    for key in ("gamma", "music-volume"):
+    for key in ("gamma", "music-level"):
         if now[key] != before[key]:
             bad.append(f"{key} went from {before[key]} to {now[key]}")
-    return run.verdict(bad, f"touch opens the pages; gamma {now['gamma']}, music-volume {now['music-volume']}, not moved")
+    return run.verdict(bad, f"touch opens the pages; gamma {now['gamma']}, music-level {now['music-level']}, not moved")
 
 
 def cursor(vita, name):
@@ -995,7 +998,7 @@ def o10(run):
         return vita.listing()["prefs.txt"][1]
 
     vita.load(1)
-    vita.open_menu()                # the volume of the save, if it is another
+    vita.open_menu()                # the first close since the launch writes them, changed or not
     vita.close_menu()
     was = vita.prefs()["popup-cursors"]
     dates = [date()]
@@ -1025,6 +1028,87 @@ def o11(run):
     vita.open_menu()
     run.picture("main-list", PANEL, vita.shot("o11-menu"), of="O1")
     return run.judge_pictures()
+
+
+VOLUMES = {"music-level": "96", "sfx-volume": "80", "alog-volume": "90"}    # each one a bar gives
+
+
+def push_prefs(vita, text, name):
+    """prefs.txt replaced, with the game closed, and the game launched again."""
+    path = os.path.join(vita.dest, name)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+    vita.quit()
+    vita.ctl("push", "--yes", path, f"{drive.DATA}/prefs.txt")
+    vita.launch()
+
+
+def with_prefs(text, values, drop=()):
+    """prefs.txt's text with these keys set (added if missing) and those dropped."""
+    lines = [ln for ln in text.splitlines() if ln.split("=")[0].strip() not in (*values, *drop)]
+    return "\n".join(lines + [f"{k} = {v}" for k, v in values.items()]) + "\n"
+
+
+@test("O12", slots=(1, 2, 3, 4, 5, 6, 7))
+def o12(run):
+    vita, bad = run.vita, []
+    with open(vita.pull(f"{drive.DATA}/prefs.txt", "prefs-o12-before.txt"), encoding="utf-8") as f:
+        mine = f.read()
+
+    def look(when):
+        """The menu opened and closed, then the volumes in prefs.txt and the Audio
+        page's bars."""
+        vita.open_menu()
+        vita.close_menu()
+        time.sleep(2)
+        now = vita.prefs("prefs-o12.txt")
+        bad.extend(f"{when}: {k} is {now.get(k)}, not {v}" for k, v in VOLUMES.items() if now.get(k) != v)
+        bars = vita.menu_page("audio")[1].crop(BARS)
+        vita.close_menu()
+        return bars
+
+    try:
+        # a file from before the stretched bar: 72 is the loudness the bar's 96 gives
+        push_prefs(vita, with_prefs(mine, {"music-volume": "72"}, drop=("music-level",)), "prefs-o12-old.txt")
+        vita.load(1)
+        vita.open_menu()
+        vita.close_menu()
+        time.sleep(2)
+        now = vita.prefs("prefs-o12-converted.txt")
+        if now.get("music-level") != "96" or "music-volume" in now:
+            bad.append(f"music-volume = 72 read as music-level {now.get('music-level')}"
+                       + (", music-volume still written" if "music-volume" in now else ""))
+
+        push_prefs(vita, with_prefs(mine, VOLUMES, drop=("music-volume",)), "prefs-o12-volumes.txt")
+        first = None
+        for slot in range(1, 8):
+            vita.load(slot)
+            bars = look(f"slot {slot}")
+            if first is None:
+                first = bars
+            if drive.differs(first, bars) > 0.001:
+                bad.append(f"slot {slot}: the Audio page's bars aren't where slot 1 put them")
+        result, note = n5(run)
+        if result != PASS:
+            return result, note
+        if drive.differs(first, look("New Game")) > 0.001:
+            bad.append("New Game: the Audio page's bars aren't where slot 1 put them")
+
+        # the menu closed while a log plays, the music lowered under it
+        was = vita.setting("autoplay-logs", "yes")
+        try:
+            vita.load(7)
+            since = vita.mark()
+            vita.ctl("stick", "L", 128, 0, 2000)
+            vita.wait_for(lambda r: r.num("alogcpu") > 0, "a log playing", 20, since)
+            look("a log playing")
+            vita.wait_for(lambda r: r.num("alogcpu") == 0 and r.num("music") > 0, "end of the log", 180)
+        finally:
+            vita.setting("autoplay-logs", was)
+    finally:
+        push_prefs(vita, mine, "prefs-o12-back.txt")
+    return run.verdict(bad, "music-volume 72 read as music-level 96; music 96, effects 80, logs 90 kept "
+                            "through slots 1 to 7, a New Game and a log playing")
 
 
 # ---- S: saving and loading ----
@@ -1240,8 +1324,7 @@ def a1(run):
             rows = vita.log_read().seconds(since)
             seen[value] = [(r.num("alogcpu"), r.num("music")) for r in rows][-4:]
             if value == "yes":
-                # To its end: the menu shut during a log saves the music's
-                # lowered volume.
+                # to its end: the music comes back
                 vita.wait_for(lambda r: r.num("alogcpu") == 0 and r.num("music") > 0,
                               "end of the log", 180)
     finally:
@@ -2395,20 +2478,6 @@ def play(run, chosen, results, missing):
             results.append(entry)
 
 
-def volume_back(vita):
-    """A save holds its own music volume, which the next settings written keep
-    (docs/TODO.md). Those of TEST start and the others differ by one: TEST
-    start's is tried, and settings_back() tells if it isn't yours."""
-    before = drive.read_prefs(os.path.join(vita.dest, "before", "prefs.txt")).get("music-volume")
-    if 1 in vita.no_slots or vita.prefs()["music-volume"] == before:
-        return
-    vita.recover()
-    vita.load(1)
-    vita.open_menu()
-    vita.close_menu()
-    time.sleep(2)
-
-
 def settings_back(vita, notes):
     """prefs.txt as before the run: pushed back only if you say so."""
     path = os.path.join(vita.dest, "before", "prefs.txt")
@@ -2505,7 +2574,6 @@ def main():
         if any(t in RUN for t, _ in chosen):
             vita.launch()
         play(run, chosen, results, missing)
-        volume_back(vita)
         vita.quit()
         settings_back(vita, about["notes"])
     except (Stop, RuntimeError, OSError, subprocess.SubprocessError) as e:

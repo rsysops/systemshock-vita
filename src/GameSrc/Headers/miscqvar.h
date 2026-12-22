@@ -34,6 +34,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #define HUDCOLOR_QVAR      0x39
 #define DIGI_CHANNELS_QVAR 0x3A
 
+// A volume (0 to 100) is kept in a quest variable as its square over 100. Rounded up,
+// so that the volume read back is the one stored: for every volume a bar can give
+// (QVAR_TO_VOLUME of 0 to 100) and every one from 50 up. Rounded down, 72 came back 71.
 #define QVAR_TO_VOLUME(x) (long_sqrt(100 * (x)))
-#define VOLUME_TO_QVAR(x) ((x) * (x) / 100)
+#define VOLUME_TO_QVAR(x) (((x) * (x) + 99) / 100)
 #define QVAR_TO_GAMMA(x)  (fix_mul((FIX_UNIT - fix_make(0, (x))), (FIX_UNIT - fix_make(0, (x)))) + FIX_UNIT / 2)
