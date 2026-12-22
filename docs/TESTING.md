@@ -632,6 +632,8 @@ Commits: 97d524c4, a1122b3c.
     drawn sharp, and Vita labels: "CONTINUE GAME", "BRINGS THIS SCREEN
     BACK", "USE / ATTACK", "SWIPE REAR PAD FOR MFD PAGES";
   - ×, ○ and △ each close it;
+  - closed, the MFDs beside the menu show their pages again at once (paneled),
+    as before △, not blank until the menu closes;
   - □ stops the music, □ again brings it back.
 - **Record:** the shots, `analyze` of the sound.
 

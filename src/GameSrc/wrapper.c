@@ -1653,6 +1653,15 @@ static void opanel_show_help(void) {
         ss_get_bitmap(&inv_view360_canvas.bm, GAME_MESSAGE_X, GAME_MESSAGE_Y);
         opanel_redraw(FALSE);
     } else {
+        // and the MFDs only blank: their pages are drawn by game_loop(), which doesn't
+        // while the panel keeps the game paused. They're drawn in _offscreen_mfd, where
+        // the panel keeps its buttons (see wrapper_start()): those are put back after.
+        opt_button buttons[MAX_OPTION_BUTTONS];
+
+        memcpy(buttons, OButtons, sizeof(buttons));
+        chg_unset_flg(MFD_UPDATE);
+        mfd_update();
+        memcpy(OButtons, buttons, sizeof(buttons));
         opanel_redraw(TRUE);
     }
     redraw_paused = TRUE;
