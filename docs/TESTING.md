@@ -167,9 +167,7 @@ and recording. A test's result is one of:
   same any more, the picture is never twice the same, there is a sound to
   listen to, or a speed is under the expected one;
 - **skipped**: its test save isn't in its slot, or the game build isn't
-  installed;
-- **not automated yet**: A4, R4, R6 and P3 to P6 need a route. P2 is only
-  measured where its save loads.
+  installed.
 
 The rows for [Last passes](#last-passes) are at the end, when the build's
 commit is known and clean. A test on "look" that you judge good gets its row
@@ -905,7 +903,8 @@ is already filled in).
 
 The doors on the way open with a double-tap, free look off (D-pad ↓), and
 shut again after a second or two: free look back on and walk through at
-once. The route (`at=`, headings 0 = +y, 90 = +x):
+once. Or with free look on, □: it uses what is under the crosshair (so does
+the script, the keypad and the lift's panel too). The route (`at=`, headings 0 = +y, 90 = +x):
 
 1. From the bed (`30.5,22.6`) walk west down into the start room, to about
    `26.7,23.0`; its door is north (`26.7,23.7`).
@@ -927,7 +926,10 @@ once. The route (`at=`, headings 0 = +y, 90 = +x):
 
 - **Do:** the route above, the crossings and the two rides (about five
   minutes). Pull `profile.txt`.
-- **Pass:** no `spike` line at a zone's edge longer than about 15 ms;
+- **Note:** on the way, a trigger of the original game turns On-line help
+  off and saves the settings: put it back after (the script does).
+- **Pass:** no `spike` line where the music's change of zone
+  (`fade_into_location` in its `notes=`) took more than about 15 ms;
   `mcb0=0`, `amask=60000`; `cutwait` under 1 ms.
 - **Record:** the longest spikes and where they were (`at=`).
 
@@ -1019,9 +1021,10 @@ The cyberspace controls (see TODO.md): D-pad ↓ turns free look on, and
 then the right stick turns and pitches; the left stick **pulled back**
 flies forward (pushed up, it pitches the view up, as the right stick
 does). The view on arrival varies (see TODO.md). vitactl gets in and moves
-fine, but caught the exit only once in several tries on 2026-12-06 (through
-the star from close by, then carried into it by the drift): if it misses,
-take it by hand.
+fine. By hand, it caught the exit only once in several tries on 2026-12-06;
+`run-auto.py`'s P6 steers on the picture since 2026-12-22 (the pyramids'
+brown-orange, not the health node's brighter orange): out in under 40 s in
+three runs out of three.
 
 - **Do:** load `TEST cyber`, double-tap the terminal to go in; move and
   turn for 30 s, shots. Come out by the exit: a star of five orange
@@ -1098,13 +1101,18 @@ the change.
 | test | where | expected |
 |---|---|---|
 | P1 | `TEST start`, full screen, still | `fps=60.0`, `swapwait` > 0 |
-| P2 | `TEST hallway`, facing north (heading about 0), the bulkhead open (it stayed open on its own for minutes on 2026-12-06): where it loads (about `17.9,21.1`), at the door (about `17.8,21.9`), then behind it (about `18.7,23.3`, through the door); paneled, then full screen | about 58 to 60 fps all six (2026-12-06: 60.0 and 60.0 where it loads, 58.7 and 58.5 at the door, 58.6 and 60.0 behind) |
+| P2 | `TEST hallway`, facing north (heading about 0), the bulkhead open (it stayed open on its own for minutes on 2026-12-06): where it loads (about `17.9,21.1`), at the door (about `17.8,21.9`), then behind it (about `18.7,23.3`, through the door); paneled, then full screen | about 58 to 60 fps all six (2026-12-06: 60.0 and 60.0 where it loads, 58.7 and 58.5 at the door, 58.6 and 60.0 behind), with On-line help off |
 | P3 | `TEST bridge`, on the bridge (about `24.5,29.5`, R4), then under it (about `25.7,29.7`, looking up); paneled, then full screen | 60 fps all four |
 | P4 | `TEST level3`, a minute walking back and forth along the corridor (x about 28 to 36.5, y 27.8; in free look, D-pad ↓, turn round at each end); paneled, then full screen | paneled 60 fps throughout; full screen median 60, the slowest second about 53 (dips walking east, toward the lit end) |
 
 Commits: 70d7763d, 4ee1af12, b2dfd4b8, the GPU steps, fc21dbb7, 60b02ca5,
 50e6db2a, 07d70cc1, 42628ddc, the smooth shadows.
 
+- **On-line help off** (Options) while measuring, as for the figures above:
+  its search for the object in front (`helpscan`) costs about 2 ms a frame.
+  With it on, the default, P2's places in full screen gave 59, 53 to 55 and
+  56 to 58 fps on 2026-12-20. A place is not the same a quarter of a square
+  further: 1 to 2 fps at the door.
 - **Record:** for each, the medians of `fps`, `frame_avg`, `swapwait`,
   `render3d` and `gpuwait`, and `gpuscenes` (1 in the station).
 
@@ -1115,10 +1123,11 @@ Commits: 65a33543, 9d9bc637, dc06bdf4, adb89bb4, 6c75512f, 9d83adc1,
 
 - **Do:** load `TEST start`; two minutes of play: double-tap the
   briefcase (a click on an object in the view); P7's walk through the
-  door; on along A4's route to the keypad door, where SHODAN's mail
-  arrives ("You have new mail."): show it with the MFD's DATA button (the
-  fifth); through the keypad door and the bulkhead, up the hallway. The
-  serv-bot there doesn't attack (combat 0). Pull `profile.txt`.
+  door; on along A4's route through the keypad door and the bulkhead, up
+  the hallway. The serv-bot there doesn't attack (combat 0). Then a mail:
+  load `TEST log` and walk to it, as in A1 (on 2026-12-06 SHODAN's mail
+  came by the keypad door on the way above, but on 2026-12-21 it didn't,
+  in four tries). Pull `profile.txt`; a load's own freeze is P6's.
 - **Pass:** about one `spike` line a minute or fewer (0.6 at the last
   measure); none from a click, a mail or new art showing.
 - **Record:** spikes a minute, the three longest and what they name.
@@ -1132,7 +1141,10 @@ Commits: bc59a4cd, dc06bdf4.
   (`TEST cyber`, R5), the lift to level 2 and back (A4's route; `record
   15 … --before 2`, then tap the floor). The New Game's freeze hides
   behind the help screen's still picture: take it from its `spike` line
-  (`frame=`), as for the others if a video is unclear.
+  (`frame=`), as for the others if a video is unclear. It is the line in
+  the main menu (`mode=4`, `load_level_from_file` in `notes=`); the one
+  after it, `olh_overlay`, is the help screen waiting for ×, not a freeze.
+  The script leaves the lift to A4, which measures its two rides.
 - **Pass:** about 0.85 s, 0.9 s, 0.7 s, 0.8 s in and 0.5 s out, and 0.4 to
   0.7 s.
 - **Record:** each time.

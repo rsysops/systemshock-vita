@@ -46,6 +46,7 @@ import argparse
 import datetime
 import html
 import json
+import math
 import os
 import re
 import signal
@@ -68,8 +69,8 @@ SECONDS = {"U1": 51, "U2": 72, "U3": 1, "U4": 246, "I1": 65, "I2": 42, "I4": 121
            "N1": 29, "N2": 13, "N3": 35, "N4": 60, "N5": 20, "N6": 65, "N7": 95,
            "O1": 61, "O2": 109, "O3": 45, "O4": 52, "O5": 39, "O6": 197,
            "O7": 53, "O8": 295, "O9": 57, "O10": 66, "O11": 21, "S1": 108,
-           "S2": 79, "S3": 82, "S5": 60, "S6": 78, "A1": 161, "A3": 63, "A5": 58,
-           "R1": 25, "R2": 255, "R3": 104, "R7": 215, "P1": 101, "P2": 120, "P7": 121,
+           "S2": 79, "S3": 82, "S5": 60, "S6": 78, "A1": 161, "A3": 63, "A4": 500, "A5": 58,
+           "R1": 25, "R2": 255, "R3": 104, "R4": 101, "R6": 40, "R7": 215, "P1": 101, "P2": 332, "P3": 290, "P4": 190, "P5": 330, "P6": 175, "P7": 121,
            "F1": 106, "F2": 111}
 SAME = 0.005            # two pictures are the same under this share of changed pixels
 RUN = {}                # test ID: the function that plays it
@@ -484,6 +485,43 @@ def confirm_name(run, what):
     return shot, [] if at == "name" else [f"the focus is on {at} after the keyboard, not on Name"]
 
 
+def start_easy(run):
+    """A new game with combat 0 and mission 0: nothing attacks first, and no
+    door on the way to the lift is locked."""
+    vita = run.vita
+    new_game(run)
+    vita.clear_field()
+    vita.type("tester")
+    confirm_name(run, "name")
+    for which in ("combat", "mission"):
+        vita.press("DOWN")
+        for _ in range(4):
+            im = vita.shot("difficulty")[1]
+            if drive.new_game_focus(im) != which:
+                raise Refused(f"the focus isn't on {which}")
+            if drive.difficulty(im, which) == 0:
+                break
+            vita.press("LEFT")
+        else:
+            raise RuntimeError(f"{which} doesn't get to 0")
+    return start_game(run)
+
+
+def start_game(run):
+    """START on the New Game screen, and past the help screen it opens on; the
+    first second played."""
+    vita = run.vita
+    since = vita.mark()
+    vita.press("START")
+    end = time.time() + 40
+    while not drive.help_screen(vita.shot("started")[1]):
+        if time.time() > end:
+            raise RuntimeError("no help screen of a new game 40 s after START")
+        time.sleep(1)
+    vita.press("CROSS", settle=1)
+    return vita.wait_for(lambda r: r.playing, "new game", 20, since)
+
+
 def at_main_menu(vita):
     if vita.wait_for(lambda r: True, "line in the log").in_game:
         vita.to_main_menu()
@@ -614,15 +652,7 @@ def n5(run):
     vita.press("DOWN")
     if drive.new_game_focus(vita.shot("n5-focus")[1]) != "combat":
         raise Refused("the focus isn't on a difficulty")
-    since = vita.mark()
-    vita.press("START")
-    end = time.time() + 40                      # it opens on the help screen
-    while not drive.help_screen(vita.shot("n5-started")[1]):
-        if time.time() > end:
-            return FAIL, "no help screen of a new game 40 s after START"
-        time.sleep(1)
-    vita.press("CROSS", settle=1)
-    row = vita.wait_for(lambda r: r.playing, "new game", 20, since)
+    row = start_game(run)
     level, x, y, _ = row.place
     ok = level == "1" and abs(x - 30.5) < 1 and abs(y - 22.6) < 1
     return (PASS if ok else FAIL), f"in the game at {row['at']}, after its help screen"
@@ -1250,6 +1280,126 @@ def a3(run):
                             f"a sndload, {len(near)} spikes" + (f" ({max(near):.0f} ms at most)" if near else ""))
 
 
+def to_keypad_door(vita):
+    """From the start room's door (inside, level 1) to the keypad's green door,
+    and through it."""
+    vita.walk_to(26.7, 23)
+    vita.through(0, lambda at: at[2] > 24.3)
+    to_keypad_door_from_start_door(vita)
+
+
+def to_keypad_door_from_start_door(vita):
+    """The same from just past the start room's door."""
+    for place in ((26, 25.5), (20.5, 25.5), (20.5, 22.6), (21, 21.1)):
+        vita.walk_to(*place)
+    vita.walk_to(20.34, 20.45, 0.12)
+    vita.turn_to(211)                           # the keypad
+    look_down_by(vita, 520)
+    vita.press("SQUARE", settle=1)
+    vita.through(282, lambda at: at[1] < 19.7)
+
+
+def to_hallway(vita):
+    """From there, through the medical room's bulkhead and up the hallway."""
+    vita.walk_to(18.3, 20.9)
+    vita.walk_to(17.8, 21.7)
+    vita.through(0, lambda at: at[2] > 23.2)
+    vita.walk_to(17.4, 26)
+    vita.walk_to(17.4, 30)
+
+
+def to_lift(vita):
+    """From there, through the second bulkhead (locked at mission 1) and into
+    the lift."""
+    vita.walk_to(16.5, 33.4)
+    vita.walk_to(16.3, 34.65)
+    vita.through(0, lambda at: at[2] > 36)
+    vita.walk_to(15.55, 36.2)
+    vita.through(0, lambda at: at[2] > 37.2)
+
+
+def ride(vita, level):
+    """The lift's panel, already in front, then a floor in the left MFD."""
+    vita.press("SQUARE", settle=1.2)
+    vita.shot(f"lift-to-{level}")
+    since = vita.mark()
+    vita.touch(73, {1: 443, 2: 469}[level])
+    vita.wait_for(lambda r: r.playing and r.place[0] == str(level), f"level {level}", 20, since)
+    time.sleep(1.5)
+    frames = [s.num("frame") for s in vita.log_read().spikes(since) if "mfd_handler" in s.raw]
+    return max(frames, default=0)
+
+
+def look_down_by(vita, ms):
+    """The view tilted down to its limit, then up ms: the same tilt whatever
+    it was (it is kept by a load and by walking)."""
+    vita.ctl("stick", "R", 128, 255, 2000)
+    vita.ctl("stick", "R", 128, 0, ms)
+    time.sleep(0.3)
+
+
+PANEL_AT = 253                      # heading, from the middle of the lift
+
+
+@test("A4")
+def a4(run):
+    vita = run.vita
+    was = vita.prefs()["onscreen-help"]
+    try:
+        return route_a4(run)
+    finally:
+        # A trigger soon after a New Game turns on-line help off (trigger.c).
+        vita.recover()
+        vita.setting("onscreen-help", was)
+
+
+def route_a4(run):
+    vita, bad = run.vita, []
+    start_easy(run)
+    since = vita.mark()
+    to_keypad_door(vita)
+    to_hallway(vita)
+    to_lift(vita)
+    crossings, zone, rides = 0, [], []
+
+    def cross(door):
+        """Out of the lift and in again: the music's zone changes at its door."""
+        for _ in range(3):
+            vita.through(180, lambda at: at[2] < door, 950)
+            vita.through(0, lambda at: at[2] > door, 950)
+        return 6
+
+    crossings += cross(37)
+    vita.turn_to(PANEL_AT)
+    look_down_by(vita, 580)                     # the panel
+    rides.append(ride(vita, 2))
+    crossings += cross(40)
+    vita.turn_to(PANEL_AT)
+    rides.append(ride(vita, 1))
+    crossings += cross(37)
+    log = vita.log_read()
+    rows, spikes = log.seconds(since), log.spikes(since)
+    for s in spikes:
+        m = re.search(r"([\d.]+):fade_into_location", s.raw)
+        # in a ride, it is part of the lift's own freeze
+        if m and "mfd_handler" not in s.raw:
+            zone.append((float(m[1]), s["at"]))
+    slow = [f"the music's change of zone took {ms:.0f} ms at {at} (about 15 expected)" for ms, at in zone if ms > 16]
+    if any(r["mcb0"] != "0" or r["amask"] != "60000" for r in rows):
+        bad.append("the audio thread isn't kept off core 0 (mcb0, amask)")
+    cut = max(r.num("cutwait") for r in rows)
+    if cut >= 1:
+        bad.append(f"cutwait up to {cut:.2f} ms")
+    others = sorted((s.num("frame") for s in spikes if "mfd_handler" not in s.raw), reverse=True)[:3]
+    note = (f"{crossings} crossings of a zone's edge, {len(zone)} of them in a spike line"
+            + (f" (the music at most {max(zone)[0]:.0f} ms, at {max(zone)[1]})" if zone else "")
+            + f"; the lift {rides[0]:.0f} and {rides[1]:.0f} ms; cutwait at most {cut:.2f} ms; "
+            f"longest other spikes: {', '.join(f'{f:.0f} ms' for f in others) or 'none'}")
+    if slow and not bad:
+        return LOOK, "; ".join(slow) + f", compare with the last build. {note}"
+    return run.verdict(bad, note)
+
+
 @test("A5", slots=(1,))
 def a5(run):
     vita = run.vita
@@ -1279,13 +1429,97 @@ def r1(run):
     vita.load(1)
     vita.full_screen(False)
     run.picture("as-loaded", VIEW, moving=True)
-    vita.press("DOWN")                              # free look
-    for name, side, ms in (("right", 255, 880), ("behind", 255, 880), ("left", 255, 880)):
-        vita.ctl("stick", "R", side, 128, ms)
-        time.sleep(0.5)
+    faces = vita.stands()[3]
+    for name, by in (("right", 90), ("behind", 180), ("left", 270)):
+        vita.turn_to((faces + by) % 360)            # free look on from here
         run.picture(name, VIEW, moving=True)
     vita.press("DOWN")
     return run.judge_pictures()
+
+
+def bridge_on(vita):
+    """TEST bridge's force bridge, turned on: at its lever, the crosshair on
+    it (free look on), as square uses what is under it."""
+    vita.load(4)
+    _, x, y, _ = vita.walk_to(23.4, 30.15, 0.15)
+    vita.turn_to(math.degrees(math.atan2(23.65 - x, 31 - y)) % 360)
+    vita.press("SQUARE", settle=1)
+
+
+def on_bridge(vita):
+    """On its middle, looking along it."""
+    vita.walk_to(23.5, 29.5, 0.15)
+    vita.walk_to(24.5, 29.5, 0.15)
+    vita.turn_to(91)
+    standing(vita, 141, "on the bridge")
+
+
+def under_bridge(vita):
+    """Off its south side, round the trench and under it."""
+    vita.turn_to(180)
+    vita.ctl("stick", "L", 128, 0, 1100)
+    vita.walk_to(25.7, 27.3)
+    vita.walk_to(25.7, 29.65, 0.15)
+    vita.turn_to(255)
+    standing(vita, 79, "under the bridge")
+
+
+def standing(vita, height, where):
+    vita.stands()
+    if abs(vita.log.last.height - height) > 2:
+        raise RuntimeError(f"not {where} (at={vita.log.last['at']})")
+
+
+@test("R4", slots=(4,))
+def r4(run):
+    vita, bad, notes = run.vita, [], []
+
+    def look(name):
+        """A shot, and the translucent polygons of the view."""
+        shot = vita.shot("r4-" + name.replace(" ", "-"))
+        vita.stands()
+        kinds = dict(k.split(":") for k in vita.log.last["gpukinds"].split(","))
+        notes.append(f"{name} {float(kinds['tluc']):.0f}")
+        if float(kinds["tluc"]) == 0:
+            bad.append(f"no translucent polygon {name}")
+        run.picture(name.replace(" ", "-"), VIEW, shot, moving=True)
+
+    bridge_on(vita)
+    on_bridge(vita)
+    vita.ctl("stick", "R", 128, 255, 400)
+    look("on it")
+    vita.ctl("stick", "R", 128, 0, 400)
+    under_bridge(vita)
+    vita.ctl("stick", "R", 128, 0, 300)
+    look("under it")
+    return run.verdict(bad, "walked on it and under it; translucent polygons: " + ", ".join(notes)
+                       + ". Is it coloured once, with what is behind showing through?")
+
+
+LABEL = (580, 341, 890, 358)        # the name under the cursor, the view's lower right
+
+
+def yellow(im, box):
+    """The pixels of the cursor's yellow text in a box."""
+    return sum(1 for p in im.crop(box).getdata() if p[0] > 150 and p[1] > 150 and p[2] < 120)
+
+
+@test("R6", slots=(6,))
+def r6(run):
+    vita, bad = run.vita, []
+    vita.load(6)                    # the invisible mutant ahead, the cursor on it
+    time.sleep(1)
+    shot = vita.shot("r6-mutant")
+    vita.stands()
+    seen = float(dict(k.split(":") for k in vita.log.last["gpukinds"].split(","))["tlucbm"])
+    if seen == 0:
+        bad.append("no translucent creature drawn (tlucbm=0)")
+    if yellow(shot[1], LABEL) < 500:
+        bad.append("no name under the cursor")
+    run.picture("label", LABEL, shot)
+    run.picture("view", VIEW, shot, moving=True)
+    return run.verdict(bad, f"tlucbm={seen:.0f}, its name under the cursor. Is nothing solid or doubled "
+                            "drawn where it stands?")
 
 
 def zoom_box(run, name, at):
@@ -1509,25 +1743,57 @@ def measure(vita, seconds, full):
             for f in ("fps", "frame_avg", "swapwait", "render3d", "gpuwait", "gpuscenes")}
 
 
-def speed(run, slot, least):
-    """Standing where a save loads, paneled then full screen."""
+def walking(vita, seconds, full):
+    """Medians of the log walking TEST level3's corridor back and forth (free
+    look on, turning round at each end), and its slowest second."""
+    vita.walk_to(36.2, 27.8, 0.2)
+    vita.turn_to(270)
+    if full:
+        vita.full_screen(True)
+    legs = []
+    for leg in range(max(2, round(seconds / 6.8))):
+        legs += ["stick L 128 0 4800", "wait 200", f"stick R {255 if leg % 2 else 0} 128 1800", "wait 200"]
+    since = vita.mark()
+    vita.inputs(*legs)
+    time.sleep(1.5)
+    rows = [r for r in vita.log_read().seconds(since)
+            if r.playing and r["checks"] == "0" and r.mode == ("1" if full else "0")][1:-1]
+    vita.full_screen(False)
+    if len(rows) < seconds / 2:
+        raise RuntimeError(f"only {len(rows)} seconds of play in the log, walking")
+    m = {f: statistics.median(r.num(f) for r in rows)
+         for f in ("fps", "frame_avg", "swapwait", "render3d", "gpuwait", "gpuscenes")}
+    m["slowest"] = min(r.num("fps") for r in rows)
+    return m
+
+
+def speed(run, slot, least, spots=(("", None),), how=None, floor=0):
+    """Standing where a save loads or at places reached from there (what goes
+    to each), paneled then full screen. how: what measures instead of
+    standing; floor: the slowest second wanted, if how gives it. On-line help off: it costs 3 to 5 fps
+    in the heavy places, and TESTING.md's figures are without it."""
     vita, notes, slow, seconds = run.vita, [], False, 60 if run.long else 20
     vita.load(slot)
-    was = {k: vita.setting(k, v) for k, v in (("profile", "timings"), ("profile-variants", "one"))}
+    was = {k: vita.setting(k, v) for k, v in (("profile", "timings"), ("profile-variants", "one"),
+                                              ("onscreen-help", "no"))}
     vita.load(slot)
     try:
-        for full in (False, True):
-            m = vita.without_video(lambda: measure(vita, seconds, full))
-            slow |= m["fps"] < least
-            notes.append(("full screen: " if full else "paneled: ")
-                         + " ".join(f"{k}={v:.2f}" for k, v in m.items()))
+        for where, go in spots:
+            if go:
+                go(vita)
+            for full in (False, True):
+                m = vita.without_video(lambda: (how or measure)(vita, seconds, full))
+                slow |= m["fps"] < least or m.get("slowest", least) < floor
+                notes.append(where + ("full screen: " if full else "paneled: ")
+                             + " ".join(f"{k}={v:.2f}" for k, v in m.items()))
     finally:
         vita.full_screen(False)
         for k, v in was.items():
             vita.setting(k, v)
     note = "; ".join(notes)
     if slow:
-        return LOOK, f"under {least} fps, compare with the last build at the same spot. {note}"
+        under = f"under {least} fps" + (f", or a second under {floor}" if floor else "")
+        return LOOK, f"{under}, compare with the last build at the same spot. {note}"
     return PASS, note
 
 
@@ -1538,8 +1804,177 @@ def p1(run):
 
 @test("P2", slots=(2,))
 def p2(run):
-    result, note = speed(run, 2, 57)
-    return result, "where it loads only (the door and behind it need a route). " + note
+    def door(vita):
+        vita.load(2)        # standing, it slides a little, then the frame is in the way
+        vita.walk_to(17.8, 21.87, 0.1)
+        vita.turn_to(0)
+
+    def behind(vita):
+        vita.walk_to(18.7, 23.36, 0.1)
+        vita.turn_to(0)
+    return speed(run, 2, 57, (("where it loads, ", None), ("at the door, ", door), ("behind it, ", behind)))
+
+
+@test("P3", slots=(4,))
+def p3(run):
+    def on(vita):
+        bridge_on(vita)
+        on_bridge(vita)
+
+    def under(vita):
+        under_bridge(vita)
+        vita.ctl("stick", "R", 128, 0, 600)
+    return speed(run, 4, 59.5, (("on the bridge, ", on), ("under it, ", under)))
+
+
+@test("P4", slots=(6,))
+def p4(run):
+    return speed(run, 6, 59, how=walking, floor=50)
+
+
+def named(spike):
+    """What a spike line's notes name first, e.g. "fade_into_location"."""
+    m = re.search(r"notes=[\d.]+:([^;( ]+)", spike.raw)
+    return m[1] if m else "?"
+
+
+@test("P5", slots=(1, 7))
+def p5(run):
+    vita, bad = run.vita, []
+    vita.load(1)
+    vita.free_look_off()
+    vita.load(1)
+    time.sleep(1)
+    since, began = vita.mark(), time.time()
+    vita.double_tap(515, 266)                       # the briefcase
+    time.sleep(1.5)
+    vita.ctl("run", WALK)                           # through the start room's door
+    to_keypad_door_from_start_door(vita)
+    to_hallway(vita)
+    log = vita.log_read()
+    played = [(log.seconds(since), log.spikes(since))]
+    # The mail: TEST log's, as A1 (it doesn't come on this way from TEST start).
+    vita.load(7)
+    since = vita.mark()
+    vita.ctl("stick", "L", 128, 0, 2000)
+    vita.wait_for(lambda r: r.num("alogcpu") > 0, "the mail playing", 20, since)
+    # To its end: the menu shut during a log saves the music's lowered volume.
+    vita.wait_for(lambda r: r.num("alogcpu") == 0 and r.num("music") > 0, "end of the mail", 180, since)
+    log = vita.log_read()
+    played.append((log.seconds(since), log.spikes(since)))
+    seconds = sum(len([r for r in rows if r.playing]) for rows, _ in played)
+    spikes = [s for _, ss in played for s in ss]
+    loaded = [s for s in spikes if s.num("resload") > 0 or s.num("sndload") > 0]
+    if loaded:
+        bad.append(f"art or sound loaded in a stutter: {named(loaded[0])} ({loaded[0]['frame']} ms)")
+    rate = len(spikes) / (seconds / 60)
+    longest = sorted(spikes, key=lambda s: -s.num("frame"))[:3]
+    note = (f"{len(spikes)} spike lines in {seconds} s of play, {rate:.1f} a minute; longest: "
+            + (", ".join(f"{s.num('frame'):.0f} ms ({named(s)})" for s in longest) or "none")
+            + f"; {time.time() - began:.0f} s in all")
+    if bad or rate > 1.5:
+        return LOOK, "; ".join(bad + [note])
+    return PASS, note
+
+
+CROSSHAIR = (480, 271)              # in full screen, as cyberspace is
+# Where to look for the exit, a move at a time when it isn't in sight: it is
+# behind the arrival point and above it (R5). Turn round, pitch up, then a
+# wider search: full turns at other pitches.
+SEARCH = ([("R", 255, 128, 300)] * 8 + [("R", 128, 0, 150)] * 4
+          + ([("R", 255, 128, 450)] * 11 + [("R", 128, 255, 300)]) * 3)
+
+
+def leave_cyberspace(vita):
+    """Out by the exit, steering on the picture: its pyramids' middle brought
+    to the crosshair, then forward. The first line back in the station, or
+    None if it isn't found."""
+    vita.press("DOWN")                              # free look
+    vita.ctl("stick", "L", 128, 255, 300)           # forward, away from it
+    search = iter(SEARCH)
+    for step in range(len(SEARCH) + 40):
+        row = vita.wait_for(lambda r: True, "line in the log")
+        if not row.place[0].endswith("c"):
+            return row
+        star = drive.exit_star(vita.shot("p6-cyber")[1])
+        if star:
+            dx, dy = star[0] - CROSSHAIR[0], star[1] - CROSSHAIR[1]
+            # about 0.9 pixel a millisecond across, 1 up and down
+            moves = ([("R", 255 if dx > 0 else 0, 128, int(min(300, abs(dx) / 0.9)))] if abs(dx) > 30 else []) \
+                + ([("R", 128, 255 if dy > 0 else 0, int(min(300, abs(dy))))] if abs(dy) > 30 else [])
+            moves = moves or [("L", 128, 255, 300)]  # pulled back: forward
+        else:
+            move = next(search, None)
+            if move is None:
+                return None
+            moves = [move]
+        for move in moves:
+            vita.ctl("stick", *move)
+        time.sleep(0.6)
+    return None
+
+
+@test("P6", slots=(5,))
+def p6(run):
+    vita = run.vita
+    was = vita.prefs()["onscreen-help"]
+    try:
+        return loading(run)
+    finally:
+        vita.recover()                  # a trigger after a New Game (A4)
+        vita.setting("onscreen-help", was)
+
+
+def loading(run):
+    vita, bad, times, slow = run.vita, [], [], []
+
+    def took(what, since, about, over, more=""):
+        # The help screen of a new game waits for x in olh_overlay: not a freeze.
+        ms = longest(s for s in vita.log_read().spikes(since) if named(s) != "olh_overlay")
+        times.append(f"{what} {ms:.0f} ms{more}")
+        if ms == 0 or ms > 3000:
+            bad.append(f"{what}: " + ("no spike line" if ms == 0 else "a freeze of seconds"))
+        elif ms > over:
+            slow.append(f"{what} {ms:.0f} ms (about {about})")
+        return ms
+
+    new_game(run)
+    vita.clear_field()
+    vita.type("tester")
+    confirm_name(run, "p6-name")
+    since = vita.mark()
+    start_game(run)
+    time.sleep(1.5)
+    took("New Game", since, 850, 1100)
+    vita.save_keyboard()
+    since = confirm_save(run, "autotest")
+    took("save", since, 900, 1600, " (880 to 1540 seen in S3)")
+    since = vita.mark()
+    vita.load(drive.SCRATCH_SLOT)
+    time.sleep(1.5)
+    took("load", since, 700, 1100)
+    vita.load(5)
+    vita.free_look_off()
+    vita.load(5)
+    time.sleep(1)
+    since = vita.mark()
+    vita.double_tap(476, 320)                       # the terminal
+    vita.wait_for(lambda r: r.in_game and r.place[0].endswith("c"), "cyberspace after the double tap", 20, since)
+    time.sleep(1.5)
+    took("into cyberspace", since, 800, 1000)
+    since, began = vita.mark(), time.time()
+    back = leave_cyberspace(vita)
+    if back is None:
+        vita.shot("p6-lost")
+        times.append("out: the exit not found, take it by hand (R5)")
+        slow.append("the exit not found")
+    else:
+        time.sleep(1.5)
+        took("out", since, 500, 700, f" (after {time.time() - began:.0f} s of flying)")
+    note = "; ".join(times) + "; the lift: A4 measures it"
+    if slow and not bad:
+        return LOOK, "; ".join(slow) + f": compare with the last build. {note}"
+    return run.verdict(bad, note)
 
 
 @test("P7", slots=(1,))
@@ -1947,6 +2382,11 @@ def play(run, chosen, results, missing):
                 entry["result"], entry["note"] = FAIL, f"not played on: {e}"
             except Exception as e:      # noqa: BLE001  (a test's own error fails it)
                 entry["result"], entry["note"] = FAIL, f"error: {e}"
+                try:
+                    path, _ = run.vita.shot(tid.lower() + "-error")
+                    entry["note"] += f" (as it stopped: {os.path.basename(path)})"
+                except Exception:       # noqa: BLE001
+                    pass
             print(f"{entry['result']} ({time.time() - began:.0f} s) {note_text(entry['note'])[:150]}",
                   flush=True)
             results.append(entry)

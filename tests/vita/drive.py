@@ -10,6 +10,7 @@ import glob
 import hashlib
 import importlib.util
 import io
+import math
 import os
 import re
 import struct
@@ -81,6 +82,11 @@ class Row(dict):
         in c in cyberspace."""
         m = re.match(r"(\d+c?):([\d.-]+),([\d.-]+),[\d.-]+@([\d.-]+)", self.get("at", ""))
         return (m[1], float(m[2]), float(m[3]), float(m[4])) if m else None
+
+    @property
+    def height(self):
+        """The floor the player stands on, as at= gives it."""
+        return int(re.match(r"\d+c?:[\d.-]+,[\d.-]+,(\d+)", self["at"])[1])
 
 
 class Log:
@@ -227,6 +233,28 @@ def new_game_focus(im):
     lit = [name for name, box in NEW_GAME.items()
            if sum(1 for p in im.crop(box).getdata() if p[0] > 200 and p[1] > 60 and p[2] < 140) > 400]
     return lit[0] if len(lit) == 1 else None
+
+
+def difficulty(im, which):
+    """The lit digit of the New Game screen's combat or mission, or None."""
+    left = 76 if which == "combat" else 541
+    lit = [n for n in range(4)
+           if sum(1 for p in im.crop((left + 96 * n, 262, left + 96 * n + 72, 324)).getdata()
+                  if p[0] > 200 and p[1] > 60) > 300]
+    return lit[0] if len(lit) == 1 else None
+
+
+def exit_star(im):
+    """The middle of the cyberspace exit's five pyramids, and how many of
+    their pixels show (a quarter of them counted), or None. Their brown-orange
+    isn't the brighter orange of the health node's (r 200, g 100)."""
+    px, xs, ys, n = im.convert("RGB").load(), 0, 0, 0
+    for y in range(90, 544, 2):          # under the overlay
+        for x in range(0, 960, 2):
+            r, g, b = px[x, y]
+            if 95 < r < 175 and 28 < g < 80 and b < 25 and r > 1.8 * g:
+                xs, ys, n = xs + x, ys + y, n + 1
+    return (xs / n, ys / n, n) if n >= 8 else None
 
 
 def keyboard_open(im):
@@ -741,10 +769,12 @@ class Vita:
     def load(self, slot):
         """Loads a save from wherever the game is."""
         row = self.wait_for(lambda r: True, "line in the log")
-        if row.in_game:
-            if not row.place[0].endswith("c"):
-                self.close_menu()
-                self.full_screen(False)     # the slots are read over the panel
+        if row.in_game and row.place[0].endswith("c"):
+            # in cyberspace, the list is drawn without the panel it is read on
+            self.relaunch()
+        elif row.in_game:
+            self.close_menu()
+            self.full_screen(False)         # the slots are read over the panel
             return self.load_slot(slot)
         return self.continue_from(slot)
 
@@ -836,7 +866,7 @@ class Vita:
     SETTINGS = {"vita-cursor": ("input", 1), "popup-cursors": ("input", 2),
                 "autoplay-logs": ("options", 5), "save-template": ("options", 6),
                 "profile": ("profiler", 0), "profile-variants": ("profiler", 1),
-                "language": ("options", 2)}
+                "language": ("options", 2), "onscreen-help": ("options", 3)}
 
     def setting(self, key, value):
         """A setting with a few values, changed through the menu if need be;
@@ -880,6 +910,67 @@ class Vita:
         after = self.wait_for(lambda r: r.playing, "play").place[3]
         if abs((after - before + 180) % 360 - 180) > 3:
             self.press("DOWN")
+
+    # -- walking (in free look) --
+
+    def stands(self):
+        """(level, x, y, heading), standing still: the last place written, a
+        second at least after the last move."""
+        time.sleep(1.1)
+        return self.wait_for(lambda r: r.playing, "play", 120).place
+
+    def turn_to(self, heading, near=2):
+        """Faces a heading (0 = +y, 90 = +x): the stick turns by a degree in
+        10 ms. If it doesn't turn, free look was off. Where the player then
+        stands."""
+        was = None
+        for _ in range(8):
+            at = self.stands()
+            by = (heading - at[3] + 180) % 360 - 180
+            if abs(by) <= near:
+                return at
+            if was == at[3]:
+                self.press("DOWN")
+            was = at[3]
+            self.ctl("stick", "R", 255 if by > 0 else 0, 128, max(30, round(abs(by) * 10)))
+        raise RuntimeError(f"doesn't turn to {heading} (at {at})")
+
+    def walk_to(self, x, y, near=0.25):
+        """Walks straight to a place of the same level (1.7 squares a second),
+        looking where it stands on the way. Something in the way (a creature):
+        it waits a little and steps aside, further each time. Where it then
+        stands."""
+        left, aside, went = None, 0, []
+        for _ in range(20):
+            at = self.stands()
+            went.append(f"{at[1]:.2f},{at[2]:.2f}")
+            dx, dy = x - at[1], y - at[2]
+            far = math.hypot(dx, dy)
+            if far <= near:
+                return at
+            if left is not None and far > left - 0.05:
+                if aside == 6:
+                    break
+                time.sleep(2)           # a creature in the way may move on
+                self.ctl("stick", "L", 0 if aside % 2 else 255, 128, 350 + 150 * aside)
+                aside, left = aside + 1, None
+                continue
+            left = far
+            self.turn_to(math.degrees(math.atan2(dx, dy)) % 360, max(2, min(8, math.degrees(near / far) / 2)))
+            self.ctl("stick", "L", 128, 0, max(60, round((far - 0.06) / 0.00168)))
+        raise RuntimeError(f"doesn't get to {x},{y} (by {' '.join(went)})")
+
+    def through(self, heading, beyond, ms=1400):
+        """Through a door that opens with square (free look on, so it is used
+        under the crosshair) and shuts again by itself: at once, and again if
+        it shut first. beyond: True for a place past it."""
+        for _ in range(4):
+            self.turn_to(heading)
+            self.inputs("press square", "wait 700", f"stick L 128 0 {ms}")
+            at = self.stands()
+            if beyond(at):
+                return at
+        raise RuntimeError(f"not through the door (at {at})")
 
     def slot_to(self, page, slot):
         """The save or load list, the focus on a slot: read back from the
