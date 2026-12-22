@@ -95,6 +95,13 @@ ubyte valid_save;
 uchar setup_bio_started = FALSE;
 uchar start_first_time = TRUE;
 bool waiting_for_key = false;
+// From the first logo to the end of the title picture (splash_draw()). Input
+// is read during a picture's fades as well as during its wait, and a picture's
+// wait ends at the first press of a batch: the rest of the batch went on to
+// the main menu's handlers, which drew the menu's focus over the logo, opened
+// New Game's screen and its name keyboard, or ran the credits. While it is set
+// the handlers take everything, and a press only ends a picture's wait.
+static bool splash_on = false;
 
 static uchar direct_into_cutscene = FALSE;
 
@@ -1099,18 +1106,18 @@ uchar intro_mouse_handler(uiEvent *ev, LGRegion *r, intptr_t user_data) {
     if (direct_into_cutscene)
         return TRUE;
 
+    if (splash_on) {
+        if (ev->type != UI_EVENT_MOUSE_MOVE && (ev->mouse_data.action & MOUSE_LDOWN))
+            waiting_for_key = false;
+        return TRUE;
+    }
+
     if (ev->type == UI_EVENT_MOUSE_MOVE) {
         intro_mouse_hover(ev->pos);
         return TRUE;
     }
 
     if (ev->mouse_data.action & MOUSE_LDOWN) {
-        // If in the splash screen, advance
-        if (waiting_for_key) {
-            waiting_for_key = false;
-            return OK;
-        }
-
         switch (setup_mode) {
         case SETUP_JOURNEY:
             if (!journey_lock) {
@@ -1192,13 +1199,13 @@ uchar intro_key_handler(uiEvent *ev, LGRegion *r, intptr_t user_data) {
     if (direct_into_cutscene)
         return TRUE;
 
-    if (ev->cooked_key_data.code & KB_FLAG_DOWN) {
-        // If in the splash screen, advance
-        if (waiting_for_key) {
+    if (splash_on) {
+        if (ev->cooked_key_data.code & KB_FLAG_DOWN)
             waiting_for_key = false;
-            return OK;
-        }
+        return TRUE;
+    }
 
+    if (ev->cooked_key_data.code & KB_FLAG_DOWN) {
         // the pad's START (see MenuKeyForButton() in sdl_events.c): starts the game from the
         // New Game screen, whatever has the focus, and does nothing on the other screens
         if (code == KEY_END) {
@@ -1432,6 +1439,7 @@ void splash_draw(bool show_splash) {
 
     if (!show_splash)
         return;
+    splash_on = true;
 
     // Need to load the splash palette file
 
@@ -1503,6 +1511,7 @@ void splash_draw(bool show_splash) {
 
     // Original palette
     gr_set_pal(0, 256, ppall);
+    splash_on = false;
 }
 
 void setup_loop(void) {
