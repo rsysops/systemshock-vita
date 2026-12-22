@@ -64,6 +64,7 @@ static int preload_thread(void *unused) {
     // of, and never holds up a worker the main thread waits for.
     sceKernelChangeThreadCpuAffinityMask(sceKernelGetThreadId(), SCE_KERNEL_CPU_MASK_USER_ALL);
     sceKernelChangeThreadPriority(sceKernelGetThreadId(), preload.priority);
+    VPROF_READER(VPROF_READER_SND, 0);
 
     f = fopen_caseless(preload.path, "rb");
     if (f == NULL)
@@ -88,6 +89,7 @@ static int preload_thread(void *unused) {
         publish_effect(e, chunk);
     }
     fclose(f);
+    VPROF_READER(VPROF_READER_SND, 1);
     return 0;
 }
 

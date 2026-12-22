@@ -72,6 +72,12 @@ void vprof_frame_discard(void);
 // it the priority and the cores it needs to get its turn (see vprof.c).
 void vprof_writer_setup(void);
 
+// The threads that read ahead at start-up, for readers= in the log: each
+// calls VPROF_READER(which, 0) as it starts its work and (which, 1) when it
+// is through.
+enum { VPROF_READER_IMG, VPROF_READER_SND, VPROF_READER_XMI, VPROF_READER_COUNT };
+void vprof_reader(int which, int end);
+
 // Called from the audio thread with the time spent synthesizing one buffer,
 // and before it as that begins.
 void vprof_audio_begin(void);
@@ -125,6 +131,7 @@ void vprof_overlay_draw(void);
 #define VPROF_MARK_END(phase) vprof_mark_end(phase)
 #define VPROF_FRAME_BEGIN() vprof_frame_begin()
 #define VPROF_FRAME_END() vprof_frame_end()
+#define VPROF_READER(which, end) vprof_reader((which), (end))
 
 #else
 
@@ -137,6 +144,7 @@ void vprof_overlay_draw(void);
 #define VPROF_MARK_END(phase)
 #define VPROF_FRAME_BEGIN()
 #define VPROF_FRAME_END()
+#define VPROF_READER(which, end)
 
 #endif // defined(__vita__) && defined(VITA_PROFILE)
 

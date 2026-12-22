@@ -97,6 +97,7 @@ static int AheadReader(void *unused) {
     // the sound effects
     sceKernelChangeThreadCpuAffinityMask(sceKernelGetThreadId(), SCE_KERNEL_CPU_MASK_USER_ALL);
     sceKernelChangeThreadPriority(sceKernelGetThreadId(), AheadPriority);
+    VPROF_READER(VPROF_READER_XMI, 0);
 
     for (i = 0; i < AheadCount; i++) {
         FILE *f = fopen_caseless(Ahead[i].name, "rb");
@@ -114,6 +115,7 @@ static int AheadReader(void *unused) {
             free(bytes);
         fclose(f);
     }
+    VPROF_READER(VPROF_READER_XMI, 1);
     return 0;
 }
 

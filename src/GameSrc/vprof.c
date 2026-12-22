@@ -680,6 +680,21 @@ void vprof_alog_add(unsigned micros) {
 
 void vprof_alog_dry(void) { __atomic_fetch_add(&g_alog_dry, 1, __ATOMIC_RELAXED); }
 
+// When each thread that reads ahead at start-up began and was through, on the
+// process clock (0: not yet), and when the first frame began, before the
+// start-up checks: readers= and firstframe= in the second's line.
+static SceInt64 g_reader_at[VPROF_READER_COUNT][2];
+static SceInt64 g_first_frame_us;
+
+void vprof_reader(int which, int end) {
+    if (which >= 0 && which < VPROF_READER_COUNT)
+        __atomic_store_n(&g_reader_at[which][end != 0], sceKernelGetProcessTimeWide(), __ATOMIC_RELAXED);
+}
+
+static double reader_s(int which, int end) {
+    return __atomic_load_n(&g_reader_at[which][end], __ATOMIC_RELAXED) / 1e6;
+}
+
 // The game's own log, since the second's line: lines written, their time,
 // and the longest with where it was written from
 static unsigned g_applog_lines, g_applog_us, g_applog_max_us;
@@ -1043,7 +1058,8 @@ static void vprof_window_flush(SceInt64 now) {
                 "slow=20:%d,34:%d,50:%d,100:%d skipped=%d/%.2f logwrite=%.2f | "
                 "sndready=%d/%d snddecode=%d sndmem=%.1fMB alogload=%.2f/%.2f alogcpu=%.1f%% alogcbmax=%.2f "
                 "alogdry=%u | batt=%d battmv=%d batttemp=%.2f charging=%d | logio=%.2f logdrop=%u | "
-                "outlined=%.2f/%.2f resimg=%d/%d resimgmb=%.1f resimgms=%d resmax=%s#%x:%.2f "
+                "outlined=%.2f/%.2f resimg=%d/%d resimgmb=%.1f resimgms=%d "
+                "readers=img:%.2f-%.2f,snd:%.2f-%.2f,xmi:%.2f-%.2f firstframe=%.2f resmax=%s#%x:%.2f "
                 "applog=%u:%.2f applogmax=%08x:%.2f | at=%s | amap=%.2f/%.2f amaps=%d amapmax=%.2f | "
                 "lateswap=%d light=%d onmcb=%d/%d nearmcb=%d/%d prevmcb=%d/%d mcb0=%u mcbmax=%.2f vbllag=%.2f aprio=%d amask=%x mprio=%d "
                 "mmask=%x cutwait=%.2f/%.2f | side=%.2f/%.2f sidecheck=%llu/%llu/%llu cmpms=%.2f dumpms=%.0f shown=%.2f lut=%.2f/%.3f/%.1f shownover=%.2f hudover=%.2f hudzero=%llu/%llu\n",
@@ -1168,6 +1184,9 @@ static void vprof_window_flush(SceInt64 now) {
                 us_to_ms(__atomic_exchange_n(&g_log_io_us, 0, __ATOMIC_RELAXED)), g_log_drops,
                 frame_avg_ms(VPROF_OUTLINED, g_frame_samples), frame_max_ms(VPROF_OUTLINED),
                 img_ready, img_wanted, (double)img_bytes / (1024.0 * 1024.0), img_ms,
+                reader_s(VPROF_READER_IMG, 0), reader_s(VPROF_READER_IMG, 1),
+                reader_s(VPROF_READER_SND, 0), reader_s(VPROF_READER_SND, 1),
+                reader_s(VPROF_READER_XMI, 0), reader_s(VPROF_READER_XMI, 1), g_first_frame_us / 1e6,
                 g_res_max_from, (unsigned)g_res_max_id, us_to_ms(g_res_max_us),
                 __atomic_exchange_n(&g_applog_lines, 0, __ATOMIC_RELAXED),
                 us_to_ms((SceInt64)__atomic_exchange_n(&g_applog_us, 0, __ATOMIC_RELAXED)),
@@ -1261,6 +1280,7 @@ void vprof_frame_begin(void) {
         SceKernelThreadInfo info;
 
         g_startup_done = 1;
+        g_first_frame_us = sceKernelGetProcessTimeWide();
         g_main_thread = sceKernelGetThreadId();
         info.size = sizeof(info);
         if (sceKernelGetThreadInfo(g_main_thread, &info) >= 0) {
