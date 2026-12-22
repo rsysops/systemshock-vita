@@ -756,7 +756,7 @@ Commits: 68d990dc, 376f97ee.
 
 ### S2. Only Enter saves (auto)
 
-Commit: 2013efb7.
+Commits: 2013efb7, b4cd0906.
 
 - **Do:** Save, slot 8, × (the keyboard opens), ○. Then × on it again,
   clear the name, Enter. Then a name of spaces only, Enter. Then a name,
@@ -1072,7 +1072,9 @@ always pitch black there, so there is nothing to see through or tint
 (checked 2026-12-06, also in a recording by hand); only its label tells
 where it is.
 
-- **Do:** load `TEST level3`; shots with the mutant in view (`tlucbm` > 0
+- **Do:** load `TEST level3`, with On-line help on (its line names what
+  is under the cursor; a New Game's trigger turns it off, so the runner
+  turns it on and back); shots with the mutant in view (`tlucbm` > 0
   in the log), the cursor on it.
 - **Pass:** "INVISIBLE MUTANT" shows under the cursor, and nothing solid
   or doubled is drawn where it stands.

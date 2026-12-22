@@ -39,6 +39,7 @@ Performance:
 
 Testing:
 * `tests/vita/run-auto.py` runs every (auto) test since 2026-12-22. Not tried yet: the cable pulled during a run, the test saves copied to the Vita, `--install`
+* `vitactl shot` went stale (2026-12-22): with `vitactl watch` running since 12:09, by 15:20 a shot showed the screen 1 to 1.6 s late on still screens (a recording, the same capture, showed a press answered in 96 ms). The runner read the menus' focus one press behind, went one step too far (× on Continue played the intro, × on slot 8 hit slot 1), and S1, S2 failed; `watch stop` and `start` cured it. run-auto.py could restart the watch it didn't start, or check a shot's age, before a run
 
 User interface:
 * Optional: "Double-click to..."

@@ -1594,8 +1594,23 @@ def yellow(im, box):
 
 @test("R6", slots=(6,))
 def r6(run):
+    vita = run.vita
+    vita.load(6)
+    # the mutant's name under the cursor is on-line help's: off (a New Game's
+    # trigger turns it off, see A4), there's nothing to read
+    was = vita.setting("onscreen-help", "yes")
+    try:
+        if was != "yes":
+            vita.load(6)            # the mutant back where the save has it
+        return translucent(run)
+    finally:
+        vita.recover()
+        vita.setting("onscreen-help", was)
+
+
+def translucent(run):
     vita, bad = run.vita, []
-    vita.load(6)                    # the invisible mutant ahead, the cursor on it
+    # loaded: the invisible mutant ahead, the cursor on it
     time.sleep(1)
     shot = vita.shot("r6-mutant")
     vita.stands()
