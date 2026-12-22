@@ -1180,7 +1180,11 @@ def s2(run):
     vita.load(1)
     before = slot8(vita)
     vita.save_keyboard()
+    prompt = vita.save_list.crop(drive.PROMPT)
     vita.press("CIRCLE", settle=1)
+    # the line over the slots is "Select which slot...", not "Type name..."
+    if drive.differs(prompt, vita.shot("s2-circle")[1].crop(drive.PROMPT)) >= SAME:
+        bad.append("the line after circle isn't the slot prompt")
     if slot8(vita) != before:
         return FAIL, "circle on the keyboard saved"
     vita.save_keyboard()
@@ -1198,7 +1202,8 @@ def s2(run):
         name = slot8(vita)[1]
         if (name or "").lower() != "autotest":
             bad.append(f"slot 8 is named {name!r}, not autotest")
-    return run.verdict(bad, "circle, nothing and spaces save nothing; a name saves")
+    return run.verdict(bad, "circle saves nothing and brings the slot prompt back; nothing and spaces "
+                            "save nothing; a name saves")
 
 
 def longest(spikes):

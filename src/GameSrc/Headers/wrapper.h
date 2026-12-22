@@ -75,6 +75,9 @@ void language_change(uchar lang);
 
 void wrapper_start(void (*init)(void));
 
+// Each paused frame: what the save slots' keyboard left once it closed
+void wrapper_keyboard_check(void);
+
 // Replaces the inventory panel with a wrapper input paneloid thing,
 // which is 2 by width text buttons for the user to click on.  When clicked,
 // the passed callback is called with the number of the button clicked

@@ -192,10 +192,13 @@ def selected_slot(im):
     return lit[0] if len(lit) == 1 else None
 
 
+PROMPT = (264, 379, 690, 394)   # the message line over the slots
+
+
 def list_page(im):
     """"save" or "load": which list of slots, by its English title ("Select
     which slot to save game into." is longer than "Select game to load.")."""
-    count, last = white(im, (264, 379, 690, 394))
+    count, last = white(im, PROMPT)
     if count < 400 or selected_slot(im) is None:
         return None
     return "save" if last > 600 else "load" if last < 520 else None
@@ -1001,9 +1004,11 @@ class Vita:
 
     def save_keyboard(self):
         """Opens the keyboard on slot 8, the only slot this ever presses × on
-        in the save list: the last look at the picture is just before it."""
+        in the save list: the last look at the picture is just before it, kept
+        in save_list."""
         self.slot_to("save", SCRATCH_SLOT)
         _, im = self.shot("save-slot")
+        self.save_list = im
         if list_page(im) != "save" or selected_slot(im) != SCRATCH_SLOT:
             raise Refused("the save list's focus isn't on slot 8: × not pressed")
         self.press("CROSS", settle=1.5)

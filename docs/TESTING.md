@@ -761,7 +761,8 @@ Commit: 2013efb7.
 - **Do:** Save, slot 8, × (the keyboard opens), ○. Then × on it again,
   clear the name, Enter. Then a name of spaces only, Enter. Then a name,
   Enter.
-- **Pass:** ○ saves nothing and leaves the slot's name; an empty or
+- **Pass:** ○ saves nothing and leaves the slot's name, and the line over
+  the slots reads "Select which slot to save game into." again; an empty or
   spaces-only name opens the keyboard again; only Enter on a name saves.
 - **Record:** the slot's name after each step.
 

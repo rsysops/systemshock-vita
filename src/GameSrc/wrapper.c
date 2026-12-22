@@ -167,6 +167,7 @@ static uchar (*opanel_verify_no)(uchar) = NULL; // a confirmation's "No", which 
 static int opanel_queued_focus = -1;       // focus the next screen should start on
 static uchar opanel_slider_editing = FALSE; // focused bar grabbed with Enter: Left/Right move it
 static int opanel_save_armed_line = -1;    // save slot whose name keyboard was opened by Enter; next Enter saves
+static uchar opanel_save_keyboard_up = FALSE; // a save slot's keyboard opened, not yet seen closed (wrapper_keyboard_check)
 static uchar opanel_tip_on = FALSE;        // SELECT (F3) turned settings' descriptions on (opanel_draw_hints)
 static uchar opanel_tip_drawn = FALSE;     // and one is on the screen, over the view
 
@@ -873,6 +874,19 @@ static void textlist_keyboard(opt_textlist_state *st, int line) {
     else
         strcpy(name, (st->initmask & (1 << line)) ? textlist_string(st, line) : "");
     VitaStartTextInput(0, name, 1, st->blocksiz - 1);
+    opanel_save_keyboard_up = TRUE;
+}
+
+// The save slots' keyboard closed with ○ gives the game nothing (see VitaPollKeyboard),
+// so the line over the slots goes back from "Type name..." to its own prompt here.
+// Closed with Enter, the line is left: the Enter that follows saves, or opens the
+// keyboard again.
+void wrapper_keyboard_check(void) {
+    if (!wrapper_panel_on || !opanel_save_keyboard_up || VitaKeyboardOpen())
+        return;
+    opanel_save_keyboard_up = FALSE;
+    if (!VitaKeyboardEntered())
+        string_message_info(REF_STR_SaveSlot);
 }
 
 void textlist_draw_line(opt_textlist_state *st, int line, uchar butid) {
@@ -1791,6 +1805,7 @@ void clear_obuttons() {
     opanel_focus = -1;
     opanel_slider_editing = FALSE;
     opanel_save_armed_line = -1;
+    opanel_save_keyboard_up = FALSE;
 }
 
 void opanel_redraw(uchar back) {

@@ -598,6 +598,11 @@ int VitaKeyboardEntered(void)
     return vita_ime_entered;
 }
 
+int VitaKeyboardOpen(void)
+{
+    return vita_text_input_active;
+}
+
 int VitaTextInputRecent(unsigned ms)
 {
     return vita_text_input_active || (vita_text_input_closed_at != 0 && SDL_GetTicks() - vita_text_input_closed_at < ms);

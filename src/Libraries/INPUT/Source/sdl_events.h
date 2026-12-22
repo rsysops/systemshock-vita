@@ -31,5 +31,7 @@ void VitaStartTextInput(int emulate_every_frame, const char *initial, int min_le
 int VitaTextInputRecent(unsigned ms);
 // Whether the last keyboard was closed with its Enter, not ○ (none yet: no)
 int VitaKeyboardEntered(void);
+// Whether the on-screen keyboard is open, or its text not yet taken in
+int VitaKeyboardOpen(void);
 
 #endif
