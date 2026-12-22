@@ -1445,6 +1445,9 @@ void splash_draw(bool show_splash) {
     } else {
         uchar splash_pal[768];
         ResExtract(RES_splashPalette, FORMAT_RAW, splash_pal);
+        // the palette is copied: the file isn't needed again (it held a
+        // resource number for good)
+        ResCloseFile(pal_file);
 
         // Set initial palette
 
