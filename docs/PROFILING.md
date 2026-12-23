@@ -428,6 +428,45 @@ second:
 late t=341.30 frame=25.23 work=8.75 swapwait=16.48 vbl=2 swapat=8.41 vbllag=0.05 mcb=-3.10+8.42@1
 ```
 
+A stall has a line of its own: the log's writer in one call to the card
+for over a second, or the main thread with no frame begun or ended for
+as long. A thread of the profiler's (`vprof_watch`, priority 64, any
+core) looks every 100 ms. While the stall lasts it samples the game's
+busy threads with `sceKernelGetThreadInfo`: the log's writer (`wr`), the
+main thread, the two raster workers (`w1`, `w2`) and the audio thread.
+The line comes at the first second's line after the stall, up to 8 at a
+time. A save to slot 8 (2026-12-23):
+
+```
+stall t=121.87 wrms=0 mainms=1107 phase=- n=2 wr=run:0,ready:0,wait:2,other:0 wron=0/0/0/0 wrwt=80000001/ffffffff wrcpu=2 main=run:1,ready:0,wait:1,other:0 mainon=1/0/0/0 mainwt=10/10659 maincpu=0 w1=run:0,ready:0,wait:2,other:0 w1on=0/0/0/0 w1wt=20/40010109 w1cpu=1 w2=... audio=...
+```
+
+| field | what |
+|---|---|
+| `t` | when the first of the two held began, in seconds |
+| `wrms`, `mainms` | how long each was held, the longest seen, in ms (0: not held) |
+| `phase` | the writer's calls seen held: `open`, `write`, `close` (`-`: the writer wasn't held) |
+| `n` | samples, one every 100 ms |
+| `wr=`, `main=`, `w1=`, `w2=`, `audio=` | in how many samples the thread was running, ready (wanting a core), waiting (in the kernel: the card, a lock, a nap) or something else (`other`: not there yet, as the writer before the first line) |
+| `…on=a/b/c/d` | of the samples it was running, how many on cores 0, 1, 2 and 3 (`/?n`: a core outside those) |
+| `…wt=type/id` | the kernel's wait type and wait ID, in hex, the last seen while waiting. Seen: `20` a semaphore (the workers', on their `rastq_wake`), `80000001` a nap (`SDL_Delay`) |
+| `…cpu` | the core the thread last ran on |
+| `lost` | stalls not kept since the last line: more than 8 waited to be logged |
+
+`sceKernelGetThreadRunStatus`, which would say what each core runs,
+crashed the thread that called it (C2-12828-1): it isn't used. Which
+core is free is read from the threads above: a core none of them runs
+on runs something else or nothing.
+
+Reading it: the writer `ready` for many samples while a core is free of
+the threads above means the scheduler; the writer `wait` (not on its
+nap) means the card or the file system. A load (0.6 to 0.9 s, under the
+second as a rule) and a save (about 1 to 1.1 s) are the main thread's
+own: `mainms` alone, the main thread running or waiting on the card.
+With the game in the background (PS, LiveArea) every thread of it is
+stopped: back in the game, a stall of the main thread as long as that
+comes, which isn't the game's.
+
 ### The self-checks' results
 
 | field | what |

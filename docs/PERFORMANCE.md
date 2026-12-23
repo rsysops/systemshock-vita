@@ -4396,7 +4396,8 @@ memory card, and not the game's doing:
 Why the card held a write for 30 s the capture doesn't say. (Since
 2026-12-22, "The log's writer kept off the cores" at the end of Part 3
 explains most such stalls: the writer got no core in a heavy view. It
-doesn't explain the last twenty seconds of this one.) The normal
+doesn't explain the last twenty seconds of this one. Since dec8c107 the
+freeze no longer comes: see the end of that section.) The normal
 build has no log to write. But the panel saved the preferences every
 time it closed, changed or not, and any stall of the card then froze
 the game the same way: **the preferences are now written only when
@@ -5487,6 +5488,43 @@ them can be reached in a heavy view**, so they are left as they are.
 Should a reader ever start later (a change of language, a new file
 read ahead in a level), it would want the writer's treatment.
 
-**Still open**: the freeze at quitting (S7c, "The freeze at quitting").
-Its first ten seconds fit this cause. Its last twenty don't: the main
-thread was then waiting and core 0 was free, yet the write went on.
+**The freeze at quitting** (S7c, "The freeze at quitting"). Its first ten
+seconds fit this cause. Its last twenty don't: the main thread was then
+waiting and core 0 was free, yet the write went on. S7c's capture is no
+longer there, and the old writer wasn't brought back to make it happen
+again: what was checked (2026-12-23) is that it no longer comes.
+
+- **A stall watcher** in the profile build (`vprof_watch`): when the
+  log's writer is in one call to the card for over a second, or the main
+  thread has no frame for as long, it samples every 100 ms what state the
+  writer, the main thread, the workers and the audio thread are in, and
+  the core each runs on. A `stall` line says it ([PROFILING.md](PROFILING.md),
+  "Stutters"). `sceKernelGetThreadRunStatus`, which says what each core
+  runs, crashed the watcher (C2-12828-1): only `sceKernelGetThreadInfo`
+  is used.
+- **A test, P8** ([TESTING.md](TESTING.md)): ten rounds of standing at
+  `TEST hallway`'s door, paneled and full screen in turn, 60 s, then a
+  setting changed and Quit in the same opening of the menu, so that the
+  quit writes `prefs.txt` as in S7c.
+
+Results (profile build, Timings, On-line help off):
+
+| | S7c | P8, 10 quits |
+|---|---|---|
+| the quit's frame | 21.2 s | 0.49 s median, 0.76 s at most |
+| the longest write of the log | 30.8 s | 0.73 s |
+| lines dropped | | 0 |
+| `stall` lines (over 1 s) | | none |
+
+- Full screen at the door: 189 s at 58.6 fps (median), the workers
+  watching 91% of the time: where the old writer stalled within a
+  minute.
+- The writes of 0.56 to 0.73 s came in five seconds in a row (t=653 to
+  657, paneled), the card's own, as before.
+- Each quit wrote `prefs.txt` (the change was in it after).
+
+**The freeze no longer comes since dec8c107.** Its last twenty seconds
+stay unexplained. Should a stall come back, its `stall` line says which:
+the writer `ready` with a core free of the game's threads means the
+scheduler; the writer waiting (not on its nap) means the card or the
+file system.

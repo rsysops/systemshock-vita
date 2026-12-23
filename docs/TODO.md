@@ -24,7 +24,6 @@ Features:
 Fixes:
 * Audio mixing
 * Crash when hibernated Vita?
-* The quit freeze in S7c: its last 20 s are still unexplained (PERFORMANCE.md, "The log's writer kept off the cores")
 
 Performance:
 * Optional: FPS lock 30 option
