@@ -51,6 +51,7 @@ typedef struct {
     unsigned sleep_us; // asleep, up to now
     unsigned jobs;     // jobs it took part in
     unsigned sleeps;   // times it went to sleep
+    int thread;        // its thread's ID on the Vita (0: none), for the stall watcher
 } rastq_worker_times;
 void rastq_threads_times(int slot, rastq_worker_times *out);
 #endif

@@ -251,6 +251,7 @@ static uint32_t g_mcb_running; // the start of the stretch under way, its low bi
 static unsigned g_mcb_max_us;
 static unsigned g_mcb_on_main; // stretches on the core the main thread was last seen on
 static int g_audio_prio = -1, g_audio_mask = -1;
+static SceUID g_audio_tid; // for the stall watcher
 static int g_main_prio = -1, g_main_mask = -1;
 
 static uint32_t g_swap_asked, g_swap_done;
@@ -493,27 +494,46 @@ void vprof_writer_setup(void) {
     sceKernelChangeThreadPriority(sceKernelGetThreadId(), g_main_prio > 0 ? g_main_prio : 160);
 }
 
+// What the log's writer is doing, for the stall watcher (below): its thread,
+// the call it is in (none, or open, write, close of the file) and since when.
+enum { WR_NONE, WR_OPEN, WR_WRITE, WR_CLOSE };
+static SceUID g_wr_tid;
+static int g_wr_phase;
+static SceInt64 g_wr_since;
+
+static void wr_phase(int phase) {
+    if (phase == WR_OPEN)
+        __atomic_store_n(&g_wr_since, sceKernelGetProcessTimeWide(), __ATOMIC_RELAXED);
+    __atomic_store_n(&g_wr_phase, phase, __ATOMIC_RELEASE);
+}
+
 static int log_writer(void *unused) {
     (void)unused;
     vprof_writer_setup();
+    __atomic_store_n(&g_wr_tid, sceKernelGetThreadId(), __ATOMIC_RELEASE);
     for (;;) {
         int stop = SDL_AtomicGet(&g_log_stop);
         int head = SDL_AtomicGet(&g_log_head), tail = SDL_AtomicGet(&g_log_tail);
 
         if (head != tail) {
             SceInt64 t0 = sceKernelGetProcessTimeWide();
-            FILE *fp = vprof_open_log();
+            FILE *fp;
             unsigned took;
 
+            wr_phase(WR_OPEN);
+            fp = vprof_open_log();
             if (fp != NULL) {
+                wr_phase(WR_WRITE);
                 if (head > tail) {
                     fwrite(g_log_queue + tail, 1, head - tail, fp);
                 } else {
                     fwrite(g_log_queue + tail, 1, LOG_QUEUE_BYTES - tail, fp);
                     fwrite(g_log_queue, 1, head, fp);
                 }
+                wr_phase(WR_CLOSE);
                 fclose(fp);
             }
+            wr_phase(WR_NONE);
             SDL_AtomicSet(&g_log_tail, head);
             took = (unsigned)(sceKernelGetProcessTimeWide() - t0);
             if (took > __atomic_load_n(&g_log_io_us, __ATOMIC_RELAXED))
@@ -720,6 +740,7 @@ void vprof_audio_begin(void) {
         SceKernelThreadInfo info;
 
         info.size = sizeof(info);
+        __atomic_store_n(&g_audio_tid, sceKernelGetThreadId(), __ATOMIC_RELAXED);
         if (sceKernelGetThreadInfo(sceKernelGetThreadId(), &info) >= 0) {
             g_audio_mask = info.currentCpuAffinityMask;
             g_audio_prio = info.currentPriority;
@@ -984,6 +1005,187 @@ static void vprof_spikes_write(void) {
     g_spikes_kept = 0;
 }
 
+// ---- the stall watcher -------------------------------------------------------
+// A thread of its own looks every 100 ms at the log's writer and the main
+// thread. When the writer has been in one call to the card for over a second,
+// or the main thread hasn't begun or ended a frame for as long, it samples,
+// until both are through: what state the game's busy threads are in (the
+// writer, the main thread, the two workers, the audio thread), and the core
+// each runs on. The main thread logs a stall line for each at the next
+// second's line. Neither of the two can say it while it is held, and in S7c's
+// freeze at quitting both were held (docs/PERFORMANCE.md, "The freeze at
+// quitting").
+//
+// Only sceKernelGetThreadInfo: sceKernelGetThreadRunStatus, which says what
+// runs on each core, crashed the game's thread that called it.
+
+#define STALL_MIN_US 1000000
+#define STALL_NAP_US 100000
+#define STALL_KEPT 8
+#define STALL_CORES 4 // core 3 is the system's
+
+enum { ST_RUN, ST_READY, ST_WAIT, ST_OTHER, ST_COUNT };
+enum { WT_WR, WT_MAIN, WT_W1, WT_W2, WT_AUDIO, WT_COUNT };
+static const char *const ST_NAMES[ST_COUNT] = {"run", "ready", "wait", "other"};
+static const char *const WT_NAMES[WT_COUNT] = {"wr", "main", "w1", "w2", "audio"};
+
+typedef struct {
+    unsigned st[ST_COUNT];
+    unsigned on[STALL_CORES + 1]; // running, by core (the last: a core not 0 to 3)
+    unsigned wait_type;           // the last seen while waiting
+    SceUID wait_id;
+    int cpu; // the core it last ran on
+} stall_thread_t;
+
+typedef struct {
+    SceInt64 began_us;       // when the first of the two held began
+    SceInt64 wr_us, main_us; // the longest each was held, as seen
+    unsigned phases;         // the writer's calls seen held: 1 << WR_...
+    unsigned samples;
+    stall_thread_t t[WT_COUNT];
+} stall_t;
+
+static stall_t g_stalls[STALL_KEPT];
+static unsigned g_stall_head;   // the watcher publishes one finished here
+static unsigned g_stall_tail;   // the main thread takes from here
+static unsigned g_stall_lost;   // not kept: no room
+static SceInt64 g_main_beat_us; // when the main thread last began or ended a frame
+static SDL_Thread *g_watch_thread;
+
+static void stall_thread_sample(stall_thread_t *t, SceUID tid) {
+    SceKernelThreadInfo info;
+    int s = ST_OTHER;
+
+    memset(&info, 0, sizeof(info));
+    info.size = sizeof(info);
+    if (tid <= 0 || sceKernelGetThreadInfo(tid, &info) < 0) {
+        t->st[ST_OTHER]++;
+        return;
+    }
+    if (info.status & SCE_THREAD_RUNNING) {
+        s = ST_RUN;
+        t->on[info.currentCpuId >= 0 && info.currentCpuId < STALL_CORES ? info.currentCpuId : STALL_CORES]++;
+    } else if (info.status & SCE_THREAD_READY) {
+        s = ST_READY;
+    } else if (info.status & SCE_THREAD_WAITING) {
+        s = ST_WAIT;
+        t->wait_type = info.waitType;
+        t->wait_id = info.waitId;
+    }
+    t->st[s]++;
+    t->cpu = info.lastExecutedCpuId;
+}
+
+static void stall_sample(stall_t *s) {
+    SceUID tid[WT_COUNT];
+    rastq_worker_times w;
+    int i;
+
+    tid[WT_WR] = __atomic_load_n(&g_wr_tid, __ATOMIC_ACQUIRE);
+    tid[WT_MAIN] = g_main_thread;
+    rastq_threads_times(1, &w);
+    tid[WT_W1] = w.thread;
+    rastq_threads_times(2, &w);
+    tid[WT_W2] = w.thread;
+    tid[WT_AUDIO] = __atomic_load_n(&g_audio_tid, __ATOMIC_RELAXED);
+    s->samples++;
+    for (i = 0; i < WT_COUNT; i++)
+        stall_thread_sample(&s->t[i], tid[i]);
+}
+
+static int watch_thread(void *unused) {
+    SceUID self = sceKernelGetThreadId();
+    stall_t *s = NULL;
+
+    (void)unused;
+    // above the game's own threads, as the refresh's thread: it does next to
+    // nothing, and it has to look while they are held
+    sceKernelChangeThreadCpuAffinityMask(self, SCE_KERNEL_CPU_MASK_USER_ALL);
+    sceKernelChangeThreadPriority(self, 64);
+    for (;;) {
+        SceInt64 now, wr = 0, main = 0, beat;
+        int phase;
+
+        sceKernelDelayThread(STALL_NAP_US);
+        now = sceKernelGetProcessTimeWide();
+        phase = __atomic_load_n(&g_wr_phase, __ATOMIC_ACQUIRE);
+        if (phase != WR_NONE)
+            wr = now - __atomic_load_n(&g_wr_since, __ATOMIC_RELAXED);
+        beat = __atomic_load_n(&g_main_beat_us, __ATOMIC_RELAXED);
+        if (beat != 0)
+            main = now - beat;
+        if (wr < STALL_MIN_US && main < STALL_MIN_US) {
+            if (s != NULL) {
+                __atomic_store_n(&g_stall_head, g_stall_head + 1, __ATOMIC_RELEASE);
+                s = NULL;
+            }
+            continue;
+        }
+        if (s == NULL) {
+            if (g_stall_head - __atomic_load_n(&g_stall_tail, __ATOMIC_ACQUIRE) >= STALL_KEPT) {
+                // looked at again in 100 ms: a stall that lasts is kept once there's room
+                __atomic_fetch_add(&g_stall_lost, 1, __ATOMIC_RELAXED);
+                continue;
+            }
+            s = &g_stalls[g_stall_head % STALL_KEPT];
+            memset(s, 0, sizeof(*s));
+            s->began_us = now - (wr > main ? wr : main);
+        }
+        if (wr >= STALL_MIN_US)
+            s->phases |= 1u << phase;
+        if (wr > s->wr_us)
+            s->wr_us = wr;
+        if (main > s->main_us)
+            s->main_us = main;
+        stall_sample(s);
+    }
+    return 0;
+}
+
+static void vprof_main_beat(void) {
+    __atomic_store_n(&g_main_beat_us, sceKernelGetProcessTimeWide(), __ATOMIC_RELAXED);
+}
+
+static void stall_thread_write(const char *key, const stall_thread_t *t) {
+    int k;
+
+    log_printf(" %s=", key);
+    for (k = 0; k < ST_COUNT; k++)
+        log_printf("%s%s:%u", k ? "," : "", ST_NAMES[k], t->st[k]);
+    log_printf(" %son=%u/%u/%u/%u", key, t->on[0], t->on[1], t->on[2], t->on[3]);
+    if (t->on[STALL_CORES])
+        log_printf("/?%u", t->on[STALL_CORES]);
+    log_printf(" %swt=%x/%x %scpu=%d", key, t->wait_type, (unsigned)t->wait_id, key, t->cpu);
+}
+
+static void vprof_stalls_write(void) {
+    unsigned head = __atomic_load_n(&g_stall_head, __ATOMIC_ACQUIRE);
+    unsigned lost = __atomic_exchange_n(&g_stall_lost, 0, __ATOMIC_RELAXED);
+
+    while (g_stall_tail != head) {
+        const stall_t *s = &g_stalls[g_stall_tail % STALL_KEPT];
+        int i, k;
+
+        log_printf("stall t=%.2f wrms=%.0f mainms=%.0f phase=", (double)s->began_us / 1e6, us_to_ms(s->wr_us),
+                   us_to_ms(s->main_us));
+        if (s->phases == 0)
+            log_printf("-");
+        for (k = WR_OPEN, i = 0; k <= WR_CLOSE; k++)
+            if (s->phases & (1u << k))
+                log_printf("%s%s", i++ ? "," : "", k == WR_OPEN ? "open" : k == WR_WRITE ? "write" : "close");
+        log_printf(" n=%u", s->samples);
+        for (i = 0; i < WT_COUNT; i++)
+            stall_thread_write(WT_NAMES[i], &s->t[i]);
+        if (lost)
+            log_printf(" lost=%u", lost);
+        lost = 0;
+        log_putc('\n');
+        __atomic_store_n(&g_stall_tail, g_stall_tail + 1, __ATOMIC_RELEASE);
+    }
+    if (lost)
+        log_printf("stall lost=%u\n", lost);
+}
+
 static void vprof_window_flush(SceInt64 now) {
     double fps;
     double frame_avg, frame_max;
@@ -1218,6 +1420,7 @@ static void vprof_window_flush(SceInt64 now) {
         g_res_max_id = 0;
         vprof_spikes_write();
         vprof_lates_write();
+        vprof_stalls_write();
         log_submit();
     }
     g_logwrite_us = sceKernelGetProcessTimeWide() - write_t0;
@@ -1290,6 +1493,9 @@ void vprof_frame_begin(void) {
         g_vbl_thread = SDL_CreateThread(vbl_thread, "vprof_vbl", NULL);
         if (g_vbl_thread != NULL)
             SDL_DetachThread(g_vbl_thread);
+        g_watch_thread = SDL_CreateThread(watch_thread, "vprof_watch", NULL);
+        if (g_watch_thread != NULL)
+            SDL_DetachThread(g_watch_thread);
         vprof_startup_checks();
     }
 
@@ -1312,6 +1518,7 @@ void vprof_frame_begin(void) {
     g_frame_note_count = 0;
 
     g_frame_t0 = now;
+    vprof_main_beat();
 }
 
 void vprof_frame_discard(void) {
@@ -1324,6 +1531,7 @@ void vprof_frame_end(void) {
     int i;
 
     g_main_cpu = sceKernelGetCpuId();
+    vprof_main_beat();
 
     if (g_frame_discard) {
         // The frame's counts go, but not the self-check's results, nor what

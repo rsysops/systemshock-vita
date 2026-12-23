@@ -74,6 +74,7 @@ typedef struct {
 #ifdef VITA_PROFILE
     atomic_uint job_us, jobs, sleeps;
     atomic_ullong slept; // see sleep_begin
+    int thread;          // its thread's ID (the Vita's), for the stall watcher
 #endif
 } worker_t;
 
@@ -126,9 +127,11 @@ void rastq_threads_times(int slot, rastq_worker_times *out) {
     unsigned long long slept;
 
     out->job_us = out->sleep_us = out->jobs = out->sleeps = 0;
+    out->thread = 0;
     if (slot < 1 || slot > worker_count)
         return;
     w = &workers[slot - 1];
+    out->thread = w->thread;
     out->job_us = atomic_load(&w->job_us);
     out->jobs = atomic_load(&w->jobs);
     out->sleeps = atomic_load(&w->sleeps);
@@ -255,6 +258,9 @@ static int worker_create(worker_t *w) {
     worker_priority = main_priority() + 1;
     id = sceKernelCreateThread("rastq_worker", worker_entry, worker_priority, WORKER_STACK_BYTES, 0,
                                masks[w->slot - 1], NULL);
+#ifdef VITA_PROFILE
+    w->thread = id;
+#endif
     if (id >= 0 && sceKernelStartThread(id, sizeof(w), &w) >= 0)
         return 1;
     // nothing kept of a worker that can't start: it may be tried again
