@@ -22,8 +22,6 @@ Features:
 * Quick save?
 
 Fixes:
-* Audio mixing
-* Crash when hibernated Vita?
 
 Performance:
 * Optional: FPS lock 30 option
