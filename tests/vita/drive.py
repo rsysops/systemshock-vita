@@ -250,14 +250,21 @@ def difficulty(im, which):
 def exit_star(im):
     """The middle of the cyberspace exit's five pyramids, and how many of
     their pixels show (a quarter of them counted), or None. Their brown-orange
-    isn't the brighter orange of the health node's (r 200, g 100)."""
-    px, xs, ys, n = im.convert("RGB").load(), 0, 0, 0
+    isn't the brighter orange of the health node's plates (r 200, g 100), but
+    the plates' dark rims and its yellow cube's shaded sides are: a node in
+    sight shows its cube's yellow (r 140, g 115), and none of the exit's
+    sightings did, so brown with more of that yellow is the node's."""
+    px, xs, ys, n, node = im.convert("RGB").load(), 0, 0, 0, 0
     for y in range(90, 544, 2):          # under the overlay
         for x in range(0, 960, 2):
             r, g, b = px[x, y]
             if 95 < r < 175 and 28 < g < 80 and b < 25 and r > 1.8 * g:
                 xs, ys, n = xs + x, ys + y, n + 1
-    return (xs / n, ys / n, n) if n >= 8 else None
+            elif 110 < r < 170 and 90 < g < 135 and b < 30:
+                node += 1
+    if n < 8 or node > max(300, n):
+        return None
+    return (xs / n, ys / n, n)
 
 
 def keyboard_open(im):

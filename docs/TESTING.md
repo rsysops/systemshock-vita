@@ -1082,8 +1082,15 @@ forward and the right stick steered only in free look. The view on arrival
 varies (see TODO.md). vitactl gets in and moves fine. `run-auto.py`'s P6
 steers on the picture since 2026-12-22 (the pyramids' brown-orange, not the
 health node's brighter orange): out in under 40 s in three runs out of
-three with the old controls; its steering speeds (`TURN_SPEED`,
-`PITCH_SPEED`) are to check with the new ones.
+three with the old controls. With the new ones (2026-12-23) its steering
+speeds (`TURN_SPEED`, `PITCH_SPEED`) were measured, each way (turn right
+0.84, left 0.65; pitch with the stick down 0.65, up 0.77 pixels a
+millisecond, at the default Look Speed); the health node, straight ahead on
+arrival, was taken for the exit (its plates' dark rims and its cube's
+shaded sides are brown too): `exit_star()` now refuses brown with more of
+the node's yellow; and its first search turns 600 ms less and pitches once
+more, which brought the exit into sight right after it: out after 39 s of
+flying.
 
 - **Do:** load `TEST cyber`, double-tap the terminal to go in; move and
   turn for 30 s, shots. The controls: left stick up a little, then fully
@@ -1210,7 +1217,8 @@ Commits: bc59a4cd, dc06bdf4.
 
 - **Do:** with recordings, `analyze` each freeze: New Game to the start
   room, a save (S3), a load (S3), into cyberspace and out by the exit
-  (`TEST cyber`, R5), the lift to level 2 and back (A4's route; `record
+  (`TEST cyber`, R5: the script finds the exit on the picture and flies
+  into it, see R5), the lift to level 2 and back (A4's route; `record
   15 … --before 2`, then tap the floor). The New Game's freeze hides
   behind the help screen's still picture: take it from its `spike` line
   (`frame=`), as for the others if a video is unclear. It is the line in
@@ -1322,7 +1330,7 @@ Commits: cfab535a, 3e7221ee, 7f61c08a.
 | The HUD, `hudkeep.c`, the fonts | R2, R3, R7, O11, P5 |
 | `src/GameSrc/wrapper.c`, the in-game menu | O1 to O10, O13, S1, S2, S5, I4 |
 | `src/GameSrc/setup.c`, the main menu, New Game | U1, U2, N1 to N7, O9 |
-| `src/Libraries/INPUT/Source/sdl_events.c`, the controls | I1 to I5, N1, N3, O1, O2 |
+| `src/Libraries/INPUT/Source/sdl_events.c`, `src/GameSrc/vitapad.c`, the controls | I1 to I5, N1, N3, O1, O2, P6 |
 | Saving, `filecopy.c`, the resource files | S1 to S8, F1, P6 |
 | `src/MacSrc/Prefs.c` | O3, O8, O10, I5, R8, P8 |
 | Sound, music, audio logs | A1 to A5, N7, O5, P5 |

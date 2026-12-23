@@ -2066,13 +2066,21 @@ def p5(run):
 CROSSHAIR = (480, 271)              # in full screen, as cyberspace is
 # The right stick turns and pitches at once in cyberspace, faster the further
 # it is pushed: steer at half (200 or 56 of 0-255), about as fast as the old
-# free look at full. Its speed in pixels a millisecond, to check on the Vita.
+# free look at full. How fast the exit's middle moves on the picture, in pixels
+# a millisecond, each way (pushes of 100 to 300 ms at the Input page's default
+# look speed, measured on the Vita on 2026-12-23): the turn right is faster
+# than the left, the pitch with the stick up faster than down.
 STEER_RIGHT, STEER_LEFT = 200, 56
-TURN_SPEED, PITCH_SPEED = 0.7, 0.8
+TURN_SPEED = {STEER_RIGHT: 0.84, STEER_LEFT: 0.65}
+PITCH_SPEED = {STEER_RIGHT: 0.65, STEER_LEFT: 0.77}
 # Where to look for the exit, a move at a time when it isn't in sight: it is
 # behind the arrival point and above it (R5). Turn round, pitch up, then a
-# wider search: full turns at other pitches.
-SEARCH = ([("R", STEER_RIGHT, 128, 390)] * 8 + [("R", 128, STEER_LEFT, 190)] * 4
+# wider search: full turns at other pitches. The turn round and the pitch are
+# those that brought it near the middle in the runs of 2026-12-23 (seen at the
+# top left edge after eight 390 ms turns and four 190 ms pitches: 600 ms of
+# turn less, one pitch more).
+SEARCH = ([("R", STEER_RIGHT, 128, 390)] * 6 + [("R", STEER_RIGHT, 128, 190)]
+          + [("R", 128, STEER_LEFT, 190)] * 5
           + ([("R", STEER_RIGHT, 128, 580)] * 11 + [("R", 128, STEER_RIGHT, 380)]) * 3)
 
 
@@ -2089,10 +2097,10 @@ def leave_cyberspace(vita):
         star = drive.exit_star(vita.shot("p6-cyber")[1])
         if star:
             dx, dy = star[0] - CROSSHAIR[0], star[1] - CROSSHAIR[1]
-            moves = ([("R", STEER_RIGHT if dx > 0 else STEER_LEFT, 128, int(min(390, abs(dx) / TURN_SPEED)))]
-                     if abs(dx) > 30 else []) \
-                + ([("R", 128, STEER_RIGHT if dy > 0 else STEER_LEFT, int(min(380, abs(dy) / PITCH_SPEED)))]
-                   if abs(dy) > 30 else [])
+            turn = STEER_RIGHT if dx > 0 else STEER_LEFT
+            pitch = STEER_RIGHT if dy > 0 else STEER_LEFT
+            moves = ([("R", turn, 128, int(min(390, abs(dx) / TURN_SPEED[turn])))] if abs(dx) > 30 else []) \
+                + ([("R", 128, pitch, int(min(380, abs(dy) / PITCH_SPEED[pitch])))] if abs(dy) > 30 else [])
             moves = moves or [("L", 128, 0, 300)]  # pushed up: forward
         else:
             move = next(search, None)
@@ -2462,7 +2470,7 @@ FILES = (
                 r"[a-z]*mfd[a-z]*|target|viewhelp)\.|Libraries/2D/Source/string/"),
     ("`src/GameSrc/wrapper.c`", r"GameSrc/(Headers/)?wrapper\."),
     ("`src/GameSrc/setup.c`", r"GameSrc/(Headers/)?(setup|cutsloop)\."),
-    ("`src/Libraries/INPUT", r"Libraries/(INPUT|UI)/|GameSrc/(Headers/)?(input|mouselook|movekeys|hkeyfunc)\."),
+    ("`src/Libraries/INPUT", r"Libraries/(INPUT|UI)/|GameSrc/(Headers/)?(input|mouselook|movekeys|hkeyfunc|vitapad|mainloop)\."),
     ("Saving", r"GameSrc/(Headers/)?(filecopy|gamewrap|saveload|archiveformat|resimage|objload)\.|Libraries/(RES|LZW)/"),
     ("`src/MacSrc/Prefs.c`", r"MacSrc/Prefs\."),
     ("Sound, music", r"GameSrc/(Headers/)?(audiolog|musicai|mlimbs|digifx|sndcall|bark|email|vmail)\.|"
