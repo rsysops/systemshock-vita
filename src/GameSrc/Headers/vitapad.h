@@ -34,6 +34,13 @@ typedef enum {
     VPA_LOOK_DOWN,
     VPA_TURN_LEFT,
     VPA_TURN_RIGHT,
+    VPA_THRUST, // cyberspace's, to VPA_FLY_RIGHT
+    VPA_ROLL_LEFT,
+    VPA_ROLL_RIGHT,
+    VPA_FLY_UP,
+    VPA_FLY_DOWN,
+    VPA_FLY_LEFT,
+    VPA_FLY_RIGHT,
 
     // at the cursor
     VPA_FIRE,
@@ -76,6 +83,10 @@ typedef enum {
     VPA_DATA_READER,
     VPA_BOOSTER,
     VPA_JUMPJETS,
+    VPA_TURBO, // cyberspace's, to VPA_RECALL
+    VPA_FAKE_ID,
+    VPA_DECOY,
+    VPA_RECALL,
     VPA_MFD_LEFT_1,
     VPA_MFD_LEFT_2,
     VPA_MFD_LEFT_3,
@@ -95,6 +106,12 @@ extern uchar vitapad_main_pump;
 
 // once a frame, after the main loop's pump_events()
 void vitapad_frame(void);
+
+// into cyberspace or out of it: the other set of bindings (also from physics_run())
+void vitapad_check_set(void);
+int vita_in_cyberspace(void);
+// free look as it was before cyberspace, given back on the way out
+extern int mlook_before_cyber;
 
 // for sdl_events.c: whether a button pressed now is the game's, and the buttons
 // that are (SDL_CONTROLLER_BUTTON_*), pressed and released

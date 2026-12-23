@@ -68,6 +68,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "wares.h"
 #include "weapons.h"
 #include "mouselook.h"
+#include "vitapad.h"
 #include "vprof.h"
 
 #define EXPAND_FIX(x) fix_int(x), fix_frac(x)
@@ -390,10 +391,10 @@ errtype physics_run(void) {
     static long kickback_time = 0; // i bet this static will someday bite our butts, like save/rest mid kickback?
     uchar allow_move = TRUE;
 
+    // Into cyberspace or out of it since vitapad_frame(): the other side's controls let go
+    vitapad_check_set();
     // Run the mouse look
     mouse_look_physics();
-    // and the Vita's sticks in cyberspace
-    vita_cyber_controls();
 
     // Here we are computing the values of the player's controls
     // from the values of the original control banks.  The value

@@ -49,45 +49,47 @@ Tuning values, all in `sdl_events.c`:
 
 ## Cyberspace
 
-In cyberspace the sticks fly, analog, instead of sending keys: the further a
-stick is pushed, the faster. They drive the game's joystick control bank in
-`vita_cyber_controls()` (`src/GameSrc/mouselook.c`), from
-`VitaCyberAxes()` in `sdl_events.c`. The cursor stays at the centre of the
+Cyberspace has its own set of bindings (`cyber_binds[]` in
+`src/GameSrc/vitapad.c`): each button does one of the game's actions, called
+directly, not through a PC key. The sticks fly, analog: the further a stick is
+pushed, the faster. They drive the game's joystick control bank (`fly()`, same
+file). The cursor stays at the centre of the
 view, where R fires and L and □ act: the right stick doesn't move it. A touch
 does, while the finger is down and a little after: it goes back to the
 centre once the game's double-click wait after the release is over (0.2 s
 or so at the Input page's default Double-click, up to about 0.6 s at its
 right end), so a double tap on the software list (Decoy, Recall, Turbo...),
 an MFD or an object works. In the original the mouse is the cursor, and
-nothing moves it back. Buttons not listed work as in Gameplay.
+nothing moves it back.
 
-| Action | Vita input | Vita3K default key | Emulated as |
+| Action | Vita input | Vita3K default key | Does |
 |---|---|---|---|
 | Fly forward (analog) | Left stick up or down | `W` / `S` | Joystick bank: thrust, up to the keys' |
-| Fly forward (full) | D-pad ↑ or ↓ | `↑` / `↓` | `s` (thrust) |
+| Fly forward (full) | D-pad ↑ or ↓ | `↑` / `↓` | Joystick bank: thrust, the keys' |
 | Roll left / right (analog) | Left stick left / right | `A` / `D` | Joystick bank: roll |
-| Roll left / right | D-pad ← / → | `←` / `→` | `q` / `e` |
+| Roll left / right | D-pad ← / → | `←` / `→` | Joystick bank: roll, the keys' |
 | Turn and pitch (analog) | Right stick: up looks up | `I` / `J` / `K` / `L` | Joystick bank: turn, climb / dive |
 | Turn and pitch | Gyro | — | as free look did |
-| Look at what's at the centre (its name) / use it (double tap) / fly forward (held) | L | `Q` | LMB |
-| Use what's at the centre / fly forward (held) | □ | `Z` | Shift + LMB |
-| Fire at the centre | R | `E` | RMB |
-| Next combat software (pulser, drill...) | △ | `V` | `Tab` |
+| Look at what's at the centre (its name) / use it (double tap) / fly forward (held) | L | `Q` | A left click at the cursor |
+| Use what's at the centre, at once | □ | `Z` | The view's use (`view3d_pad_use()`) |
+| Fire at the centre, one shot a press (the game's rule there) | R | `E` | The view's fire (`view3d_pad_fire()`) |
+| Next combat software (pulser, drill...) | △ | `V` | `cycle_weapons_func()` |
+| Menu | START | `Enter` | `wrapper_options_func()` |
 | Steer towards the finger while held; tap or double-tap the software list (Decoy, Recall, Turbo...) and the MFDs | Front touch | Mouse drag | Mouse motion + LMB; the cursor back at the centre after the double-click wait |
 
 - The game has no flying backward (no cyberspace move for it, and every
   thrust it sets is forward), so the left stick and the D-pad fly forward
-  both ways: the D-pad does what the left stick does. With several thrust
-  buttons held, the thrust stops when the last is let go.
+  both ways: the D-pad does what the left stick does. With a button and a
+  stick on the same control, the stronger wins.
 - Using: only info nodes are used by clicking; anything else gets the
   game's message to fly into it (`use_object_in_3d()`, `input.c`).
-- ×, ○ and SELECT do nothing: jumping and the body's posture (which the
-  next thrust sets back to standing, `physics_run()`) mean nothing to
-  flying, and SELECT spent one of the body's drugs (no check for cyberspace
-  in `use_drug_hotkey()` or `drug_use()`). START, the rear touch and the
-  inventory keep
-  their on-foot meaning: see TODO.md, "On-foot controls leak into
-  cyberspace".
+- ×, ○ and SELECT do nothing: jumping, the body's posture (which the next
+  thrust sets back to standing, `physics_run()`) and its drugs mean nothing to
+  flying. An action of the body bound to a button in cyberspace does nothing
+  there (the `sets` of `actions[]`, `vitapad.c`), and the other way round.
+- Turbo, Fake ID, Decoy and Recall are actions a button can do, but none has
+  one by default: a double tap in the software list uses them.
+- The rear touch and the inventory keep their on-foot meaning.
 - Free look isn't needed: the right stick always steers. Free look on when
   going in is on again when coming out (not after a load).
 - The right stick at full turns as fast as the PC keys; the **Input** page's
@@ -95,16 +97,17 @@ nothing moves it back. Buttons not listed work as in Gameplay.
   the default, is the keys' speed at full push, 0 a third of it. Above 10
   only a partial push turns faster: the turn is capped at the keys' speed,
   the game's own most.
+- `invert-mousey = yes` flips the right stick's pitch, and the gyro's.
 - Roll and pitch don't depend on how the body stood at the terminal: the
   original divided them by its height then (up to 4 times slower prone), as
   the body's height filter isn't updated in cyberspace; `physics_run()`
   takes the standing value there.
-  `invert-mousey = yes` flips its pitch, and the gyro's.
 - Deadzones: thrust `CYBER_THRUST_DEADZONE = 6000`, roll
   `CYBER_ROLL_DEADZONE = 12000` (so pushing up doesn't roll as well), the
-  right stick `CONTROLLER_R_DEADZONE`.
-- A button held from the station into cyberspace, or back, keeps its first
-  meaning until released; a stick key held across is let go.
+  right stick `CYBER_TURN_DEADZONE = 4000` (`vitapad.c`).
+- A button held from the station into cyberspace, or back, does nothing more
+  until it's pressed again. One pressed during the loading acts as in the place
+  arrived at.
 
 ## Unused inputs
 

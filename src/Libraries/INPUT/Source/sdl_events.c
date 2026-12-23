@@ -52,10 +52,9 @@ extern uchar wrapper_panel_on;
 // set while the help / controls screen is shown (olh.c)
 extern uchar olh_overlay_on;
 
-// in cyberspace the sticks fly through the joystick control bank (mouselook.c), not keys
+// During play the buttons are the game's actions, and in cyberspace the sticks fly
+// (vitapad.c): no keys
 extern int vita_in_cyberspace(void);
-
-// During play the buttons are the game's actions (vitapad.c), not keys
 extern int vitapad_wants_buttons(void);
 extern void vitapad_button(int button, int down);
 
@@ -168,10 +167,6 @@ enum
 {
     CONTROLLER_L_DEADZONE = 15000, // the left stick as the D-pad, in menus
     CONTROLLER_R_DEADZONE = 4000,
-    // in cyberspace: the left stick's thrust starts early, its roll later, so
-    // pushing up doesn't roll as well
-    CYBER_THRUST_DEADZONE = 6000,
-    CYBER_ROLL_DEADZONE = 12000,
     VITA_FULLSCREEN_WIDTH = 960,
     VITA_FULLSCREEN_HEIGHT = 544
 };
@@ -292,32 +287,7 @@ static void UpdateMenuStick(void)
     }
 }
 
-// how far a stick axis is pushed past its deadzone, -100 to 100
-static int AxisPercent(int value, int deadzone)
-{
-    const int size = abs(value);
-    if (size <= deadzone)
-        return 0;
-    const int percent = (size - deadzone) * 100 / (32767 - deadzone);
-    return value < 0 ? -percent : percent;
-}
-
-// The sticks in cyberspace, for vita_cyber_controls() (mouselook.c): thrust 0 to 100
-// (left stick up or down: the game has no flying backward); roll (left stick, left < 0),
-// turn (right stick, left < 0) and pitch (right stick, up < 0), -100 to 100. Nothing
-// while a menu or the help screen is open.
-void VitaCyberAxes(int *thrust, int *roll, int *turn, int *pitch)
-{
-    *thrust = *roll = *turn = *pitch = 0;
-    if (!controller_keys_allowed())
-        return;
-    *thrust = abs(AxisPercent(rawLeftYAxis, CYBER_THRUST_DEADZONE));
-    *roll = AxisPercent(rawLeftXAxis, CYBER_ROLL_DEADZONE);
-    *turn = AxisPercent(controllerRightXAxis, CONTROLLER_R_DEADZONE);
-    *pitch = AxisPercent(controllerRightYAxis, CONTROLLER_R_DEADZONE);
-}
-
-// The left stick for walking (vitapad.c), before any deadzone: -32768 to 32767,
+// The left stick for walking and flying (vitapad.c), before any deadzone: -32768 to 32767,
 // left and up < 0. Nothing while a menu or the help screen is open.
 void VitaPadLeftStick(int *x, int *y)
 {
@@ -328,9 +298,20 @@ void VitaPadLeftStick(int *x, int *y)
     *y = rawLeftYAxis;
 }
 
+// The right stick for flying in cyberspace (vitapad.c): 0 within its deadzone, right
+// and down > 0. Nothing while a menu or the help screen is open.
+void VitaPadRightStick(int *x, int *y)
+{
+    *x = *y = 0;
+    if (!controller_keys_allowed())
+        return;
+    *x = controllerRightXAxis;
+    *y = controllerRightYAxis;
+}
+
 // The gyro's turn and pitch for this frame in cyberspace, as get_mouselook_vel() gives
 // them in free look, but whether the system cursor shows or not.
-void VitaCyberGyro(int *vx, int *vy)
+void VitaPadGyro(int *vx, int *vy)
 {
     *vx = relativeRightXAxis;
     *vy = relativeRightYAxis;
@@ -355,7 +336,7 @@ void ProcessControllerAxisMotion()
         }
     }
 
-    // in cyberspace the right stick turns and pitches (vita_cyber_controls()), the
+    // in cyberspace the right stick turns and pitches (fly(), vitapad.c), the
     // cursor staying at the centre; only the gyro goes through relativeRight*Axis
     const bool rightStickAims = !vita_in_cyberspace() || !controller_keys_allowed();
     relativeRightXAxis = rightStickAims ? (int)((0.000005f + 0.000001f * gShockPrefs.controllerAimingSpeed) * controllerRightXAxis * deltaTime) : 0;
@@ -1015,6 +996,14 @@ void VitaPadClick(int right, int down, int shifted)
     addMouseEvent(&mouseEvent);
 }
 
+// the buttons that move or treat the body on foot
+static bool ForTheBody(Uint8 button)
+{
+    return button == SDL_CONTROLLER_BUTTON_A || button == SDL_CONTROLLER_BUTTON_B ||
+           button == SDL_CONTROLLER_BUTTON_BACK ||
+           (button >= SDL_CONTROLLER_BUTTON_DPAD_UP && button <= SDL_CONTROLLER_BUTTON_DPAD_RIGHT);
+}
+
 void HandleControllerButtonEvent(SDL_ControllerButtonEvent button)
 {
     bool keyboardPress = false;
@@ -1027,24 +1016,26 @@ void HandleControllerButtonEvent(SDL_ControllerButtonEvent button)
 
     // A press made in a menu sends a navigation key (see MenuKeyForButton) and its release
     // sends the key-up of that same key, even if the menu has closed in between; a press made
-    // during play is the game's action (vitapad.c) until released; any other (cyberspace,
-    // cutscenes, the automap, an e-mail's wait) keeps its key until released, so nothing
-    // gets stuck either way.
-    enum { PRESS_KEYS, PRESS_MENU, PRESS_PAD };
+    // during play is the game's action (vitapad.c) until released; any other (cutscenes,
+    // the automap, a fade's or an e-mail's wait) keeps its key until released, so nothing
+    // gets stuck either way. In such a wait in cyberspace, the buttons whose keys are for
+    // the body on foot send nothing: a key still queued after the wait would use a drug or
+    // arm a grenade.
+    enum { PRESS_KEYS, PRESS_MENU, PRESS_PAD, PRESS_NOTHING };
     static Uint8 pressWay[SDL_CONTROLLER_BUTTON_MAX];
     static SDL_Keycode menuKey[SDL_CONTROLLER_BUTTON_MAX];
-    // Likewise a press made in cyberspace keeps its cyberspace meaning until released.
-    static bool cyberPress[SDL_CONTROLLER_BUTTON_MAX];
 
     if (button.button >= SDL_CONTROLLER_BUTTON_MAX)
         return;
     if (button.type == SDL_CONTROLLERBUTTONDOWN) {
         pressWay[button.button] = !controller_keys_allowed() ? PRESS_MENU
                                 : vitapad_wants_buttons()    ? PRESS_PAD
+                                : vita_in_cyberspace() && ForTheBody(button.button) ? PRESS_NOTHING
                                                              : PRESS_KEYS;
         menuKey[button.button] = pressWay[button.button] == PRESS_MENU ? MenuKeyForButton(button.button, wrapper_panel_on) : 0;
-        cyberPress[button.button] = vita_in_cyberspace();
     }
+    if (pressWay[button.button] == PRESS_NOTHING)
+        return;
     if (pressWay[button.button] == PRESS_PAD) {
         vitapad_button(button.button, button.type == SDL_CONTROLLERBUTTONDOWN);
         return;
@@ -1066,16 +1057,13 @@ void HandleControllerButtonEvent(SDL_ControllerButtonEvent button)
 
     switch (button.button) {
     case SDL_CONTROLLER_BUTTON_A:
-        // jump; nothing in cyberspace
-        keyboardPress = !cyberPress[button.button];
+        // jump
+        keyboardPress = true;
         scancode = SDL_SCANCODE_SPACE;
         keycode = SDLK_SPACE;
         break;
     case SDL_CONTROLLER_BUTTON_B:
-        // crouch cycle; nothing in cyberspace, where the posture means nothing to flying
-        // (and the next thrust stands the body up again)
-        if (cyberPress[button.button])
-            break;
+        // crouch cycle
         keyboardPress = true;
 
         switch(next_control_stance)
@@ -1115,8 +1103,8 @@ void HandleControllerButtonEvent(SDL_ControllerButtonEvent button)
         keycode = SDLK_TAB;
         break;
     case SDL_CONTROLLER_BUTTON_BACK:
-        // use drugs; nothing in cyberspace, where it spent a dose on the body
-        keyboardPress = !cyberPress[button.button];
+        // use drugs
+        keyboardPress = true;
         scancode = SDL_SCANCODE_O;
         keycode = SDLK_o;
         break;
@@ -1137,21 +1125,16 @@ void HandleControllerButtonEvent(SDL_ControllerButtonEvent button)
         mouseBtn = SDL_BUTTON_RIGHT;
         break;
     case SDL_CONTROLLER_BUTTON_DPAD_UP:
-    case SDL_CONTROLLER_BUTTON_DPAD_DOWN:
+        // equip/use grenade
         keyboardPress = true;
-        if (cyberPress[button.button]) {
-            // fly forward, as the left stick up or down (and as roll on left / right)
-            scancode = SDL_SCANCODE_S;
-            keycode = SDLK_s;
-        } else if (button.button == SDL_CONTROLLER_BUTTON_DPAD_UP) {
-            // equip/use grenade
-            scancode = SDL_SCANCODE_U;
-            keycode = SDLK_u;
-        } else {
-            // toggle cursor
-            scancode = SDL_SCANCODE_F;
-            keycode = SDLK_f;
-        }
+        scancode = SDL_SCANCODE_U;
+        keycode = SDLK_u;
+        break;
+    case SDL_CONTROLLER_BUTTON_DPAD_DOWN:
+        // toggle cursor
+        keyboardPress = true;
+        scancode = SDL_SCANCODE_F;
+        keycode = SDLK_f;
         break;
     case SDL_CONTROLLER_BUTTON_DPAD_LEFT:
         // lean left
@@ -1167,16 +1150,6 @@ void HandleControllerButtonEvent(SDL_ControllerButtonEvent button)
         break;
     default:
         break;
-    }
-
-    // D-pad ↑ and ↓ both thrust in cyberspace: the key goes down with the first held and
-    // up with the last let go
-    if (keyboardPress && cyberPress[button.button] && keycode == SDLK_s) {
-        static int thrustButtons;
-        if (button.type == SDL_CONTROLLERBUTTONDOWN)
-            keyboardPress = (thrustButtons++ == 0);
-        else
-            keyboardPress = (thrustButtons > 0 && --thrustButtons == 0);
     }
 
     if (keyboardPress) {

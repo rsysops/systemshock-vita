@@ -17,17 +17,17 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 */
 
-// The Vita's buttons and left stick during play, on foot: each button does one of
-// the game's actions, called directly, and the stick walks, analog, through the
-// joystick control bank. Nothing here is sent as a PC key.
+// The Vita's buttons and sticks during play: each button does one of the game's
+// actions, called directly, from one of two sets of bindings, on foot and in
+// cyberspace. On foot the left stick walks; in cyberspace both sticks fly. All of
+// it is analog, through the joystick control bank. Nothing here is sent as a PC key.
 //
 // sdl_events.c reads the pad: it gives the buttons pressed during play (see
 // vitapad_wants_buttons()) to vitapad_button(), which queues them for
 // vitapad_frame(), run by mainloop() right after pump_events(). Presses made in
-// the menus, cutscenes, the automap, the waits of the e-mails and in cyberspace
-// still go its old way, as keys (sdl_events.c, HandleControllerButtonEvent()).
-// The right stick and the gyro still move the cursor or look, in sdl_events.c
-// and mouselook.c.
+// the menus, cutscenes, the automap and the waits of the e-mails still go its old
+// way, as keys (sdl_events.c, HandleControllerButtonEvent()). On foot the right
+// stick and the gyro still move the cursor or look, in sdl_events.c and mouselook.c.
 
 #include <stdlib.h>
 #include <string.h>
@@ -40,6 +40,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "mouselook.h"
 #include "physics.h"
 #include "player.h"
+#include "Prefs.h"
+#include "softdef.h"
+#include "wares.h"
 
 extern uchar game_paused;
 extern uchar wrapper_panel_on; // the in-game menu (wrapper.c)
@@ -69,8 +72,15 @@ extern void mfd_select_button(int which_panel, int which_button);
 // sdl_events.c
 extern void VitaPadClick(int right, int down, int shifted);
 extern void VitaPadLeftStick(int *x, int *y);
+extern void VitaPadRightStick(int *x, int *y);
+extern void VitaPadGyro(int *vx, int *vy);
+
+// mouselook.c
+extern void middleize_mouse(void);
 
 uchar vitapad_main_pump;
+
+int vita_in_cyberspace(void) { return global_fullmap && global_fullmap->cyber; }
 
 // the next stance from the one the player has: stand, crouch, prone, stand...
 static uchar stance_cycle_func(ushort keycode, uint32_t context, intptr_t data) {
@@ -84,6 +94,12 @@ static uchar mfd_button_func(ushort keycode, uint32_t context, intptr_t data) {
     return TRUE;
 }
 
+// a one-shot software of cyberspace, as a double click on it in the inventory
+static uchar software_func(ushort keycode, uint32_t context, intptr_t data) {
+    use_ware(WARE_SOFT_MISC, (int)data);
+    return TRUE;
+}
+
 typedef enum {
     KIND_NONE,
     KIND_HOLD,  // a control while held
@@ -93,76 +109,95 @@ typedef enum {
     KIND_PRESS  // a function, once a press
 } ActionKind;
 
+// Where an action means something: bound in the other set, it does nothing
+enum { IN_NONE = 0, IN_FOOT = 1, IN_CYBER = 2, IN_BOTH = IN_FOOT | IN_CYBER };
+
 static const struct {
     const char *name; // in the bindings file (to come)
     ActionKind kind;
+    int sets; // IN_*
     PadFunc func; // KIND_PRESS: called once a press, with data
     intptr_t data;
     int control, value; // KIND_HOLD: the control, and its value while held
 } actions[VPA_COUNT] = {
-    [VPA_NONE] = {"none", KIND_NONE},
+    [VPA_NONE] = {"none", KIND_NONE, IN_NONE},
 
     // the keys' values (movekeys.c): jump, lean, look and turn
-    [VPA_JUMP] = {"jump", KIND_HOLD, NULL, 0, CONTROL_ZVEL, MAX_JUMP_CONTROL},
-    [VPA_LEAN_LEFT] = {"lean_left", KIND_HOLD, NULL, 0, CONTROL_XZROT, -CONTROL_MAX_VAL},
-    [VPA_LEAN_RIGHT] = {"lean_right", KIND_HOLD, NULL, 0, CONTROL_XZROT, CONTROL_MAX_VAL},
-    [VPA_LOOK_UP] = {"look_up", KIND_HOLD, NULL, 0, CONTROL_YZROT, CONTROL_MAX_VAL},
-    [VPA_LOOK_DOWN] = {"look_down", KIND_HOLD, NULL, 0, CONTROL_YZROT, -CONTROL_MAX_VAL},
-    [VPA_TURN_LEFT] = {"turn_left", KIND_HOLD, NULL, 0, CONTROL_XYROT, -CONTROL_MAX_VAL / 2},
-    [VPA_TURN_RIGHT] = {"turn_right", KIND_HOLD, NULL, 0, CONTROL_XYROT, CONTROL_MAX_VAL / 2},
+    [VPA_JUMP] = {"jump", KIND_HOLD, IN_FOOT, NULL, 0, CONTROL_ZVEL, MAX_JUMP_CONTROL},
+    [VPA_LEAN_LEFT] = {"lean_left", KIND_HOLD, IN_FOOT, NULL, 0, CONTROL_XZROT, -CONTROL_MAX_VAL},
+    [VPA_LEAN_RIGHT] = {"lean_right", KIND_HOLD, IN_FOOT, NULL, 0, CONTROL_XZROT, CONTROL_MAX_VAL},
+    [VPA_LOOK_UP] = {"look_up", KIND_HOLD, IN_FOOT, NULL, 0, CONTROL_YZROT, CONTROL_MAX_VAL},
+    [VPA_LOOK_DOWN] = {"look_down", KIND_HOLD, IN_FOOT, NULL, 0, CONTROL_YZROT, -CONTROL_MAX_VAL},
+    [VPA_TURN_LEFT] = {"turn_left", KIND_HOLD, IN_FOOT, NULL, 0, CONTROL_XYROT, -CONTROL_MAX_VAL / 2},
+    [VPA_TURN_RIGHT] = {"turn_right", KIND_HOLD, IN_FOOT, NULL, 0, CONTROL_XYROT, CONTROL_MAX_VAL / 2},
 
-    [VPA_FIRE] = {"fire", KIND_FIRE},
-    [VPA_CLICK] = {"click", KIND_CLICK},
-    [VPA_USE] = {"use", KIND_AIMED},
-    [VPA_QUICK_USE] = {"quick_use", KIND_AIMED},
-    [VPA_LOOK_AT] = {"look_at", KIND_AIMED},
+    // cyberspace: the values of the keys there (parse_motion_key_cyber(), movekeys.c)
+    [VPA_THRUST] = {"thrust", KIND_HOLD, IN_CYBER, NULL, 0, CONTROL_ZVEL, MAX_JUMP_CONTROL},
+    [VPA_ROLL_LEFT] = {"roll_left", KIND_HOLD, IN_CYBER, NULL, 0, CONTROL_XVEL, -CONTROL_MAX_VAL},
+    [VPA_ROLL_RIGHT] = {"roll_right", KIND_HOLD, IN_CYBER, NULL, 0, CONTROL_XVEL, CONTROL_MAX_VAL},
+    [VPA_FLY_UP] = {"fly_up", KIND_HOLD, IN_CYBER, NULL, 0, CONTROL_YVEL, -CONTROL_MAX_VAL},
+    [VPA_FLY_DOWN] = {"fly_down", KIND_HOLD, IN_CYBER, NULL, 0, CONTROL_YVEL, CONTROL_MAX_VAL},
+    [VPA_FLY_LEFT] = {"fly_left", KIND_HOLD, IN_CYBER, NULL, 0, CONTROL_XYROT, -CONTROL_MAX_VAL},
+    [VPA_FLY_RIGHT] = {"fly_right", KIND_HOLD, IN_CYBER, NULL, 0, CONTROL_XYROT, CONTROL_MAX_VAL},
 
-    [VPA_STANCE_CYCLE] = {"stance_cycle", KIND_PRESS, stance_cycle_func, 0},
-    [VPA_STAND] = {"stand", KIND_PRESS, posture_hotkey_func, 0},
-    [VPA_CROUCH] = {"crouch", KIND_PRESS, posture_hotkey_func, 1},
-    [VPA_PRONE] = {"prone", KIND_PRESS, posture_hotkey_func, 2},
-    [VPA_NEXT_WEAPON] = {"next_weapon", KIND_PRESS, cycle_weapons_func, 1},
-    [VPA_PREV_WEAPON] = {"previous_weapon", KIND_PRESS, cycle_weapons_func, -1},
-    [VPA_RELOAD] = {"reload", KIND_PRESS, reload_weapon_hotkey, 0},
-    [VPA_SWAP_AMMO] = {"swap_ammo", KIND_PRESS, reload_weapon_hotkey, 1},
-    [VPA_ARM_GRENADE] = {"arm_grenade", KIND_PRESS, arm_grenade_hotkey, 0},
-    [VPA_SELECT_GRENADE] = {"select_grenade", KIND_PRESS, select_grenade_hotkey, 0},
-    [VPA_USE_DRUG] = {"use_drug", KIND_PRESS, use_drug_hotkey, 0},
-    [VPA_SELECT_DRUG] = {"select_drug", KIND_PRESS, select_drug_hotkey, 0},
-    [VPA_FREE_LOOK] = {"free_look", KIND_PRESS, toggle_mouse_look, TRUE},
-    [VPA_OPTIONS] = {"options", KIND_PRESS, wrapper_options_func, TRUE},
-    [VPA_FULL_VIEW] = {"full_view", KIND_PRESS, change_mode_func, FULLSCREEN_LOOP},
-    [VPA_NORMAL_VIEW] = {"normal_view", KIND_PRESS, change_mode_func, GAME_LOOP},
-    [VPA_MAP_VIEW] = {"map_view", KIND_PRESS, change_mode_func, AUTOMAP_LOOP},
-    [VPA_CLEAR_FULLSCREEN] = {"clear_fullscreen", KIND_PRESS, clear_fullscreen_func, 0},
-    [VPA_HELP_OVERLAY] = {"help_overlay", KIND_PRESS, olh_overlay_func, (intptr_t)&olh_overlay_on},
-    [VPA_OBJECT_HELP] = {"object_help", KIND_PRESS, toggle_olh_func, 0},
-    [VPA_HUD_COLOR] = {"hud_color", KIND_PRESS, hud_color_bank_cycle, 0},
-    [VPA_MUSIC] = {"music", KIND_PRESS, toggle_music_func, 0},
-    [VPA_CANCEL_AUDIOLOG] = {"cancel_audiolog", KIND_PRESS, audiolog_cancel_func, 0},
+    [VPA_FIRE] = {"fire", KIND_FIRE, IN_BOTH},
+    [VPA_CLICK] = {"click", KIND_CLICK, IN_BOTH},
+    [VPA_USE] = {"use", KIND_AIMED, IN_BOTH},
+    [VPA_QUICK_USE] = {"quick_use", KIND_AIMED, IN_BOTH},
+    [VPA_LOOK_AT] = {"look_at", KIND_AIMED, IN_BOTH},
+
+    [VPA_STANCE_CYCLE] = {"stance_cycle", KIND_PRESS, IN_FOOT, stance_cycle_func, 0},
+    [VPA_STAND] = {"stand", KIND_PRESS, IN_FOOT, posture_hotkey_func, 0},
+    [VPA_CROUCH] = {"crouch", KIND_PRESS, IN_FOOT, posture_hotkey_func, 1},
+    [VPA_PRONE] = {"prone", KIND_PRESS, IN_FOOT, posture_hotkey_func, 2},
+    [VPA_NEXT_WEAPON] = {"next_weapon", KIND_PRESS, IN_BOTH, cycle_weapons_func, 1},
+    [VPA_PREV_WEAPON] = {"previous_weapon", KIND_PRESS, IN_BOTH, cycle_weapons_func, -1},
+    [VPA_RELOAD] = {"reload", KIND_PRESS, IN_FOOT, reload_weapon_hotkey, 0},
+    [VPA_SWAP_AMMO] = {"swap_ammo", KIND_PRESS, IN_FOOT, reload_weapon_hotkey, 1},
+    [VPA_ARM_GRENADE] = {"arm_grenade", KIND_PRESS, IN_FOOT, arm_grenade_hotkey, 0},
+    [VPA_SELECT_GRENADE] = {"select_grenade", KIND_PRESS, IN_FOOT, select_grenade_hotkey, 0},
+    [VPA_USE_DRUG] = {"use_drug", KIND_PRESS, IN_FOOT, use_drug_hotkey, 0},
+    [VPA_SELECT_DRUG] = {"select_drug", KIND_PRESS, IN_FOOT, select_drug_hotkey, 0},
+    [VPA_FREE_LOOK] = {"free_look", KIND_PRESS, IN_FOOT, toggle_mouse_look, TRUE},
+    [VPA_OPTIONS] = {"options", KIND_PRESS, IN_BOTH, wrapper_options_func, TRUE},
+    [VPA_FULL_VIEW] = {"full_view", KIND_PRESS, IN_BOTH, change_mode_func, FULLSCREEN_LOOP},
+    [VPA_NORMAL_VIEW] = {"normal_view", KIND_PRESS, IN_BOTH, change_mode_func, GAME_LOOP},
+    [VPA_MAP_VIEW] = {"map_view", KIND_PRESS, IN_FOOT, change_mode_func, AUTOMAP_LOOP},
+    [VPA_CLEAR_FULLSCREEN] = {"clear_fullscreen", KIND_PRESS, IN_BOTH, clear_fullscreen_func, 0},
+    [VPA_HELP_OVERLAY] = {"help_overlay", KIND_PRESS, IN_FOOT, olh_overlay_func, (intptr_t)&olh_overlay_on},
+    [VPA_OBJECT_HELP] = {"object_help", KIND_PRESS, IN_FOOT, toggle_olh_func, 0},
+    [VPA_HUD_COLOR] = {"hud_color", KIND_PRESS, IN_BOTH, hud_color_bank_cycle, 0},
+    [VPA_MUSIC] = {"music", KIND_PRESS, IN_BOTH, toggle_music_func, 0},
+    [VPA_CANCEL_AUDIOLOG] = {"cancel_audiolog", KIND_PRESS, IN_BOTH, audiolog_cancel_func, 0},
 
     // hardware, by its number (hw_hotkey_callback(), wares.c)
-    [VPA_BIOSCAN] = {"bioscan", KIND_PRESS, hw_hotkey_callback, 5},
-    [VPA_FULLSCREEN_HW] = {"fullscreen_hardware", KIND_PRESS, hw_hotkey_callback, 10},
-    [VPA_VIEW_360] = {"view_360", KIND_PRESS, hw_hotkey_callback, 2},
-    [VPA_LANTERN] = {"lantern", KIND_PRESS, hw_hotkey_callback, 9},
-    [VPA_SHIELD] = {"shield", KIND_PRESS, hw_hotkey_callback, 7},
-    [VPA_INFRARED] = {"infrared", KIND_PRESS, hw_hotkey_callback, 0},
-    [VPA_NAV_UNIT] = {"nav_unit", KIND_PRESS, hw_hotkey_callback, 6},
-    [VPA_DATA_READER] = {"data_reader", KIND_PRESS, hw_hotkey_callback, 8},
-    [VPA_BOOSTER] = {"booster", KIND_PRESS, hw_hotkey_callback, 12},
-    [VPA_JUMPJETS] = {"jumpjets", KIND_PRESS, hw_hotkey_callback, 13},
+    [VPA_BIOSCAN] = {"bioscan", KIND_PRESS, IN_FOOT, hw_hotkey_callback, 5},
+    [VPA_FULLSCREEN_HW] = {"fullscreen_hardware", KIND_PRESS, IN_BOTH, hw_hotkey_callback, 10},
+    [VPA_VIEW_360] = {"view_360", KIND_PRESS, IN_FOOT, hw_hotkey_callback, 2},
+    [VPA_LANTERN] = {"lantern", KIND_PRESS, IN_FOOT, hw_hotkey_callback, 9},
+    [VPA_SHIELD] = {"shield", KIND_PRESS, IN_FOOT, hw_hotkey_callback, 7},
+    [VPA_INFRARED] = {"infrared", KIND_PRESS, IN_FOOT, hw_hotkey_callback, 0},
+    [VPA_NAV_UNIT] = {"nav_unit", KIND_PRESS, IN_FOOT, hw_hotkey_callback, 6},
+    [VPA_DATA_READER] = {"data_reader", KIND_PRESS, IN_FOOT, hw_hotkey_callback, 8},
+    [VPA_BOOSTER] = {"booster", KIND_PRESS, IN_FOOT, hw_hotkey_callback, 12},
+    [VPA_JUMPJETS] = {"jumpjets", KIND_PRESS, IN_FOOT, hw_hotkey_callback, 13},
 
-    [VPA_MFD_LEFT_1] = {"mfd_left_1", KIND_PRESS, mfd_button_func, MFD_LEFT * 16 + 0},
-    [VPA_MFD_LEFT_2] = {"mfd_left_2", KIND_PRESS, mfd_button_func, MFD_LEFT * 16 + 1},
-    [VPA_MFD_LEFT_3] = {"mfd_left_3", KIND_PRESS, mfd_button_func, MFD_LEFT * 16 + 2},
-    [VPA_MFD_LEFT_4] = {"mfd_left_4", KIND_PRESS, mfd_button_func, MFD_LEFT * 16 + 3},
-    [VPA_MFD_LEFT_5] = {"mfd_left_5", KIND_PRESS, mfd_button_func, MFD_LEFT * 16 + 4},
-    [VPA_MFD_RIGHT_1] = {"mfd_right_1", KIND_PRESS, mfd_button_func, MFD_RIGHT * 16 + 0},
-    [VPA_MFD_RIGHT_2] = {"mfd_right_2", KIND_PRESS, mfd_button_func, MFD_RIGHT * 16 + 1},
-    [VPA_MFD_RIGHT_3] = {"mfd_right_3", KIND_PRESS, mfd_button_func, MFD_RIGHT * 16 + 2},
-    [VPA_MFD_RIGHT_4] = {"mfd_right_4", KIND_PRESS, mfd_button_func, MFD_RIGHT * 16 + 3},
-    [VPA_MFD_RIGHT_5] = {"mfd_right_5", KIND_PRESS, mfd_button_func, MFD_RIGHT * 16 + 4},
+    // cyberspace's one-shot software
+    [VPA_TURBO] = {"turbo", KIND_PRESS, IN_CYBER, software_func, SOFTWARE_TURBO},
+    [VPA_FAKE_ID] = {"fake_id", KIND_PRESS, IN_CYBER, software_func, SOFTWARE_FAKEID},
+    [VPA_DECOY] = {"decoy", KIND_PRESS, IN_CYBER, software_func, SOFTWARE_DECOY},
+    [VPA_RECALL] = {"recall", KIND_PRESS, IN_CYBER, software_func, SOFTWARE_RECALL},
+
+    [VPA_MFD_LEFT_1] = {"mfd_left_1", KIND_PRESS, IN_FOOT, mfd_button_func, MFD_LEFT * 16 + 0},
+    [VPA_MFD_LEFT_2] = {"mfd_left_2", KIND_PRESS, IN_FOOT, mfd_button_func, MFD_LEFT * 16 + 1},
+    [VPA_MFD_LEFT_3] = {"mfd_left_3", KIND_PRESS, IN_FOOT, mfd_button_func, MFD_LEFT * 16 + 2},
+    [VPA_MFD_LEFT_4] = {"mfd_left_4", KIND_PRESS, IN_FOOT, mfd_button_func, MFD_LEFT * 16 + 3},
+    [VPA_MFD_LEFT_5] = {"mfd_left_5", KIND_PRESS, IN_FOOT, mfd_button_func, MFD_LEFT * 16 + 4},
+    [VPA_MFD_RIGHT_1] = {"mfd_right_1", KIND_PRESS, IN_FOOT, mfd_button_func, MFD_RIGHT * 16 + 0},
+    [VPA_MFD_RIGHT_2] = {"mfd_right_2", KIND_PRESS, IN_FOOT, mfd_button_func, MFD_RIGHT * 16 + 1},
+    [VPA_MFD_RIGHT_3] = {"mfd_right_3", KIND_PRESS, IN_FOOT, mfd_button_func, MFD_RIGHT * 16 + 2},
+    [VPA_MFD_RIGHT_4] = {"mfd_right_4", KIND_PRESS, IN_FOOT, mfd_button_func, MFD_RIGHT * 16 + 3},
+    [VPA_MFD_RIGHT_5] = {"mfd_right_5", KIND_PRESS, IN_FOOT, mfd_button_func, MFD_RIGHT * 16 + 4},
 };
 
 // What each button does on foot: the layout the keys gave (docs/KEYMAPS.md)
@@ -181,12 +216,33 @@ static VitaPadAction foot_binds[SDL_CONTROLLER_BUTTON_MAX] = {
     [SDL_CONTROLLER_BUTTON_DPAD_RIGHT] = VPA_LEAN_RIGHT,
 };
 
+// And in cyberspace: the D-pad does what the left stick does (the game has no
+// flying backward). Cross, circle and SELECT are free: jumping, the body's posture
+// and its drugs mean nothing to flying.
+static VitaPadAction cyber_binds[SDL_CONTROLLER_BUTTON_MAX] = {
+    [SDL_CONTROLLER_BUTTON_X] = VPA_QUICK_USE,
+    [SDL_CONTROLLER_BUTTON_Y] = VPA_NEXT_WEAPON,
+    [SDL_CONTROLLER_BUTTON_START] = VPA_OPTIONS,
+    [SDL_CONTROLLER_BUTTON_LEFTSHOULDER] = VPA_CLICK,
+    [SDL_CONTROLLER_BUTTON_RIGHTSHOULDER] = VPA_FIRE,
+    [SDL_CONTROLLER_BUTTON_DPAD_UP] = VPA_THRUST,
+    [SDL_CONTROLLER_BUTTON_DPAD_DOWN] = VPA_THRUST,
+    [SDL_CONTROLLER_BUTTON_DPAD_LEFT] = VPA_ROLL_LEFT,
+    [SDL_CONTROLLER_BUTTON_DPAD_RIGHT] = VPA_ROLL_RIGHT,
+};
+
 // The left stick: no walking within MOVE_DEADZONE of the centre, full speed from
 // MOVE_FULL on (of 32767), so running needs no push to the very edge. Forward goes
 // up to the run, back and sideways up to the keys' walk (half of it).
 enum {
     MOVE_DEADZONE = 7000,
-    MOVE_FULL = 31000
+    MOVE_FULL = 31000,
+    // In cyberspace, full speed at the very edge: the left stick's thrust starts
+    // early, its roll later, so pushing up doesn't roll as well
+    CYBER_THRUST_DEADZONE = 6000,
+    CYBER_ROLL_DEADZONE = 12000,
+    CYBER_TURN_DEADZONE = 4000, // the right stick's, as on foot (sdl_events.c)
+    CYBER_FULL = 32767
 };
 
 #define QUEUE_SIZE 32
@@ -203,10 +259,13 @@ static uchar tapped[SDL_CONTROLLER_BUTTON_MAX];  // pressed this frame (a hold a
 enum { CLICK_NONE, CLICK_LEFT, CLICK_SHIFT, CLICK_RIGHT };
 static uchar clicked[SDL_CONTROLLER_BUTTON_MAX];
 static VitaPadAction bound[SDL_CONTROLLER_BUTTON_MAX]; // what the press does, kept to its release
+static uchar bound_set[SDL_CONTROLLER_BUTTON_MAX];     // the set it was pressed in, IN_FOOT or IN_CYBER
+
+static int current_set(void) { return vita_in_cyberspace() ? IN_CYBER : IN_FOOT; }
 
 static int playing(void) {
     return (_current_loop == GAME_LOOP || _current_loop == FULLSCREEN_LOOP) && !game_paused &&
-           !wrapper_panel_on && !olh_overlay_on && !vita_in_cyberspace();
+           !wrapper_panel_on && !olh_overlay_on;
 }
 
 int vitapad_wants_buttons(void) { return vitapad_main_pump && playing(); }
@@ -223,10 +282,12 @@ void vitapad_button(int button, int down) {
 }
 
 static void press(int b) {
-    VitaPadAction a = foot_binds[b];
+    int set = current_set();
+    VitaPadAction a = set == IN_CYBER ? cyber_binds[b] : foot_binds[b];
 
     bound[b] = a;
-    if (!playing() || a == VPA_NONE)
+    bound_set[b] = set;
+    if (!playing() || !(actions[a].sets & set))
         return;
     active[b] = TRUE;
     tapped[b] = TRUE;
@@ -281,19 +342,124 @@ static void release(int b) {
     }
 }
 
-// how far a stick axis is pushed between the deadzone and full, -100 to 100
-static int move_percent(int value) {
+// how far a stick axis is pushed between its deadzone and full, -100 to 100
+static int stick_percent(int value, int deadzone, int full) {
     int size = abs(value), percent;
-    if (size <= MOVE_DEADZONE)
+    if (size <= deadzone)
         return 0;
-    percent = size >= MOVE_FULL ? 100 : (size - MOVE_DEADZONE) * 100 / (MOVE_FULL - MOVE_DEADZONE);
+    percent = size >= full ? 100 : (size - deadzone) * 100 / (full - deadzone);
     return value < 0 ? -percent : percent;
 }
 
+// free look as it was when cyberspace began, given back when it ends;
+// cleared by a load or a new game (setup.c), which turn free look off
+int mlook_before_cyber = FALSE;
+
+// Going into cyberspace or out of it. In there free look is off, as the right stick
+// always steers, and the cursor lives at the centre, where R fires and L uses; a
+// touch moves it, and it goes back once a double tap can't follow
+// (CyberRecentreCursor(), sdl_events.c). The controls of the side left are let go.
+// Checked each frame, and before each physics frame (physics_run()), as the change
+// can come between the two.
+void vitapad_check_set(void) {
+    static uchar was_cyber = FALSE;
+    uchar cyber = vita_in_cyberspace();
+
+    if (cyber == was_cyber)
+        return;
+    was_cyber = cyber;
+    physics_set_player_controls(JOYST_CONTROL_BANK, 0, 0, 0, 0, 0, 0);
+    mlook_vel_x = mlook_vel_y = 0;
+    if (cyber) {
+        mlook_before_cyber = mlook_enabled;
+        if (mlook_enabled) {
+            mlook_enabled = FALSE;
+            SDL_SetRelativeMouseMode(SDL_FALSE);
+        }
+        middleize_mouse();
+    } else {
+        if (mlook_before_cyber && !mlook_enabled)
+            mouse_look_toggle();
+        mlook_before_cyber = FALSE;
+    }
+}
+
+// The left stick on foot
+static void walk(int *controls) {
+    int x, y, forward;
+
+    VitaPadLeftStick(&x, &y);
+    forward = -stick_percent(y, MOVE_DEADZONE, MOVE_FULL);
+    controls[CONTROL_YVEL] = forward > 0 ? forward : forward / 2;
+    controls[CONTROL_XVEL] = stick_percent(x, MOVE_DEADZONE, MOVE_FULL) / 2;
+}
+
+static int look_speed(int percent) {
+    // the look speed slider (0 to 25, 10 by default) scales turning and pitching on
+    // the on-foot curve (ProcessControllerAxisMotion(), sdl_events.c): 5 + speed, here
+    // over 15, so 10 is the keys' speed at full push and 0 a third of it. No faster
+    // than the keys, the game's most.
+    int v = percent * (5 + gShockPrefs.controllerAimingSpeed) / 15;
+    return v > CONTROL_MAX_VAL ? CONTROL_MAX_VAL : v < -CONTROL_MAX_VAL ? -CONTROL_MAX_VAL : v;
+}
+
+// The sticks and the gyro in cyberspace: twin-stick flight. The left stick up or
+// down flies forward, its left and right roll; the right stick turns and pitches,
+// up looking up as on foot (invert-mousey flips it), and so does the gyro.
+static void fly(int *controls) {
+    int x, y, gx, gy;
+
+    VitaPadLeftStick(&x, &y);
+    controls[CONTROL_ZVEL] = abs(stick_percent(y, CYBER_THRUST_DEADZONE, CYBER_FULL)) * MAX_JUMP_CONTROL / 100;
+    controls[CONTROL_XVEL] = stick_percent(x, CYBER_ROLL_DEADZONE, CYBER_FULL);
+
+    VitaPadRightStick(&x, &y);
+    controls[CONTROL_XYROT] = look_speed(stick_percent(x, CYBER_TURN_DEADZONE, CYBER_FULL));
+    controls[CONTROL_YVEL] = look_speed(stick_percent(y, CYBER_TURN_DEADZONE, CYBER_FULL));
+    if (gShockPrefs.goInvertMouseY)
+        controls[CONTROL_YVEL] = -controls[CONTROL_YVEL];
+
+    // as free look (mouse_look_physics()): see physics_run() in physics.c
+    VitaPadGyro(&gx, &gy);
+    mlook_vel_x = -gx;
+    mlook_vel_y = gShockPrefs.goInvertMouseY ? gy : -gy;
+}
+
+// The buttons held: their controls over the sticks', and automatic fire
+static void hold_buttons(int *controls, int set) {
+    int b;
+
+    for (b = 0; b < SDL_CONTROLLER_BUTTON_MAX; b++) {
+        // one held since the other set does nothing more until it's pressed again
+        if ((!active[b] && !tapped[b]) || bound_set[b] != set)
+            continue;
+        switch (actions[bound[b]].kind) {
+        case KIND_HOLD: {
+            int control = actions[bound[b]].control, value = actions[bound[b]].value;
+            // in cyberspace the sticks have the same controls: the stronger wins
+            if (set == IN_FOOT || abs(value) > abs(controls[control]))
+                controls[control] = value;
+            // back upright once let go, as with the keys (physics_run() resets it)
+            if (control == CONTROL_XZROT)
+                physics_set_relax(CONTROL_XZROT, TRUE);
+            break;
+        }
+        case KIND_FIRE:
+            // held: automatic weapons keep firing, as with the mouse's button
+            if (active[b] && !tapped[b] && clicked[b] == CLICK_NONE)
+                view3d_pad_fire(0);
+            break;
+        default:
+            break;
+        }
+    }
+}
+
 void vitapad_frame(void) {
-    int i, b;
+    int i, b, set;
     int controls[DEGREES_OF_FREEDOM] = {0};
 
+    vitapad_check_set();
     for (i = 0; i < queued; i++) {
         if (queue[i].down)
             press(queue[i].button);
@@ -305,45 +471,21 @@ void vitapad_frame(void) {
     for (b = 0; b < SDL_CONTROLLER_BUTTON_MAX; b++)
         if (active[b] && !held[b] && !tapped[b])
             release(b);
+    vitapad_check_set(); // a press can be what goes in
 
-    if (vita_in_cyberspace()) {
-        // the joystick bank is vita_cyber_controls()'s there (mouselook.c)
-        memset(tapped, 0, sizeof(tapped));
-        return;
-    }
-
+    set = current_set();
     if (playing()) {
-        int x, y, forward;
-
-        VitaPadLeftStick(&x, &y);
-        forward = -move_percent(y);
-        controls[CONTROL_YVEL] = forward > 0 ? forward : forward / 2;
-        controls[CONTROL_XVEL] = move_percent(x) / 2;
-
-        for (b = 0; b < SDL_CONTROLLER_BUTTON_MAX; b++) {
-            if (!active[b] && !tapped[b])
-                continue;
-            switch (actions[bound[b]].kind) {
-            case KIND_HOLD:
-                controls[actions[bound[b]].control] = actions[bound[b]].value;
-                // back upright once let go, as with the keys (physics_run() resets it)
-                if (actions[bound[b]].control == CONTROL_XZROT)
-                    physics_set_relax(CONTROL_XZROT, TRUE);
-                break;
-            case KIND_FIRE:
-                // held: automatic weapons keep firing, as with the mouse's button
-                if (active[b] && !tapped[b] && clicked[b] == CLICK_NONE)
-                    view3d_pad_fire(0);
-                break;
-            default:
-                break;
-            }
-        }
+        if (set == IN_CYBER)
+            fly(controls);
+        else
+            walk(controls);
+        hold_buttons(controls, set);
     }
     memset(tapped, 0, sizeof(tapped));
 
     physics_set_player_controls(JOYST_CONTROL_BANK, controls[CONTROL_XVEL], controls[CONTROL_YVEL],
                                 controls[CONTROL_ZVEL], controls[CONTROL_XYROT], controls[CONTROL_YZROT],
                                 controls[CONTROL_XZROT]);
-    limit_control_fatigue(JOYST_CONTROL_BANK);
+    if (set == IN_FOOT)
+        limit_control_fatigue(JOYST_CONTROL_BANK);
 }
