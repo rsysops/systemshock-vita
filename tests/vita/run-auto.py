@@ -323,15 +323,22 @@ def i1(run):
     before = vita.shot("i1-selected")[1]
     drug = (580, 432, 692, 450)
 
-    def left(im):
-        return sum(1 for p in im.crop(drug).getdata() if p[0] > 150 and p[1] > 150 and p[2] < 120)
+    # Where the name is written. A name is in one colour, whatever the drug
+    # does to the colours; the background isn't.
+    name = [i for i, p in enumerate(before.crop(drug).getdata()) if p[0] > 150 and p[1] > 150 and p[2] < 120]
+
+    def written(im):
+        px = list(im.crop(drug).getdata())
+        px = [px[i] for i in name]
+        most = max(set(px), key=px.count)
+        return sum(1 for p in px if max(abs(a - b) for a, b in zip(p, most)) <= 40) / len(px)
 
     for _ in range(2):      # after a load, the first only shows the drugs' page
         vita.press("SELECT", settle=1.5)
     after = vita.shot("i1-used")[1]
-    if left(before) < 60:
+    if len(name) < 60:
         bad.append("the drug wasn't selected")
-    elif left(after) > left(before) / 3:
+    elif written(after) > 0.6:      # 0.41 once gone, 0.75 and more while there
         bad.append("the drug is still in the inventory after SELECT")
     if same(before, after, INVENTORY, 0.2):     # the view's own colours come and go
         bad.append("no effect on the colours (B'SERK's)")

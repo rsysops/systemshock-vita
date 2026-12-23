@@ -262,8 +262,8 @@ player stood.
 
 | slot | name | where | used by |
 |---|---|---|---|
-| 1 | `TEST start` | Level 1, the start room just after a New Game, the briefcase in view. The room on the right is dark | R1, R2, R3, P1, P5, P7, I2, I5 |
-| 2 | `TEST hallway` | Level 1, in front of the bulkhead door of the medical room, the door open, looking down the hallway (about `at=1:17.9,21.1`, facing north). The heaviest place found on level 1 | P2, P8, R7 |
+| 1 | `TEST start` | Level 1, the start room just after a New Game, the briefcase in view. The room on the right is dark | R1, R2, R3, P1, P5, P7, I2 |
+| 2 | `TEST hallway` | Level 1, in front of the bulkhead door of the medical room, the door open, looking down the hallway (about `at=1:17.9,21.1`, facing north). The heaviest place found on level 1 | P2, P8, R7, I1, I5 |
 | 3 | `TEST grid` | In front of a grid puzzle panel, not solved, a logic probe in the inventory | F1 |
 | 4 | `TEST bridge` | Level 2, at the start of the force bridge (squares 23 to 26 across, 29 along) | R4, P3 |
 | 5 | `TEST cyber` | In front of a cyberspace terminal | R5, S6, P6 |
@@ -468,10 +468,12 @@ Commits: 065fb55d, 1e51900a, 24ed5a56.
 
 Commit: a76d4865.
 
-- **Do:** load `TEST start`. With the bar at its default (centred), touch
-  an inventory item once, then twice quickly. Move the bar to its left
-  end and try again; put it back to the centre. Quit and launch again,
-  and look at the bar. Then load `TEST start` again and look at it.
+- **Do:** load `TEST hallway`, for its STAMUP patch (`TEST start` has only the pipe
+  already in hand: a double touch on it shows nothing). With the bar at its
+  default (centred), touch STAMUP once, then twice quickly; load again after
+  each use. Move the bar to its left end and try again. Quit and launch
+  again, and look at the bar. Then load `TEST hallway` again and look at it. Put the
+  bar back to the centre.
 - **Pass:**
   - at the default, one touch selects at once, a double touch uses;
   - at the left end, a double touch must be quicker;
