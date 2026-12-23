@@ -392,6 +392,8 @@ errtype physics_run(void) {
 
     // Run the mouse look
     mouse_look_physics();
+    // and the Vita's sticks in cyberspace
+    vita_cyber_controls();
 
     // Here we are computing the values of the player's controls
     // from the values of the original control banks.  The value
@@ -426,6 +428,11 @@ errtype physics_run(void) {
         {
             fix crouch = fix_make(0, player_struct.lean_filter_state);
             damp = 3 * sqr(STANDARD_HEIGHT - crouch) / sqr(STANDARD_HEIGHT) + 1;
+            // In cyberspace the body's height filter isn't updated (lean_icon(),
+            // leanmetr.c), so it kept the height the body had at the terminal: jacking in
+            // crouched or prone slowed roll and pitch for the whole trip, down to a quarter
+            if (global_fullmap->cyber)
+                damp = 1;
         }
         osid = objPhysicss[0].id;
         while (osid != OBJ_SPEC_NULL) {

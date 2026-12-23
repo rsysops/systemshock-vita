@@ -52,6 +52,9 @@ extern uchar wrapper_panel_on;
 // set while the help / controls screen is shown (olh.c)
 extern uchar olh_overlay_on;
 
+// in cyberspace the sticks fly through the joystick control bank (mouselook.c), not keys
+extern int vita_in_cyberspace(void);
+
 // controller-emulated keys would hit the menus' single-letter keyboard shortcuts
 static bool controller_keys_allowed(void) {
     return _current_loop != SETUP_LOOP && !wrapper_panel_on && !olh_overlay_on;
@@ -162,6 +165,10 @@ enum
     CONTROLLER_L_DEADZONE = 15000,
     CONTROLLER_L_RUN_DEADZONE = 32500,
     CONTROLLER_R_DEADZONE = 4000,
+    // in cyberspace: the left stick's thrust starts early, its roll later, so
+    // pushing up doesn't roll as well
+    CYBER_THRUST_DEADZONE = 6000,
+    CYBER_ROLL_DEADZONE = 12000,
     VITA_FULLSCREEN_WIDTH = 960,
     VITA_FULLSCREEN_HEIGHT = 544
 };
@@ -195,6 +202,8 @@ int16_t controllerLeftXAxis = 0;
 int16_t controllerLeftYAxis = 0;
 int16_t controllerRightXAxis = 0;
 int16_t controllerRightYAxis = 0;
+static int16_t rawLeftXAxis = 0; // the left stick before its deadzone, for cyberspace
+static int16_t rawLeftYAxis = 0;
 uint32_t lastControllerTime = 0;
 float emulatedPointerPosX;
 float emulatedPointerPosY;
@@ -285,6 +294,63 @@ static void UpdateMenuStick(void)
     }
 }
 
+static void PushStickKeyUp(SDL_Scancode scancode, SDL_Keycode sym)
+{
+    SDL_Event ev;
+    ev.type = SDL_KEYUP;
+    ev.key.state = SDL_RELEASED;
+    ev.key.keysym.mod = KMOD_NONE;
+    ev.key.keysym.scancode = scancode;
+    ev.key.keysym.sym = sym;
+    SDL_PushEvent(&ev);
+}
+
+static void ReleaseStickKeys(void)
+{
+    if (rightActive)
+        PushStickKeyUp(SDL_SCANCODE_D, SDLK_d);
+    if (leftActive)
+        PushStickKeyUp(SDL_SCANCODE_A, SDLK_a);
+    if (forwardActive)
+        PushStickKeyUp(SDL_SCANCODE_W, SDLK_w);
+    if (backActive)
+        PushStickKeyUp(SDL_SCANCODE_S, SDLK_s);
+    rightActive = leftActive = forwardActive = backActive = isRunning = false;
+}
+
+// how far a stick axis is pushed past its deadzone, -100 to 100
+static int AxisPercent(int value, int deadzone)
+{
+    const int size = abs(value);
+    if (size <= deadzone)
+        return 0;
+    const int percent = (size - deadzone) * 100 / (32767 - deadzone);
+    return value < 0 ? -percent : percent;
+}
+
+// The sticks in cyberspace, for vita_cyber_controls() (mouselook.c): thrust 0 to 100
+// (left stick up or down: the game has no flying backward); roll (left stick, left < 0),
+// turn (right stick, left < 0) and pitch (right stick, up < 0), -100 to 100. Nothing
+// while a menu or the help screen is open.
+void VitaCyberAxes(int *thrust, int *roll, int *turn, int *pitch)
+{
+    *thrust = *roll = *turn = *pitch = 0;
+    if (!controller_keys_allowed())
+        return;
+    *thrust = abs(AxisPercent(rawLeftYAxis, CYBER_THRUST_DEADZONE));
+    *roll = AxisPercent(rawLeftXAxis, CYBER_ROLL_DEADZONE);
+    *turn = AxisPercent(controllerRightXAxis, CONTROLLER_R_DEADZONE);
+    *pitch = AxisPercent(controllerRightYAxis, CONTROLLER_R_DEADZONE);
+}
+
+// The gyro's turn and pitch for this frame in cyberspace, as get_mouselook_vel() gives
+// them in free look, but whether the system cursor shows or not.
+void VitaCyberGyro(int *vx, int *vy)
+{
+    *vx = relativeRightXAxis;
+    *vy = relativeRightYAxis;
+}
+
 void ProcessControllerAxisMotion()
 {
     const uint32_t currentTime = SDL_GetTicks();
@@ -304,10 +370,22 @@ void ProcessControllerAxisMotion()
         }
     }
 
-    relativeRightXAxis = (int)((0.000005f + 0.000001f * gShockPrefs.controllerAimingSpeed) * controllerRightXAxis * deltaTime);
-    relativeRightYAxis = (int)((0.000005f + 0.000001f * gShockPrefs.controllerAimingSpeed) * controllerRightYAxis * deltaTime);
+    // a stick key held across the way into or out of cyberspace would stay down
+    // there with another meaning (w climbs in cyberspace): let it go
+    const bool cyber = vita_in_cyberspace();
+    static bool wasCyber = false;
+    if (cyber != wasCyber) {
+        wasCyber = cyber;
+        ReleaseStickKeys();
+    }
 
-    if ((controllerRightXAxis != 0 || controllerRightYAxis != 0) && !VitaMenuCursorHidden()) {
+    // in cyberspace the right stick turns and pitches (vita_cyber_controls()), the
+    // cursor staying at the centre; only the gyro goes through relativeRight*Axis
+    const bool rightStickAims = !cyber || !controller_keys_allowed();
+    relativeRightXAxis = rightStickAims ? (int)((0.000005f + 0.000001f * gShockPrefs.controllerAimingSpeed) * controllerRightXAxis * deltaTime) : 0;
+    relativeRightYAxis = rightStickAims ? (int)((0.000005f + 0.000001f * gShockPrefs.controllerAimingSpeed) * controllerRightYAxis * deltaTime) : 0;
+
+    if ((controllerRightXAxis != 0 || controllerRightYAxis != 0) && !VitaMenuCursorHidden() && rightStickAims) {
         int physical_width, physical_height;
         SDL_GetWindowSize(window, &physical_width, &physical_height);
 
@@ -347,6 +425,14 @@ void ProcessControllerAxisMotion()
 
 void HandleControllerAxisEvent(SDL_ControllerAxisEvent motion)
 {
+    if (motion.axis == SDL_CONTROLLER_AXIS_LEFTX)
+        rawLeftXAxis = motion.value;
+    else if (motion.axis == SDL_CONTROLLER_AXIS_LEFTY)
+        rawLeftYAxis = motion.value;
+
+    // in cyberspace the left stick flies through vita_cyber_controls(), sending no keys
+    const bool stickKeys = controller_keys_allowed() && !vita_in_cyberspace();
+
     if (motion.axis == SDL_CONTROLLER_AXIS_LEFTX) {
         if (abs(motion.value) > CONTROLLER_L_DEADZONE)
             controllerLeftXAxis = motion.value;
@@ -369,7 +455,7 @@ void HandleControllerAxisEvent(SDL_ControllerAxisEvent motion)
             controllerRightYAxis = 0;
     }
 
-	if (controllerLeftXAxis > CONTROLLER_L_DEADZONE && controller_keys_allowed())
+	if (controllerLeftXAxis > CONTROLLER_L_DEADZONE && stickKeys)
 	{
 		if (!rightActive)
 		{
@@ -393,7 +479,7 @@ void HandleControllerAxisEvent(SDL_ControllerAxisEvent motion)
 		SDL_PushEvent(&ev);
 	}
 
-	if (controllerLeftXAxis < -CONTROLLER_L_DEADZONE && controller_keys_allowed())
+	if (controllerLeftXAxis < -CONTROLLER_L_DEADZONE && stickKeys)
 	{
 		if (!leftActive)
 		{
@@ -417,7 +503,7 @@ void HandleControllerAxisEvent(SDL_ControllerAxisEvent motion)
 		SDL_PushEvent(&ev);
 	}
 
-	if (controllerLeftYAxis < -CONTROLLER_L_DEADZONE && controller_keys_allowed())
+	if (controllerLeftYAxis < -CONTROLLER_L_DEADZONE && stickKeys)
 	{
 		if (!forwardActive)
 		{
@@ -463,7 +549,7 @@ void HandleControllerAxisEvent(SDL_ControllerAxisEvent motion)
 		SDL_PushEvent(&ev);
 	}
 
-	if (controllerLeftYAxis > CONTROLLER_L_DEADZONE && controller_keys_allowed())
+	if (controllerLeftYAxis > CONTROLLER_L_DEADZONE && stickKeys)
 	{
 		if (!backActive)
 		{
@@ -1067,12 +1153,15 @@ void HandleControllerButtonEvent(SDL_ControllerButtonEvent button)
     // in game keeps its gameplay meaning until released, so nothing gets stuck either way.
     static bool menuPress[SDL_CONTROLLER_BUTTON_MAX];
     static SDL_Keycode menuKey[SDL_CONTROLLER_BUTTON_MAX];
+    // Likewise a press made in cyberspace keeps its cyberspace meaning until released.
+    static bool cyberPress[SDL_CONTROLLER_BUTTON_MAX];
 
     if (button.button >= SDL_CONTROLLER_BUTTON_MAX)
         return;
     if (button.type == SDL_CONTROLLERBUTTONDOWN) {
         menuPress[button.button] = !controller_keys_allowed();
         menuKey[button.button] = menuPress[button.button] ? MenuKeyForButton(button.button, wrapper_panel_on) : 0;
+        cyberPress[button.button] = vita_in_cyberspace();
     }
     if (menuPress[button.button]) {
         SDL_Keycode key = menuKey[button.button];
@@ -1091,13 +1180,16 @@ void HandleControllerButtonEvent(SDL_ControllerButtonEvent button)
 
     switch (button.button) {
     case SDL_CONTROLLER_BUTTON_A:
-        // jump
-        keyboardPress = true;
+        // jump; nothing in cyberspace
+        keyboardPress = !cyberPress[button.button];
         scancode = SDL_SCANCODE_SPACE;
         keycode = SDLK_SPACE;
         break;
     case SDL_CONTROLLER_BUTTON_B:
-        // crouch cycle
+        // crouch cycle; nothing in cyberspace, where the posture means nothing to flying
+        // (and the next thrust stands the body up again)
+        if (cyberPress[button.button])
+            break;
         keyboardPress = true;
 
         switch(next_control_stance)
@@ -1137,8 +1229,8 @@ void HandleControllerButtonEvent(SDL_ControllerButtonEvent button)
         keycode = SDLK_TAB;
         break;
     case SDL_CONTROLLER_BUTTON_BACK:
-        // use drugs
-        keyboardPress = true;
+        // use drugs; nothing in cyberspace, where it spent a dose on the body
+        keyboardPress = !cyberPress[button.button];
         scancode = SDL_SCANCODE_O;
         keycode = SDLK_o;
         break;
@@ -1159,16 +1251,21 @@ void HandleControllerButtonEvent(SDL_ControllerButtonEvent button)
         mouseBtn = SDL_BUTTON_RIGHT;
         break;
     case SDL_CONTROLLER_BUTTON_DPAD_UP:
-        // equip/use grenade
-        keyboardPress = true;
-        scancode = SDL_SCANCODE_U;
-        keycode = SDLK_u;
-        break;
     case SDL_CONTROLLER_BUTTON_DPAD_DOWN:
-        // toggle cursor
         keyboardPress = true;
-        scancode = SDL_SCANCODE_F;
-        keycode = SDLK_f;
+        if (cyberPress[button.button]) {
+            // fly forward, as the left stick up or down (and as roll on left / right)
+            scancode = SDL_SCANCODE_S;
+            keycode = SDLK_s;
+        } else if (button.button == SDL_CONTROLLER_BUTTON_DPAD_UP) {
+            // equip/use grenade
+            scancode = SDL_SCANCODE_U;
+            keycode = SDLK_u;
+        } else {
+            // toggle cursor
+            scancode = SDL_SCANCODE_F;
+            keycode = SDLK_f;
+        }
         break;
     case SDL_CONTROLLER_BUTTON_DPAD_LEFT:
         // lean left
@@ -1184,6 +1281,16 @@ void HandleControllerButtonEvent(SDL_ControllerButtonEvent button)
         break;
     default:
         break;
+    }
+
+    // D-pad ↑ and ↓ both thrust in cyberspace: the key goes down with the first held and
+    // up with the last let go
+    if (keyboardPress && cyberPress[button.button] && keycode == SDLK_s) {
+        static int thrustButtons;
+        if (button.type == SDL_CONTROLLERBUTTONDOWN)
+            keyboardPress = (thrustButtons++ == 0);
+        else
+            keyboardPress = (thrustButtons > 0 && --thrustButtons == 0);
     }
 
     if (keyboardPress) {
@@ -1264,6 +1371,34 @@ static bool KeyboardTakesTouch(const SDL_TouchFingerEvent *event)
     return event->type == SDL_FINGERMOTION;
 }
 
+// In cyberspace the cursor lives at the centre, where R fires and L uses. A touch
+// moves it (steering while held, taps on the software list or the MFDs), and it
+// goes back once the game's double-click wait after the release is over (both
+// timings follow the Input page's double-click bar), so the second tap of a
+// double tap still finds it where the first left it: moving it away would drop
+// the pending click (ui_flush_mouse_events(), event.c). A new touch cancels it.
+extern ushort uiDoubleClickTime, uiDoubleClickDelay;
+void middleize_mouse(void);
+static uint32_t cyberRecentreAt; // mouse_get_time() ticks; 0: nothing to do
+
+static void CyberRecentreCursor(void)
+{
+    if (!cyberRecentreAt || numTouches > 0 || (int32_t)(mouse_get_time() - cyberRecentreAt) < 0)
+        return;
+    cyberRecentreAt = 0;
+    if (!vita_in_cyberspace() || !controller_keys_allowed())
+        return;
+
+    middleize_mouse();
+
+    ss_mouse_event centre = {0};
+    centre.type = MOUSE_MOTION;
+    centre.x = MouseX;
+    centre.y = MouseY;
+    centre.timestamp = mouse_get_time();
+    addMouseEvent(&centre);
+}
+
 void HandleTouchEvent(SDL_TouchFingerEvent event)
 {
     if (KeyboardTakesTouch(&event))
@@ -1310,8 +1445,15 @@ void HandleTouchEvent(SDL_TouchFingerEvent event)
         if (numTouches == 1) {
             firstFingerId = event.fingerId;
         }
+        cyberRecentreAt = 0;
     } else if (event.type == SDL_FINGERUP) {
         --numTouches;
+        if (numTouches == 0 && vita_in_cyberspace()) {
+            // the double-click wait, from the release (a little more, to be sure)
+            cyberRecentreAt = mouse_get_time() + uiDoubleClickTime + uiDoubleClickDelay * 5 + 14;
+            if (!cyberRecentreAt)
+                cyberRecentreAt = 1;
+        }
     }
 
     if (firstFingerId == event.fingerId) {
@@ -1724,6 +1866,7 @@ void pump_events(void) {
         }
     }
     ProcessControllerAxisMotion();
+    CyberRecentreCursor();
     EmulateTextInput();
 }
 

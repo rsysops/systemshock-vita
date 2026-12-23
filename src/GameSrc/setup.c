@@ -1590,6 +1590,8 @@ void empty_slate(void) {
 
     extern int mlook_enabled;
     mlook_enabled = 0;
+    extern int mlook_before_cyber;
+    mlook_before_cyber = 0;
 
     extern uchar weapon_button_up;
     weapon_button_up = TRUE;
