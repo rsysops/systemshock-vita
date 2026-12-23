@@ -78,6 +78,13 @@ void SetMotionCursorForMouseXY(void);
 
 uchar citadel_check_input(void);
 
+// for the Vita's controls (vitapad.c)
+void limit_control_fatigue(int bank);
+uchar view3d_pad_in_view(void);
+uchar view3d_pad_use(uchar shifted);
+void view3d_pad_look(void);
+void view3d_pad_fire(int phase);
+
 // -------
 // GLOBALS
 // ------

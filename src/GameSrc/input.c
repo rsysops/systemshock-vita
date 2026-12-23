@@ -179,21 +179,25 @@ void use_object_in_3d(ObjID obj, bool shifted);
 // INPUT POLLING
 // -------------
 
-void handle_keyboard_fatigue(void) {
+// Fatigue slows the running and the jumps a control bank asks for: the keyboard's
+// here, the Vita's sticks and buttons' in vitapad.c
+void limit_control_fatigue(int bank) {
     byte cval;
-    physics_get_one_control(KEYBD_CONTROL_BANK, CONTROL_YVEL, &cval);
+    physics_get_one_control(bank, CONTROL_YVEL, &cval);
     if (cval > 0) {
         int f = lg_max(CONTROL_MAX_VAL - PLAYER_FATIGUE, SPRINT_CONTROL_THRESHOLD);
         if (cval > f)
-            physics_set_one_control(KEYBD_CONTROL_BANK, CONTROL_YVEL, f);
+            physics_set_one_control(bank, CONTROL_YVEL, f);
     }
-    physics_get_one_control(KEYBD_CONTROL_BANK, CONTROL_ZVEL, &cval);
+    physics_get_one_control(bank, CONTROL_ZVEL, &cval);
     if (cval > 0) {
         int f = lg_max(MAX_JUMP_CONTROL - PLAYER_FATIGUE, MAX_JUMP_CONTROL / 2);
         if (cval > f)
-            physics_set_one_control(KEYBD_CONTROL_BANK, CONTROL_ZVEL, f);
+            physics_set_one_control(bank, CONTROL_ZVEL, f);
     }
 }
+
+void handle_keyboard_fatigue(void) { limit_control_fatigue(KEYBD_CONTROL_BANK); }
 
 // Sends a motion event to the 3d view.
 
@@ -1397,6 +1401,38 @@ void view3d_dclick(LGPoint pos, frc *fr, bool shifted) {
     }
 }
 
+// ------------------------------------------------------------------------
+// view3d_look_at names what lies at evp (converted as in view3d_mouse_handler)
+
+static void view3d_look_at(LGPoint evp, LGRegion *r) {
+    extern int _fr_glob_flags;
+    ObjID id;
+    frc *use_frc;
+    short rabsx, rabsy;
+
+    use_frc = svga_render_context;
+    rabsx = r->abs_x;
+    rabsy = r->abs_y;
+    ss_point_convert(&rabsx, &rabsy, FALSE);
+
+    id = fr_get_at(use_frc, evp.x - rabsx, evp.y - rabsy, TRUE);
+    if ((short)id > 0) {
+        look_at_object(id);
+    } else if ((short)id < 0) {
+        extern short loved_textures[];
+        int tnum = loved_textures[~id];
+        if (global_fullmap->cyber)
+            string_message_info(REF_STR_CybWall);
+        else
+            message_info(get_texture_name(tnum, NULL, 0));
+    } else {
+        if (!global_fullmap->cyber) {
+            if (!(_fr_glob_flags & FR_SOLIDFR_STATIC))
+                string_message_info(REF_STR_InkyBlack);
+        }
+    }
+}
+
 // -------------------------------------------------------------------------------
 // view3d_mouse_handler is the actual installed mouse handler, dispatching to the above functions
 uchar view3d_mouse_handler(uiEvent *ev, LGRegion *r, intptr_t v) {
@@ -1448,31 +1484,7 @@ uchar view3d_mouse_handler(uiEvent *ev, LGRegion *r, intptr_t v) {
             data->lastleft = MakePoint(-100, -100);
         }
         else {
-            ObjID id;
-            frc *use_frc;
-            short rabsx, rabsy;
-    
-            use_frc = svga_render_context;
-            rabsx = r->abs_x;
-            rabsy = r->abs_y;
-            ss_point_convert(&rabsx, &rabsy, FALSE);
-    
-            id = fr_get_at(use_frc, evp.x - rabsx, evp.y - rabsy, TRUE);
-            if ((short)id > 0) {
-                look_at_object(id);
-            } else if ((short)id < 0) {
-                extern short loved_textures[];
-                int tnum = loved_textures[~id];
-                if (global_fullmap->cyber)
-                    string_message_info(REF_STR_CybWall);
-                else
-                    message_info(get_texture_name(tnum, NULL, 0));
-            } else {
-                if (!global_fullmap->cyber) {
-                    if (!(_fr_glob_flags & FR_SOLIDFR_STATIC))
-                        string_message_info(REF_STR_InkyBlack);
-                }
-            }
+            view3d_look_at(evp, r);
             data->lastleft.x = -255;
         }
     }
@@ -1561,9 +1573,116 @@ uchar view3d_key_handler(uiEvent *ev, LGRegion *r, intptr_t data)
 // EXTERNALS
 // ---------
 
+// ---------------------------------------------------------------
+// The Vita's aimed actions (vitapad.c): fire, use and look at the cursor in the
+// 3D view, called directly rather than through the mouse's buttons
+
+#define VIEW3D_MAX_REGIONS 4
+static struct {
+    LGRegion *reg;
+    view3d_data *data;
+} view3d_regions[VIEW3D_MAX_REGIONS];
+
+static view3d_data *view3d_data_of(LGRegion *r) {
+    int i;
+    for (i = 0; i < VIEW3D_MAX_REGIONS; i++)
+        if (view3d_regions[i].reg == r && r != NULL)
+            return view3d_regions[i].data;
+    return NULL;
+}
+
+// The cursor in the current 3D view, as view3d_mouse_handler converts it; FALSE
+// if it's over another part of the screen
+static uchar view3d_cursor(LGRegion **reg, LGPoint *evp) {
+    LGRegion *r = _current_view;
+    LGPoint pos, pt;
+
+    if (view3d_data_of(r) == NULL)
+        return FALSE;
+    ui_mouse_get_xy(&pos.x, &pos.y);
+    pt = pos;
+    pt.x += r->r->ul.x - r->abs_x;
+    pt.y += r->r->ul.y - r->abs_y;
+    if (!RECT_TEST_PT(r->r, pt))
+        return FALSE;
+    ss_point_convert(&(pos.x), &(pos.y), FALSE);
+    *reg = r;
+    *evp = pos;
+    return TRUE;
+}
+
+// Whether the cursor is over the 3D view, where the aimed actions act directly
+uchar view3d_pad_in_view(void) {
+    LGRegion *r;
+    LGPoint evp;
+    return view3d_cursor(&r, &evp);
+}
+
+// What a double click (shifted: a shift click) does at the cursor: use, or pick up.
+// FALSE if the cursor isn't over the 3D view.
+uchar view3d_pad_use(uchar shifted) {
+    LGRegion *r;
+    LGPoint evp;
+    if (!view3d_cursor(&r, &evp))
+        return FALSE;
+    view3d_dclick(evp, view3d_data_of(r)->fr, shifted);
+    return TRUE;
+}
+
+// What a single click does at the cursor: name what lies there
+void view3d_pad_look(void) {
+    extern uchar hack_takeover;
+    LGRegion *r;
+    LGPoint evp;
+    if (!hack_takeover && view3d_cursor(&r, &evp))
+        view3d_look_at(evp, r);
+}
+
+// The right button at the cursor, to the 3D view only (vitapad.c checks it's over
+// it, with view3d_pad_in_view()): phase 1 pressed, 0 held
+// (each frame: automatic weapons and beams keep firing), -1 released. Handled as
+// the mouse's, so firing, charging and throwing what the cursor holds all work as
+// with it.
+void view3d_pad_fire(int phase) {
+    extern short mouseInstantButts;
+    LGRegion *r = _current_view;
+    uiEvent ev;
+
+    view3d_data *data = view3d_data_of(r);
+
+    if (data == NULL)
+        return;
+    uiMakeMotionEvent(&ev);
+    ev.type = UI_EVENT_MOUSE;
+    ev.mouse_data.buttons = (ubyte)mouseInstantButts & ~(1 << MOUSE_RBUTTON);
+    if (phase >= 0)
+        ev.mouse_data.buttons |= (1 << MOUSE_RBUTTON);
+    ev.mouse_data.action = phase > 0 ? MOUSE_RDOWN : phase < 0 ? MOUSE_RUP : MOUSE_MOTION;
+    ev.mouse_data.modifiers = 0;
+    if (phase >= 0) {
+        uiDispatchEventToRegion(&ev, r);
+        return;
+    }
+    // The release reaches the view wherever the cursor is, else the fire cursor
+    // would stay up and the next shot wait for a release it never had; but off the
+    // view what the cursor holds isn't thrown.
+    if (input_cursor_mode == INPUT_OBJECT_CURSOR && !view3d_pad_in_view()) {
+        data->rdown = FALSE;
+        return;
+    }
+    ui_mouse_do_conversion(&(ev.pos.x), &(ev.pos.y), TRUE); // as uiDispatchEventToRegion()
+    view3d_rightbutton_handler(&ev, r, data);
+}
+
 void install_motion_mouse_handler(LGRegion *r, frc *fr) {
-    int cid;
+    int cid, i;
     view3d_data *data = (view3d_data *)malloc(sizeof(view3d_data));
+    for (i = 0; i < VIEW3D_MAX_REGIONS; i++)
+        if (view3d_regions[i].reg == NULL || view3d_regions[i].reg == r) {
+            view3d_regions[i].reg = r;
+            view3d_regions[i].data = data;
+            break;
+        }
     data->ldown = FALSE;
     data->rdown = FALSE;
     data->lastsect = 0;

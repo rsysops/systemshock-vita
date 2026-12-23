@@ -55,6 +55,10 @@ extern uchar olh_overlay_on;
 // in cyberspace the sticks fly through the joystick control bank (mouselook.c), not keys
 extern int vita_in_cyberspace(void);
 
+// During play the buttons are the game's actions (vitapad.c), not keys
+extern int vitapad_wants_buttons(void);
+extern void vitapad_button(int button, int down);
+
 // controller-emulated keys would hit the menus' single-letter keyboard shortcuts
 static bool controller_keys_allowed(void) {
     return _current_loop != SETUP_LOOP && !wrapper_panel_on && !olh_overlay_on;
@@ -162,8 +166,7 @@ static bool IsMenuDirection(SDL_Keycode sym)
 
 enum
 {
-    CONTROLLER_L_DEADZONE = 15000,
-    CONTROLLER_L_RUN_DEADZONE = 32500,
+    CONTROLLER_L_DEADZONE = 15000, // the left stick as the D-pad, in menus
     CONTROLLER_R_DEADZONE = 4000,
     // in cyberspace: the left stick's thrust starts early, its roll later, so
     // pushing up doesn't roll as well
@@ -202,7 +205,7 @@ int16_t controllerLeftXAxis = 0;
 int16_t controllerLeftYAxis = 0;
 int16_t controllerRightXAxis = 0;
 int16_t controllerRightYAxis = 0;
-static int16_t rawLeftXAxis = 0; // the left stick before its deadzone, for cyberspace
+static int16_t rawLeftXAxis = 0; // the left stick before its deadzone: walking and flying
 static int16_t rawLeftYAxis = 0;
 uint32_t lastControllerTime = 0;
 float emulatedPointerPosX;
@@ -214,11 +217,6 @@ int relativeRightXAxis = 0;
 int relativeRightYAxis = 0;
 
 enum StanceState next_control_stance = Crouch;
-bool leftActive = false;
-bool rightActive = false;
-bool forwardActive = false;
-bool backActive = false;
-bool isRunning = false;
 
 // hacky way of dealing with Vita text input
 char vita_input_text[VITA_TEXT_BUFFER_SIZE];
@@ -294,30 +292,6 @@ static void UpdateMenuStick(void)
     }
 }
 
-static void PushStickKeyUp(SDL_Scancode scancode, SDL_Keycode sym)
-{
-    SDL_Event ev;
-    ev.type = SDL_KEYUP;
-    ev.key.state = SDL_RELEASED;
-    ev.key.keysym.mod = KMOD_NONE;
-    ev.key.keysym.scancode = scancode;
-    ev.key.keysym.sym = sym;
-    SDL_PushEvent(&ev);
-}
-
-static void ReleaseStickKeys(void)
-{
-    if (rightActive)
-        PushStickKeyUp(SDL_SCANCODE_D, SDLK_d);
-    if (leftActive)
-        PushStickKeyUp(SDL_SCANCODE_A, SDLK_a);
-    if (forwardActive)
-        PushStickKeyUp(SDL_SCANCODE_W, SDLK_w);
-    if (backActive)
-        PushStickKeyUp(SDL_SCANCODE_S, SDLK_s);
-    rightActive = leftActive = forwardActive = backActive = isRunning = false;
-}
-
 // how far a stick axis is pushed past its deadzone, -100 to 100
 static int AxisPercent(int value, int deadzone)
 {
@@ -341,6 +315,17 @@ void VitaCyberAxes(int *thrust, int *roll, int *turn, int *pitch)
     *roll = AxisPercent(rawLeftXAxis, CYBER_ROLL_DEADZONE);
     *turn = AxisPercent(controllerRightXAxis, CONTROLLER_R_DEADZONE);
     *pitch = AxisPercent(controllerRightYAxis, CONTROLLER_R_DEADZONE);
+}
+
+// The left stick for walking (vitapad.c), before any deadzone: -32768 to 32767,
+// left and up < 0. Nothing while a menu or the help screen is open.
+void VitaPadLeftStick(int *x, int *y)
+{
+    *x = *y = 0;
+    if (!controller_keys_allowed())
+        return;
+    *x = rawLeftXAxis;
+    *y = rawLeftYAxis;
 }
 
 // The gyro's turn and pitch for this frame in cyberspace, as get_mouselook_vel() gives
@@ -370,18 +355,9 @@ void ProcessControllerAxisMotion()
         }
     }
 
-    // a stick key held across the way into or out of cyberspace would stay down
-    // there with another meaning (w climbs in cyberspace): let it go
-    const bool cyber = vita_in_cyberspace();
-    static bool wasCyber = false;
-    if (cyber != wasCyber) {
-        wasCyber = cyber;
-        ReleaseStickKeys();
-    }
-
     // in cyberspace the right stick turns and pitches (vita_cyber_controls()), the
     // cursor staying at the centre; only the gyro goes through relativeRight*Axis
-    const bool rightStickAims = !cyber || !controller_keys_allowed();
+    const bool rightStickAims = !vita_in_cyberspace() || !controller_keys_allowed();
     relativeRightXAxis = rightStickAims ? (int)((0.000005f + 0.000001f * gShockPrefs.controllerAimingSpeed) * controllerRightXAxis * deltaTime) : 0;
     relativeRightYAxis = rightStickAims ? (int)((0.000005f + 0.000001f * gShockPrefs.controllerAimingSpeed) * controllerRightYAxis * deltaTime) : 0;
 
@@ -430,9 +406,6 @@ void HandleControllerAxisEvent(SDL_ControllerAxisEvent motion)
     else if (motion.axis == SDL_CONTROLLER_AXIS_LEFTY)
         rawLeftYAxis = motion.value;
 
-    // in cyberspace the left stick flies through vita_cyber_controls(), sending no keys
-    const bool stickKeys = controller_keys_allowed() && !vita_in_cyberspace();
-
     if (motion.axis == SDL_CONTROLLER_AXIS_LEFTX) {
         if (abs(motion.value) > CONTROLLER_L_DEADZONE)
             controllerLeftXAxis = motion.value;
@@ -454,124 +427,6 @@ void HandleControllerAxisEvent(SDL_ControllerAxisEvent motion)
         else
             controllerRightYAxis = 0;
     }
-
-	if (controllerLeftXAxis > CONTROLLER_L_DEADZONE && stickKeys)
-	{
-		if (!rightActive)
-		{
-			rightActive = true;
-			SDL_Event ev;
-			ev.type = SDL_TEXTINPUT;
-            ev.text.text[0] = 'd';
-            ev.text.text[1] = '\0';
-			SDL_PushEvent(&ev);
-		}
-	}
-	else if (rightActive)
-	{
-		rightActive = false;
-		SDL_Event ev;
-		ev.type = SDL_KEYUP;
-		ev.key.state = SDL_RELEASED;
-		ev.key.keysym.mod = KMOD_NONE;
-        ev.key.keysym.scancode = SDL_SCANCODE_D;
-		ev.key.keysym.sym = SDLK_d;
-		SDL_PushEvent(&ev);
-	}
-
-	if (controllerLeftXAxis < -CONTROLLER_L_DEADZONE && stickKeys)
-	{
-		if (!leftActive)
-		{
-			leftActive = true;
-			SDL_Event ev;
-			ev.type = SDL_TEXTINPUT;
-            ev.text.text[0] = 'a';
-            ev.text.text[1] = '\0';
-			SDL_PushEvent(&ev);
-		}
-	}
-	else if (leftActive)
-	{
-		leftActive = false;
-		SDL_Event ev;
-		ev.type = SDL_KEYUP;
-		ev.key.state = SDL_RELEASED;
-		ev.key.keysym.mod = KMOD_NONE;
-        ev.key.keysym.scancode = SDL_SCANCODE_A;
-		ev.key.keysym.sym = SDLK_a;
-		SDL_PushEvent(&ev);
-	}
-
-	if (controllerLeftYAxis < -CONTROLLER_L_DEADZONE && stickKeys)
-	{
-		if (!forwardActive)
-		{
-			forwardActive = true;
-			SDL_Event ev;
-			ev.type = SDL_TEXTINPUT;
-            ev.text.text[0] = 'w';
-            ev.text.text[1] = '\0';
-			SDL_PushEvent(&ev);
-		}
-        else
-        {
-            if (controllerLeftYAxis < -CONTROLLER_L_RUN_DEADZONE && !isRunning)
-            {
-                isRunning = true;
-                SDL_Event ev;
-                ev.type = SDL_TEXTINPUT;
-                ev.text.text[0] = 'W';
-                ev.text.text[1] = '\0';
-                SDL_PushEvent(&ev);
-            }
-
-            if (controllerLeftYAxis > -CONTROLLER_L_RUN_DEADZONE && isRunning)
-            {
-                isRunning = false;
-                SDL_Event ev;
-                ev.type = SDL_TEXTINPUT;
-                ev.text.text[0] = 'w';
-                ev.text.text[1] = '\0';
-                SDL_PushEvent(&ev);
-            }
-        }
-	}
-	else if (forwardActive)
-	{
-		forwardActive = false;
-		SDL_Event ev;
-		ev.type = SDL_KEYUP;
-		ev.key.state = SDL_RELEASED;
-		ev.key.keysym.mod = KMOD_NONE;
-        ev.key.keysym.scancode = SDL_SCANCODE_W;
-		ev.key.keysym.sym = SDLK_w;
-		SDL_PushEvent(&ev);
-	}
-
-	if (controllerLeftYAxis > CONTROLLER_L_DEADZONE && stickKeys)
-	{
-		if (!backActive)
-		{
-			backActive = true;
-			SDL_Event ev;
-			ev.type = SDL_TEXTINPUT;
-            ev.text.text[0] = 's';
-            ev.text.text[1] = '\0';
-			SDL_PushEvent(&ev);
-		}
-	}
-	else if (backActive)
-	{
-		backActive = false;
-		SDL_Event ev;
-		ev.type = SDL_KEYUP;
-		ev.key.state = SDL_RELEASED;
-		ev.key.keysym.mod = KMOD_NONE;
-        ev.key.keysym.scancode = SDL_SCANCODE_S;
-		ev.key.keysym.sym = SDLK_s;
-		SDL_PushEvent(&ev);
-	}
 }
 
 // The Vita's keyboard, opened here and not by SDL, whose keyboard can't start
@@ -1138,6 +993,28 @@ uchar Ascii2Code[95] = {
     0x32  // ~
 };
 
+// A mouse button at the cursor, for the screen's parts that only work by pointing
+// (MFDs, inventory, keypads...): vitapad.c's click, and its fire, use and quick use
+// off the 3D view (right: the right button, as the inventory's drop; shifted: a
+// shift click, as its pick up)
+void VitaPadClick(int right, int down, int shifted)
+{
+    ss_mouse_event mouseEvent = {0};
+
+    if (right) {
+        mouseEvent.type = down ? MOUSE_RDOWN : MOUSE_RUP;
+        mouseEvent.buttons = down ? (1 << MOUSE_RBUTTON) : 0;
+    } else {
+        mouseEvent.type = down ? MOUSE_LDOWN : MOUSE_LUP;
+        mouseEvent.buttons = down ? (1 << MOUSE_LBUTTON) : 0;
+    }
+    mouseEvent.x = MouseX;
+    mouseEvent.y = MouseY;
+    mouseEvent.timestamp = mouse_get_time();
+    mouseEvent.modifiers = shifted ? 1 : 0;
+    addMouseEvent(&mouseEvent);
+}
+
 void HandleControllerButtonEvent(SDL_ControllerButtonEvent button)
 {
     bool keyboardPress = false;
@@ -1150,8 +1027,11 @@ void HandleControllerButtonEvent(SDL_ControllerButtonEvent button)
 
     // A press made in a menu sends a navigation key (see MenuKeyForButton) and its release
     // sends the key-up of that same key, even if the menu has closed in between; a press made
-    // in game keeps its gameplay meaning until released, so nothing gets stuck either way.
-    static bool menuPress[SDL_CONTROLLER_BUTTON_MAX];
+    // during play is the game's action (vitapad.c) until released; any other (cyberspace,
+    // cutscenes, the automap, an e-mail's wait) keeps its key until released, so nothing
+    // gets stuck either way.
+    enum { PRESS_KEYS, PRESS_MENU, PRESS_PAD };
+    static Uint8 pressWay[SDL_CONTROLLER_BUTTON_MAX];
     static SDL_Keycode menuKey[SDL_CONTROLLER_BUTTON_MAX];
     // Likewise a press made in cyberspace keeps its cyberspace meaning until released.
     static bool cyberPress[SDL_CONTROLLER_BUTTON_MAX];
@@ -1159,11 +1039,17 @@ void HandleControllerButtonEvent(SDL_ControllerButtonEvent button)
     if (button.button >= SDL_CONTROLLER_BUTTON_MAX)
         return;
     if (button.type == SDL_CONTROLLERBUTTONDOWN) {
-        menuPress[button.button] = !controller_keys_allowed();
-        menuKey[button.button] = menuPress[button.button] ? MenuKeyForButton(button.button, wrapper_panel_on) : 0;
+        pressWay[button.button] = !controller_keys_allowed() ? PRESS_MENU
+                                : vitapad_wants_buttons()    ? PRESS_PAD
+                                                             : PRESS_KEYS;
+        menuKey[button.button] = pressWay[button.button] == PRESS_MENU ? MenuKeyForButton(button.button, wrapper_panel_on) : 0;
         cyberPress[button.button] = vita_in_cyberspace();
     }
-    if (menuPress[button.button]) {
+    if (pressWay[button.button] == PRESS_PAD) {
+        vitapad_button(button.button, button.type == SDL_CONTROLLERBUTTONDOWN);
+        return;
+    }
+    if (pressWay[button.button] == PRESS_MENU) {
         SDL_Keycode key = menuKey[button.button];
         bool down = (button.type == SDL_CONTROLLERBUTTONDOWN);
 

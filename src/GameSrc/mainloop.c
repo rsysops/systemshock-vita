@@ -57,6 +57,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "resimage.h"
 #include "tickcount.h"
 #include "tools.h"
+#include "vitapad.h"
 #include "vprof.h"
 #include "wrapper.h"
 
@@ -120,7 +121,11 @@ void mainloop(int argc, char *argv[]) {
             loopLine(ML | 1, VPROF_RUN(VPROF_INPUT, input_chk())); // go get the UI stuff going
 
         // DG: at the beginning of each frame, get all the events from SDL
+        vitapad_main_pump = TRUE; // the buttons pressed now can be the game's
         VPROF_RUN(VPROF_INPUT, pump_events());
+        vitapad_main_pump = FALSE;
+        // and what they and the left stick do during play
+        VPROF_RUN(VPROF_INPUT, vitapad_frame());
 
         // Run the loop
         (*citadel_loops[_current_loop])();

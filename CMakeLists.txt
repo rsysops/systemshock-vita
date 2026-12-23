@@ -214,6 +214,7 @@ set(GAME_SRC
 	src/GameSrc/wrapper.c
 	src/GameSrc/gamerend.c
 	src/GameSrc/mouselook.c
+	src/GameSrc/vitapad.c
 )
 
 include_directories(

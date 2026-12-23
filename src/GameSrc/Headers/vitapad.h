@@ -1,0 +1,104 @@
+/*
+
+Copyright (C) 2018-2020 Shockolate Project
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation, either version 3 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+You should have received a copy of the GNU General Public License
+along with this program.  If not, see <http://www.gnu.org/licenses/>.
+
+*/
+
+#ifndef __VITAPAD_H
+#define __VITAPAD_H
+
+// The Vita's buttons and sticks during play, as game actions (vitapad.c)
+
+// The game's actions a button can do
+typedef enum {
+    VPA_NONE,
+
+    // held: a control while the button is down
+    VPA_JUMP,
+    VPA_LEAN_LEFT,
+    VPA_LEAN_RIGHT,
+    VPA_LOOK_UP,
+    VPA_LOOK_DOWN,
+    VPA_TURN_LEFT,
+    VPA_TURN_RIGHT,
+
+    // at the cursor
+    VPA_FIRE,
+    VPA_CLICK,
+    VPA_USE,
+    VPA_QUICK_USE,
+    VPA_LOOK_AT,
+
+    // once per press
+    VPA_STANCE_CYCLE,
+    VPA_STAND,
+    VPA_CROUCH,
+    VPA_PRONE,
+    VPA_NEXT_WEAPON,
+    VPA_PREV_WEAPON,
+    VPA_RELOAD,
+    VPA_SWAP_AMMO,
+    VPA_ARM_GRENADE,
+    VPA_SELECT_GRENADE,
+    VPA_USE_DRUG,
+    VPA_SELECT_DRUG,
+    VPA_FREE_LOOK,
+    VPA_OPTIONS,
+    VPA_FULL_VIEW,
+    VPA_NORMAL_VIEW,
+    VPA_MAP_VIEW,
+    VPA_CLEAR_FULLSCREEN,
+    VPA_HELP_OVERLAY,
+    VPA_OBJECT_HELP,
+    VPA_HUD_COLOR,
+    VPA_MUSIC,
+    VPA_CANCEL_AUDIOLOG,
+    VPA_BIOSCAN,
+    VPA_FULLSCREEN_HW,
+    VPA_VIEW_360,
+    VPA_LANTERN,
+    VPA_SHIELD,
+    VPA_INFRARED,
+    VPA_NAV_UNIT,
+    VPA_DATA_READER,
+    VPA_BOOSTER,
+    VPA_JUMPJETS,
+    VPA_MFD_LEFT_1,
+    VPA_MFD_LEFT_2,
+    VPA_MFD_LEFT_3,
+    VPA_MFD_LEFT_4,
+    VPA_MFD_LEFT_5,
+    VPA_MFD_RIGHT_1,
+    VPA_MFD_RIGHT_2,
+    VPA_MFD_RIGHT_3,
+    VPA_MFD_RIGHT_4,
+    VPA_MFD_RIGHT_5,
+
+    VPA_COUNT
+} VitaPadAction;
+
+// set by mainloop() around its pump_events(): a press read then can be the game's
+extern uchar vitapad_main_pump;
+
+// once a frame, after the main loop's pump_events()
+void vitapad_frame(void);
+
+// for sdl_events.c: whether a button pressed now is the game's, and the buttons
+// that are (SDL_CONTROLLER_BUTTON_*), pressed and released
+int vitapad_wants_buttons(void);
+void vitapad_button(int button, int down);
+
+#endif // __VITAPAD_H
