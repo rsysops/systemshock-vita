@@ -263,7 +263,7 @@ player stood.
 | slot | name | where | used by |
 |---|---|---|---|
 | 1 | `TEST start` | Level 1, the start room just after a New Game, the briefcase in view. The room on the right is dark | R1, R2, R3, P1, P5, P7, I2, I5 |
-| 2 | `TEST hallway` | Level 1, in front of the bulkhead door of the medical room, the door open, looking down the hallway (about `at=1:17.9,21.1`, facing north). The heaviest place found on level 1 | P2, R7 |
+| 2 | `TEST hallway` | Level 1, in front of the bulkhead door of the medical room, the door open, looking down the hallway (about `at=1:17.9,21.1`, facing north). The heaviest place found on level 1 | P2, P8, R7 |
 | 3 | `TEST grid` | In front of a grid puzzle panel, not solved, a logic probe in the inventory | F1 |
 | 4 | `TEST bridge` | Level 2, at the start of the force bridge (squares 23 to 26 across, 29 along) | R4, P3 |
 | 5 | `TEST cyber` | In front of a cyberspace terminal | R5, S6, P6 |
@@ -1218,6 +1218,34 @@ Commits: bc59a4cd, dc06bdf4.
   log's seconds tell (`fps=60`, no `spike` line).
 - **Record:** `analyze`'s figures, the frames it flags.
 
+### P8. Quitting from a heavy view (auto)
+
+Commits: dec8c107 (the log's writer above the workers), 3ff09732 (the stall
+watcher, `stall` lines: [PROFILING.md](PROFILING.md), "Stutters").
+
+The freeze at quitting of S7c ([PERFORMANCE.md](PERFORMANCE.md), "The
+freeze at quitting"): 21.2 s, a write of the log held for 30.8 s and the
+settings' write waiting behind it.
+
+- **Do:** Timings, On-line help off. Six rounds (ten with `--long`),
+  paneled and full screen in turn: load `TEST hallway`, walk to the door
+  (about `17.8,21.87`, facing north), stand 30 s (60 with `--long`). Put
+  the view back to paneled, then in the same opening of the menu: Input,
+  flip Popup Curs., ○, Quit, Yes. The quit then writes `prefs.txt`, as in
+  S7c. Popup Curs. is put back at the end.
+- **Pass:**
+  - every quit reaches the main menu, and `prefs.txt` has the change;
+  - the quit's longest frame is under 1.5 s (about 0.47 s as a rule);
+  - `logio` stays under 2 s and `logdrop` doesn't grow;
+  - no `stall` line of the writer's (`wrms` over 0), nor any over 1.5 s.
+    The main thread's own long frames (a load or a save of about a
+    second) are left out.
+- **Look:** a stall or a write of 1.5 to 3 s (the card's own slow
+  moments are 1 to 2 s): the note quotes the `stall` line.
+- **Fail:** a quit over 3 s, a stall over 3 s, lines dropped.
+- **Record:** the longest frames at the quits, `logio`, the `stall`
+  lines.
+
 ## F: fixed bugs
 
 ### F1. A logic probe on a grid panel (auto)
@@ -1280,10 +1308,10 @@ Commits: cfab535a, 3e7221ee, 7f61c08a.
 | `src/GameSrc/setup.c`, the main menu, New Game | U1, U2, N1 to N7, O9 |
 | `src/Libraries/INPUT/Source/sdl_events.c`, the controls | I1 to I5, N1, N3, O1, O2 |
 | Saving, `filecopy.c`, the resource files | S1 to S8, F1, P6 |
-| `src/MacSrc/Prefs.c` | O3, O8, O10, I5, R8 |
+| `src/MacSrc/Prefs.c` | O3, O8, O10, I5, R8, P8 |
 | Sound, music, audio logs | A1 to A5, N7, O5, P5 |
 | Start-up, `src/MacSrc/Shock.c` | U1 to U6 |
-| The profile build, `vprof.c` | U3, U4, R7, P1 |
+| The profile build, `vprof.c` | U3, U4, R7, P1, P8 |
 | Code removed or tidied, with nothing meant to change | the quick pass, then the tests of each area it touched |
 | The help screen, `olh.c` | O5, O6 |
 | Any language string | O6 |

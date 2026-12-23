@@ -101,7 +101,7 @@ class Log:
         self.rest = parts.pop()
         for raw in parts:
             kind = raw.split("=")[0] if raw.startswith("t=") else raw.split(" ")[0]
-            if kind in ("t", "spike", "late"):
+            if kind in ("t", "spike", "late", "stall"):
                 row = Row(FIELD.findall(raw))
                 row.kind, row.raw = kind, raw
                 self.lines.append(row)
@@ -781,9 +781,27 @@ class Vita:
             return self.load_slot(slot)
         return self.continue_from(slot)
 
-    def to_main_menu(self):
-        """From the game: the menu, Quit, Yes."""
-        self.menu_to("quit")
+    def focus_to(self, entry):
+        """Moves the focus of the menu's main list, open already, from where
+        it is to an entry: rows first, then columns."""
+        at = focused_cell(self.shot("menu-now")[1])
+        if at is None:
+            raise Refused("this isn't the menu's main list")
+        a, b = MAIN_LIST.index(at), MAIN_LIST.index(entry)
+        rows, cols = b // 3 - a // 3, b % 3 - a % 3
+        for button in ["DOWN" if rows > 0 else "UP"] * abs(rows) + ["RIGHT" if cols > 0 else "LEFT"] * abs(cols):
+            self.press(button)
+        if focused_cell(self.shot("menu-" + entry)[1]) != entry:
+            raise Refused(f"the focus isn't on {entry}")
+
+    def to_main_menu(self, opened=False):
+        """From the game: the menu, Quit, Yes. opened: the menu is open on its
+        main list already, and isn't closed first (closing it writes the
+        settings)."""
+        if opened:
+            self.focus_to("quit")
+        else:
+            self.menu_to("quit")
         since = self.mark()
         self.press("CROSS", settle=0.8)
         if question_focus(self.shot("quit-question")[1]) != "no":

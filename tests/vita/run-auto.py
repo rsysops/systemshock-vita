@@ -70,7 +70,7 @@ SECONDS = {"U1": 51, "U2": 72, "U3": 1, "U4": 246, "I1": 65, "I2": 42, "I4": 121
            "O1": 61, "O2": 109, "O3": 45, "O4": 52, "O5": 39, "O6": 197,
            "O7": 53, "O8": 295, "O9": 57, "O10": 66, "O11": 21, "O12": 420, "O13": 150, "S1": 108,
            "S2": 79, "S3": 82, "S5": 60, "S6": 78, "A1": 161, "A3": 63, "A4": 500, "A5": 58,
-           "R1": 25, "R2": 255, "R3": 104, "R4": 101, "R6": 40, "R7": 215, "P1": 101, "P2": 332, "P3": 290, "P4": 190, "P5": 330, "P6": 175, "P7": 121,
+           "R1": 25, "R2": 255, "R3": 104, "R4": 101, "R6": 40, "R7": 215, "P1": 101, "P2": 332, "P3": 290, "P4": 190, "P5": 330, "P6": 175, "P7": 121, "P8": 420,
            "F1": 106, "F2": 111}
 SAME = 0.005            # two pictures are the same under this share of changed pixels
 RUN = {}                # test ID: the function that plays it
@@ -2190,6 +2190,90 @@ def p7(run):
         notes.append(f"{view}: {least:.0f} fps in the slowest second, video {stream[1] if stream else 'not analyzed'}")
     vita.full_screen(False)
     return run.verdict(bad, "; ".join(notes))
+
+
+@test("P8", slots=(2,))
+def p8(run):
+    """Quits to the main menu from TEST hallway's door after standing there,
+    paneled and full screen in turn, with a setting changed in the same
+    opening of the menu: the quit writes prefs.txt, as in S7c's freeze. The
+    view is put back to paneled just before the menu, whose shots are read
+    over the panel."""
+    vita, bad, look = run.vita, [], []
+    rounds, stand = (10, 60) if run.long else (6, 30)
+    flip = {"yes": "no", "no": "yes"}
+    vita.load(2)
+    was = {k: vita.setting(k, v) for k, v in (("profile", "timings"), ("profile-variants", "one"),
+                                              ("onscreen-help", "no"))}
+    popup = now = vita.prefs()["popup-cursors"]
+    first = vita.mark()
+    quits = []
+    try:
+        for i in range(rounds):
+            full = i % 2 == 1
+            vita.load(2)
+            vita.walk_to(17.8, 21.87, 0.1)
+            vita.turn_to(0)
+            if full:
+                vita.full_screen(True)
+            time.sleep(stand)
+            if full:
+                vita.full_screen(False)
+            vita.page_cell(*vita.SETTINGS["popup-cursors"])
+            vita.press("CROSS")
+            vita.press("CIRCLE", settle=0.8)
+            since = vita.mark()
+            began = time.time()
+            vita.to_main_menu(opened=True)
+            took = time.time() - began
+            now = flip[now]
+            frame = longest(vita.log_read().spikes(since))
+            quits.append((full, took, frame))
+            if vita.prefs()["popup-cursors"] != now:
+                bad.append(f"round {i + 1}: prefs.txt doesn't have the change: the quit didn't write it")
+            if frame > 3000 or took > 10:
+                bad.append(f"round {i + 1}: the quit froze ({frame:.0f} ms frame, {took:.1f} s to the main menu)")
+            elif frame > 1500:
+                look.append(f"round {i + 1}: a {frame:.0f} ms frame at the quit (0.47 s as a rule)")
+    finally:
+        vita.recover()
+        vita.load(2)
+        if now != popup:
+            vita.setting("popup-cursors", popup)
+        for k, v in was.items():
+            vita.setting(k, v)
+    log = vita.log_read()
+    rows = log.seconds(first)
+    stalls = [r for r in log.lines[first:] if r.kind == "stall"]
+    io = max(r.num("logio") for r in rows)
+    drops = rows[-1].num("logdrop") - rows[0].num("logdrop")
+    if drops:
+        bad.append(f"{drops:.0f} lines of the log dropped")
+    if io > 3000:
+        bad.append(f"a write of the log took {io:.0f} ms")
+    elif io > 2000:
+        look.append(f"a write of the log took {io:.0f} ms")
+    for s in stalls:
+        held = max(s.num("wrms"), s.num("mainms"))
+        # the main thread's own long frames (a save, a load over a second) aren't the card's
+        if s.num("wrms") == 0 and held <= 1500:
+            continue
+        line = s.raw[:400]
+        if held > 3000:
+            bad.append(f"a stall of {held:.0f} ms: {line}")
+        else:
+            look.append(f"a stall of {held:.0f} ms: {line}")
+    ms = [f for _, _, f in quits]
+    secs = [t for _, t, _ in quits]
+    note = (f"{len(quits)} quits ({sum(f for f, _, _ in quits)} from full screen), longest frame "
+            f"{max(ms):.0f} ms (median {statistics.median(ms):.0f}), {max(secs):.1f} s to the main menu "
+            f"at most (polled); logio {io:.0f} ms at most, {len(stalls)} stall lines "
+            f"({sum(1 for s in stalls if s.num('wrms') > 0)} of the writer)")
+    if bad:
+        return run.verdict(bad, note)
+    if look:
+        return LOOK, "; ".join(look) + f" ({note})"
+    return run.verdict(bad, note)
 
 
 # ---- F: fixed bugs ----
