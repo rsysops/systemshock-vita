@@ -8,6 +8,7 @@
 
 #include "res.h"
 #include "resimage.h"
+#include "vprof.h"
 
 // By the names the game opens them with, most read in the middle of the
 // game first. The films, the audio logs and the saved game are left on the
@@ -74,6 +75,7 @@ static int reader(void *unused) {
     // the sound effects.
     sceKernelChangeThreadCpuAffinityMask(sceKernelGetThreadId(), SCE_KERNEL_CPU_MASK_USER_ALL);
     sceKernelChangeThreadPriority(sceKernelGetThreadId(), priority);
+    VPROF_READER(VPROF_READER_IMG, 0);
 
     for (i = 0; i < FILES; i++) {
         int ok = read_file(i);
@@ -83,6 +85,7 @@ static int reader(void *unused) {
         // last: the main thread takes bytes and size once it sees this
         SDL_AtomicSet(&images[i].state, ok ? IMAGE_READ : IMAGE_FAILED);
     }
+    VPROF_READER(VPROF_READER_IMG, 1);
     return 0;
 }
 

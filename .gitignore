@@ -48,6 +48,12 @@ src/Libraries/CMakeFiles
 # Save files
 CurrentGame.dat
 savgam*.dat
+# but for the ones the tests on the Vita load
+!tests/vita/saves/savgam*.dat
 
 # Local settings of the vita-testing skill (IP, paths)
 .claude/vita-testing.md
+
+# Reference pictures of tests/vita/run-auto.py (captures are not committed)
+tests/vita/refs/
+__pycache__/

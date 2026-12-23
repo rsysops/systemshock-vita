@@ -71,7 +71,10 @@ extern uchar audiolog_setting;
 static const char *PREF_LANGUAGE = "language";
 static const char *PREF_CAPTUREMOUSE = "capture-mouse";
 static const char *PREF_INVERTMOUSEY = "invert-mousey";
-static const char *PREF_MUSIC_VOL = "music-volume";
+// The music bar's volume. Before the bar was stretched (MUSIC_VOLUME_FULL),
+// "music-volume" held a loudness: read, never written, see LoadPrefs().
+static const char *PREF_MUSIC_VOL = "music-level";
+static const char *PREF_MUSIC_VOL_OLD = "music-volume";
 static const char *PREF_MUSIC = "music";
 static const char *PREF_SFX_VOL = "sfx-volume";
 static const char *PREF_ALOG_VOL = "alog-volume";
@@ -182,6 +185,8 @@ int16_t LoadPrefs(void) {
     }
 
     char line[64];
+    int old_music_vol = -1; // "music-volume", if there and not "music-level"
+    bool music_level_read = false;
     while (fgets(line, sizeof(line), f)) {
         char *eq = strchr(line, '=');
         if (!eq)
@@ -207,7 +212,12 @@ int16_t LoadPrefs(void) {
                 if (vol == 0)
                     gShockPrefs.soBackMusic = false;
                 gShockPrefs.soMusicVolume = vol;
+                music_level_read = true;
             }
+        } else if (strcasecmp(key, PREF_MUSIC_VOL_OLD) == 0) {
+            int vol = atoi(value);
+            if (vol >= 0 && vol <= 100)
+                old_music_vol = vol;
         } else if (strcasecmp(key, PREF_MUSIC) == 0) {
             if (!is_true(value))
                 gShockPrefs.soBackMusic = false;
@@ -289,6 +299,16 @@ int16_t LoadPrefs(void) {
         }
     }
 
+    // A file from before the stretched bar: the bar where the music is as
+    // loud as before (72 gives 96), or its end for a louder one. Written as
+    // "music-level" at the next save of the settings.
+    if (old_music_vol >= 0 && !music_level_read) {
+        int vol = (old_music_vol * 100 + MUSIC_VOLUME_FULL / 2) / MUSIC_VOLUME_FULL;
+        if (old_music_vol == 0)
+            gShockPrefs.soBackMusic = false;
+        gShockPrefs.soMusicVolume = vol > 100 ? 100 : vol;
+    }
+
     fclose(f);
     SetShockGlobals();
     return 0;
@@ -319,7 +339,7 @@ int16_t SavePrefs(void) {
     at += snprintf(text + at, sizeof(text) - at, "%s = %d\n", PREF_LANGUAGE, which_lang);
     at += snprintf(text + at, sizeof(text) - at, "%s = %s\n", PREF_CAPTUREMOUSE, gShockPrefs.goCaptureMouse ? "yes" : "no");
     at += snprintf(text + at, sizeof(text) - at, "%s = %s\n", PREF_INVERTMOUSEY, gShockPrefs.goInvertMouseY ? "yes" : "no");
-    at += snprintf(text + at, sizeof(text) - at, "%s = %d\n", PREF_MUSIC_VOL, curr_vol_lev);
+    at += snprintf(text + at, sizeof(text) - at, "%s = %d\n", PREF_MUSIC_VOL, gShockPrefs.soMusicVolume);
     at += snprintf(text + at, sizeof(text) - at, "%s = %s\n", PREF_MUSIC, gShockPrefs.soBackMusic ? "yes" : "no");
     at += snprintf(text + at, sizeof(text) - at, "%s = %d\n", PREF_SFX_VOL, sfx_on ? curr_sfx_vol : 0);
     at += snprintf(text + at, sizeof(text) - at, "%s = %d\n", PREF_ALOG_VOL, curr_alog_vol);

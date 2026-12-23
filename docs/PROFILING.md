@@ -115,17 +115,21 @@ commit `1eb33db0`.
 fps=62.8 frame=15.92/16.74ms music=14%
 input=0.2 sim=0.5 render3d=8.1 ui2d=0.0 present=6.9
 traverse=5.1 raster=2.4ms record=0.44ms cmds=131 batches=0 wait=0.0ms
-mode=1 var=1 checks=1 age=0s check=0/123 leaks=0 gpuwait=0.4ms gpucpu=0 gpudiff=59.9/1000
+mode=1 var=1 checks=1 check=0/123 leaks=0 gpuwait=0.4ms gpucpu=0 gpudiff=59.9/1000
 workers job=2/2% spin=98/98% sleep=0/0% lists=1.0 shared, 0.0 solo (0 calls)
 spikes=3 last=212.4ms t=412 (sndload 205.1)
 ```
 
-The figures of the first four lines are those of the second under way,
-so they jump when it starts again. Line 1 is the frame: rate, average
-and longest time, and the share of one core the music takes. Lines 2
+The figures of the first three lines, and line 4's `gpuwait` and
+`gpucpu`, are those of the last whole second, the same as the log's
+last `t=` line (before 2026-12-06 they were those of the second under
+way, and read `fps=0.0` or a wild `music=` just after it started
+again); they read 0 only in the session's first second. Line 1 is
+the frame: rate, average and longest time, and the share of one core
+the music takes. Lines 2
 and 3 are the phases of a frame, in ms. Line 4 says which screen is up
 (`mode`), which path is on (`var`), whether the self-checks run
-(`checks`), and how they are going.
+(`checks`), and how they are going, as they are now.
 The fields are the log's; only `gpudiff` is given per thousand pixels
 here.
 
@@ -282,6 +286,8 @@ All zero in the seconds the CPU draws.
 | `resload` | reading a resource: from the card, or from its file's copy in memory once that is there |
 | `resimg=a/b` | total: art files read whole into memory, of those wanted (`src/GameSrc/resimage.c`). At the end of the line |
 | `resimgmb`, `resimgms` | total: what those copies take up, in MB, and how long their thread has taken to read them, in ms |
+| `readers=img:a-b,snd:a-b,xmi:a-b` | when each thread that reads ahead at start-up began and was through, in seconds since the game started (`t=`'s clock, `0.00`: not yet): the art files (`res_images`), the sound effects (`sfx_preload`), the scores (`xmi_ahead`). About 0.8-6.4, 6.6-17.2 and 6.6-7.5 on 2026-12-22 |
+| `firstframe` | when the first frame began, in the same seconds: before the profile build's start-up checks (`vprof_startup_checks`). The profile build's main menu shows about 3 s later than the game's (22.0 against 18.7 s after Start on 2026-12-22) |
 | `applog=lines:ms` | the game's own log (`log_log`, warnings and errors): lines written in this second, by any thread, and what they took together. A line goes out to the console's debug output and holds its thread up meanwhile |
 | `applogmax=address:ms` | the longest of them and the function it was written from. In a stutter's line the same is a note, `log@address` |
 | `at=level:x,y,z@heading` | where the player is when the line is written: the level's number (a `c` after it in cyberspace), the map square across and along with how far into it (`23.50` is the middle of square 23), the height and the heading in degrees, both as the game counts them. `-` outside the game. At the end of the line; a stutter's line has the same, for where the player was at the end of that frame |
@@ -321,7 +327,7 @@ A second with a large `frame_max` and a large `sndload`, `resload` or
 | `slow=20:a,34:b,50:c,100:d` | frames of this second longer than 20, 34, 50 and 100 ms: one, two, three and six screen refreshes (not per frame) |
 | `skipped=a/b` | frames left out of the timings in this second, and the longest in ms. A self-check draws its frame twice: a hitch you can see, but the profiler's own |
 | `logwrite` | how long the main thread took to build the previous second's lines and queue them, in ms. Between two frames, so in no frame's time, but the screen waits for it |
-| `logio` | the longest write of the log's own thread since the line before, in ms. Nothing waits for it, unless a read or a write of the game's falls on it. 0.00 for seconds on end, then a large figure: the card held a write that long (30.8 s once, in S7c's capture), and anything of the game's that touched the card in that time waited with it |
+| `logio` | the longest write of the log's own thread since the line before, in ms. Nothing waits for it, unless a read or a write of the game's falls on it. About 25 to 80 ms as a rule; over 1 s now and then is the card's own. Before 2026-12-22 a figure of tens of seconds came in heavy views: the writer, below the workers, got no core (PERFORMANCE.md, "The log's writer kept off the cores"), and others that used the card waited with it. Such a figure now is a bug |
 | `logdrop` | total: times the lines found the queue full and were dropped. Must be 0 |
 
 A frame is a stutter when it takes at least 25 ms and half again as
@@ -421,6 +427,45 @@ second:
 ```
 late t=341.30 frame=25.23 work=8.75 swapwait=16.48 vbl=2 swapat=8.41 vbllag=0.05 mcb=-3.10+8.42@1
 ```
+
+A stall has a line of its own: the log's writer in one call to the card
+for over a second, or the main thread with no frame begun or ended for
+as long. A thread of the profiler's (`vprof_watch`, priority 64, any
+core) looks every 100 ms. While the stall lasts it samples the game's
+busy threads with `sceKernelGetThreadInfo`: the log's writer (`wr`), the
+main thread, the two raster workers (`w1`, `w2`) and the audio thread.
+The line comes at the first second's line after the stall, up to 8 at a
+time. A save to slot 8 (2026-12-23):
+
+```
+stall t=121.87 wrms=0 mainms=1107 phase=- n=2 wr=run:0,ready:0,wait:2,other:0 wron=0/0/0/0 wrwt=80000001/ffffffff wrcpu=2 main=run:1,ready:0,wait:1,other:0 mainon=1/0/0/0 mainwt=10/10659 maincpu=0 w1=run:0,ready:0,wait:2,other:0 w1on=0/0/0/0 w1wt=20/40010109 w1cpu=1 w2=... audio=...
+```
+
+| field | what |
+|---|---|
+| `t` | when the first of the two held began, in seconds |
+| `wrms`, `mainms` | how long each was held, the longest seen, in ms (0: not held) |
+| `phase` | the writer's calls seen held: `open`, `write`, `close` (`-`: the writer wasn't held) |
+| `n` | samples, one every 100 ms |
+| `wr=`, `main=`, `w1=`, `w2=`, `audio=` | in how many samples the thread was running, ready (wanting a core), waiting (in the kernel: the card, a lock, a nap) or something else (`other`: not there yet, as the writer before the first line) |
+| `…on=a/b/c/d` | of the samples it was running, how many on cores 0, 1, 2 and 3 (`/?n`: a core outside those) |
+| `…wt=type/id` | the kernel's wait type and wait ID, in hex, the last seen while waiting. Seen: `20` a semaphore (the workers', on their `rastq_wake`), `80000001` a nap (`SDL_Delay`) |
+| `…cpu` | the core the thread last ran on |
+| `lost` | stalls not kept since the last line: more than 8 waited to be logged |
+
+`sceKernelGetThreadRunStatus`, which would say what each core runs,
+crashed the thread that called it (C2-12828-1): it isn't used. Which
+core is free is read from the threads above: a core none of them runs
+on runs something else or nothing.
+
+Reading it: the writer `ready` for many samples while a core is free of
+the threads above means the scheduler; the writer `wait` (not on its
+nap) means the card or the file system. A load (0.6 to 0.9 s, under the
+second as a rule) and a save (about 1 to 1.1 s) are the main thread's
+own: `mainms` alone, the main thread running or waiting on the card.
+With the game in the background (PS, LiveArea) every thread of it is
+stopped: back in the game, a stall of the main thread as long as that
+comes, which isn't the game's.
 
 ### The self-checks' results
 

@@ -68,10 +68,15 @@ void dclick_dealfunc(ushort bar);
 void recompute_audiolog_level(ushort vol);
 void recompute_digifx_level(ushort vol);
 void recompute_music_level(ushort vol);
+void load_music_level(ushort vol);
+void volumes_to_qvars(void);
 
 void language_change(uchar lang);
 
 void wrapper_start(void (*init)(void));
+
+// Each paused frame: what the save slots' keyboard left once it closed
+void wrapper_keyboard_check(void);
 
 // Replaces the inventory panel with a wrapper input paneloid thing,
 // which is 2 by width text buttons for the user to click on.  When clicked,

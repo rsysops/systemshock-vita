@@ -1577,9 +1577,8 @@ static int dump_writer(void *unused) {
     int i;
 
     (void)unused;
-    // on any core, when nothing of the game's wants it, as the log's writer
-    sceKernelChangeThreadCpuAffinityMask(sceKernelGetThreadId(), SCE_KERNEL_CPU_MASK_USER_ALL);
-    SDL_SetThreadPriority(SDL_THREAD_PRIORITY_LOW);
+    // where the log's writer runs, and for the same reason
+    vprof_writer_setup();
     for (;;) {
         long long t0;
 

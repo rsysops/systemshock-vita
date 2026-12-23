@@ -12,7 +12,9 @@ listed in [Not covered here](#not-covered-here) and not repeated.
 
 ## Contents
 
+- [Last passes](#last-passes)
 - [How to use it](#how-to-use-it)
+- [Run it with the script](#run-it-with-the-script)
 - [Before you start](#before-you-start)
 - [The test saves](#the-test-saves)
 - [Quick pass](#quick-pass)
@@ -28,6 +30,75 @@ listed in [Not covered here](#not-covered-here) and not repeated.
 - [Normal, not failures](#normal-not-failures)
 - [Which tests for which change](#which-tests-for-which-change)
 - [Not covered here](#not-covered-here)
+
+## Last passes
+
+The last run each test passed in, filled in after each run (see
+[How to use it](#how-to-use-it)). "—": no pass recorded yet.
+
+| test | last pass | commit | build |
+|---|---|---|---|
+| Quick pass | 2026-12-06 | 779cdc28 | profile |
+| U1 | 2026-12-22 | 82080f74 | profile |
+| U2 | 2026-12-05 | b253b569 | game |
+| U3 | 2026-12-06, 2026-12-05 | 779cdc28, b253b569 | profile, game |
+| U4 | 2026-12-06 | 779cdc28 | profile |
+| U5 | 2026-12-05 | b253b569 | game |
+| U6 | 2026-12-05 | d19a1e84 | profile |
+| I1 | 2026-12-05 | d19a1e84 | profile |
+| I2 | 2026-12-05 | d19a1e84 | profile |
+| I3 | 2026-12-05 | d19a1e84 | profile |
+| I4 | 2026-12-06 | 779cdc28 | profile |
+| I5 | 2026-12-05 | d19a1e84 | profile |
+| N1 | 2026-12-22 | 6a297705 | profile |
+| N2 | 2026-12-22 | 6a297705 | profile |
+| N3 | 2026-12-22 | 6a297705 | profile |
+| N4 | 2026-12-22 | 6a297705 | profile |
+| N5 | 2026-12-22 | 6a297705 | profile |
+| N6 | 2026-12-22 | 6a297705 | profile |
+| N7 | 2026-12-22 | 6a297705 | profile |
+| O1 | 2026-12-22 | f9b10d7d | profile |
+| O2 | 2026-12-06 | 779cdc28 | profile |
+| O3 | 2026-12-22 | f9b10d7d | profile |
+| O4 | 2026-12-06 | 779cdc28 | profile |
+| O5 | 2026-12-06 | 779cdc28 | profile |
+| O6 | 2026-12-06 | 779cdc28 | profile |
+| O7 | 2026-12-06 | 779cdc28 | profile |
+| O8 | 2026-12-22 | 6a297705 | profile |
+| O9 | 2026-12-22 | 6a297705 | profile |
+| O10 | 2026-12-06 | 779cdc28 | profile |
+| O11 | 2026-12-05 | d19a1e84 | profile |
+| O13 | 2026-12-22 | f9b10d7d | profile |
+| S1 | 2026-12-06 | 779cdc28 | profile |
+| S2 | 2026-12-06 | 779cdc28 | profile |
+| S3 | 2026-12-06 | 779cdc28 | profile |
+| S4 | 2026-12-05 | d19a1e84 | profile |
+| S5 | 2026-12-06 | 779cdc28 | profile |
+| S6 | 2026-12-06 | a86de52f | profile |
+| S7 | 2026-12-05 | b253b569 | game |
+| S8 | 2026-12-06 | 779cdc28 | profile |
+| A1 | 2026-12-06 | 779cdc28 | profile |
+| A2 | 2026-12-05 | d19a1e84 | profile |
+| A3 | 2026-12-05 | d19a1e84 | profile |
+| A4 | 2026-12-06 | a86de52f | profile |
+| A5 | 2026-12-05 | d19a1e84 | profile |
+| R1 | 2026-12-06 | 779cdc28 | profile |
+| R2 | 2026-12-06 | 779cdc28 | profile |
+| R3 | 2026-12-05 | d19a1e84 | profile |
+| R4 | 2026-12-06 | a86de52f | profile |
+| R5 | 2026-12-06 | a86de52f | profile |
+| R6 | 2026-12-06 | a86de52f | profile |
+| R7 | 2026-12-06 | 779cdc28 | profile |
+| R8 | 2026-12-05 | d19a1e84 | profile |
+| P1 | 2026-12-06 | 779cdc28 | profile |
+| P2 | 2026-12-06 | a86de52f | profile |
+| P3 | 2026-12-06 | a86de52f | profile |
+| P4 | 2026-12-06 | a86de52f | profile |
+| P5 | 2026-12-06 | a86de52f | profile |
+| P6 | 2026-12-06 | a86de52f | profile |
+| P7 | 2026-12-06 | a86de52f | profile |
+| F1 | 2026-12-05 | d19a1e84 | profile |
+| F2 | 2026-12-06 | 779cdc28 | profile |
 
 ## How to use it
 
@@ -45,9 +116,80 @@ listed in [Not covered here](#not-covered-here) and not repeated.
 - A failed test is recorded and the run goes on with the next one. A crash,
   a freeze or an error dialog stops the run: take a shot, say what was
   being done, and show the user.
+- After a run, each test that passed gets the run's date, the short
+  commit the main menu showed and the build (game or profile) in
+  [Last passes](#last-passes). A failed or skipped test keeps its old row,
+  and a `-dirty` build doesn't count. The Quick pass row changes only when
+  all nine of its steps pass in one run, on the same build.
 - Claude runs it through the `vita-testing` skill: the project's facts
   (vitactl's path, the folders, what is never touched) are in
   `.claude/vita-testing.md`.
+
+## Run it with the script
+
+`tests/vita/run-auto.py` plays most of the (auto) tests by itself, without
+Claude, and writes a report:
+
+```bash
+tests/vita/run-auto.py --for-change # the tests the change calls for
+tests/vita/run-auto.py              # all it knows, about an hour
+tests/vita/run-auto.py --quick      # the quick pass, about 20 minutes
+tests/vita/run-auto.py --pick       # tick the tests in a list first
+tests/vita/run-auto.py --only O1,S1-S3,F     # these, the F ones all
+tests/vita/run-auto.py --list       # which tests it has, and their time
+```
+
+It needs Python 3 with Pillow, ffmpeg, and vitactl, found through the
+`VITACTL` environment variable or `.claude/vita-testing.md`. On the Vita: the
+cable in, the VitaSync plugin running, no other game open, and System Shock
+Profile on one of the home screen's first three pages, not in a folder. It
+tests the profile build installed; `--install` first builds one and asks
+before copying it over.
+
+**After a change**, `--for-change` reads which files git says changed (not
+committed yet, or else in the last commit; with `--for-change dev`, since the
+branch left `dev`) and runs the tests of their rows in
+[Which tests for which change](#which-tests-for-which-change), the quick pass
+for a file in none of them. It says which tests of those rows it can't run.
+With `--list`, it only lists them. The build installed must hold the change.
+
+**The timed tests are shorter** than written below, unless `--long` is given:
+20 s of measuring instead of a minute (P1, P2, A5), half the time (R7), 45 and
+20 s (U4), three rounds instead of ten (F2). Use `--long` before a merge, or
+when a figure looks odd.
+
+**The report** is `report.html` (and `report.md`) in
+`/tmp/systemshock-tests-DATE-TIME/`, or in `--dest DIR`, next to every shot
+and recording. A test's result is one of:
+
+- **pass**, **FAIL**: judged by the script, from the log, the files and what
+  it reads on the screen;
+- **look**: for you to judge. A picture has no approved one yet or isn't the
+  same any more, the picture is never twice the same, there is a sound to
+  listen to, or a speed is under the expected one;
+- **skipped**: its test save isn't in its slot, or the game build isn't
+  installed.
+
+The rows for [Last passes](#last-passes) are at the end, when the build's
+commit is known and clean. A test on "look" that you judge good gets its row
+by hand.
+
+**The approved pictures.** Look at the pictures in `report.html`, then
+`tests/vita/run-auto.py --approve DIR` (with `--only O1,O6` for some tests)
+makes them the ones the next runs are compared with. They are kept in
+`tests/vita/refs/`, which git ignores, as no capture is committed here. After a
+wanted change of the look, approve the new ones the same way.
+
+**What it changes on the Vita.** It saves to slot 8 only, and stops if a save
+in slots 1 to 7 changes. Settings are changed through the menu and put back.
+Anything else is asked first: copying the test saves in, putting yours or
+`prefs.txt` back. `prefs.txt` and every save are copied to `DIR/before/`
+at the start. It deletes nothing, so `profile.txt` goes on growing.
+
+The code is in `run-auto.py` (the tests, the report) and `drive.py` (vitactl,
+the log, what a shot shows, the menus). Two things the tests rely on, found
+while writing them: a press right after a stick lets go is lost (200 ms are
+enough), and a double tap needs about 100 ms between its two taps.
 
 ## Before you start
 
@@ -85,32 +227,52 @@ listed in [Not covered here](#not-covered-here) and not repeated.
   Variants stays on **1 only** unless a test says otherwise.
 - **Moving.** Menus are moved with the D-pad (× select, ○ back, L / R
   change page, START close), which is steadier than touch for automation.
-  Quit the game with `$VITACTL kill`; if it doesn't close it, press PS
-  and close it from its LiveArea page.
+  In the game:
+  - the left stick walks and strafes; the right stick moves the cursor,
+    and turns the view once D-pad ↓ has switched to free look (↓ again
+    switches back);
+  - □ picks up the item under the cursor, if it is in reach;
+  - the full screen view: touch the icon at the top of the left column
+    (about 38,145), and again to go back;
+  - START skips the credits (× and ○ don't); × skips the intro.
+- **Quitting.** `$VITACTL kill`, from inside the game: it presses PS, then
+  peels the game's LiveArea page off from its top-right corner (the same as
+  `$VITACTL press PS`, then `$VITACTL swipe 885 60 300 450 600`). Checked
+  on 2026-12-05 from the paused in-game menu. Before sync-vita's commit
+  2636b7b, `kill` had the VitaSync plugin kill the process instead, which
+  crashed the Vita: with an older `vitactl.py`, do PS and the swipe by
+  hand. The files a test reads can be pulled while the game runs.
 
 ## The test saves
 
 Places are reached by loading a save made once by the user and only ever
-loaded by the tests. Slot 8 is the save tests' scratch slot: they may
-overwrite it, and they write to no other. To make a save, play to the
-place, then Save from the in-game menu under the name given. With the
+loaded by the tests. They are kept in
+[tests/vita/saves/](../tests/vita/saves/), under the names the game gives
+them: `savgam00.dat` is slot 1, `savgam06.dat` slot 7. `tests/vita/run-auto.py`
+checks that they are in their slots and offers to copy those that aren't;
+by hand, `$VITACTL push` them to `ux0:data/systemshock/`, after a copy of
+the saves already there. Slot 8 is the save tests' scratch slot: they may
+overwrite it, and they write to no other. To make a save again, play to the
+place, Save from the in-game menu into the slot given, and pull the file
+over the one in `tests/vita/saves/`. The tests go by slot number:
+the names in the table are only labels, and a save kept under the keyboard's own `Save N (floor)` does as well. With the
 profile build, the log's `at=level:x,y,z@heading` field
 ([PROFILING.md](PROFILING.md), "The HUD and loading") says where the
 player stood.
 
 | slot | name | where | used by |
 |---|---|---|---|
-| 1 | `TEST start` | Level 1, the start room just after a New Game, the briefcase in view. The room on the right is dark | R1, R2, R3, P1, I2, I5 |
-| 2 | `TEST hallway` | Level 1, in front of the bulkhead door of the medical room, the door open, looking down the hallway (about `at=1:18.0,22.07`). The heaviest place found on level 1 | P2, R7 |
+| 1 | `TEST start` | Level 1, the start room just after a New Game, the briefcase in view. The room on the right is dark | R1, R2, R3, P1, P5, P7, I2, I5 |
+| 2 | `TEST hallway` | Level 1, in front of the bulkhead door of the medical room, the door open, looking down the hallway (about `at=1:17.9,21.1`, facing north). The heaviest place found on level 1 | P2, P8, R7 |
 | 3 | `TEST grid` | In front of a grid puzzle panel, not solved, a logic probe in the inventory | F1 |
 | 4 | `TEST bridge` | Level 2, at the start of the force bridge (squares 23 to 26 across, 29 along) | R4, P3 |
 | 5 | `TEST cyber` | In front of a cyberspace terminal | R5, S6, P6 |
-| 6 | `TEST level3` | Level 3, squares 27 to 29 / 32 to 36: translucent creatures and objects | R6, P4 |
+| 6 | `TEST level3` | Level 3, squares 27 to 29 / 32 to 36: a dark corridor (lit at its east end) with an invisible mutant | R6, P4 |
 | 7 | `TEST log` | Level 1, a few steps before SHODAN's message by the first keypad door (a new log not yet received), the data reader in the inventory | A1, A2 |
 | 8 | scratch | Overwritten by the S tests | S1 to S5 |
 
-If a save is missing, the tests that use it are skipped and the report
-says so.
+If a save is missing from its slot, the tests that use it are skipped and
+the report says so.
 
 ## Quick pass
 
@@ -123,7 +285,8 @@ next):
 4. O1, O2: the in-game menu.
 5. S2, S3: saving to slot 8 and loading it back.
 6. R1, then R7 for two minutes (Profiler on Checks).
-7. P1 for one minute (Profiler on Timings).
+7. P1, the first row of the [P table](#p-speed-and-smoothness), for one
+   minute (Profiler on Timings).
 8. A1 (load `TEST log`).
 9. F2: back to the main menu, the intro again.
 
@@ -131,7 +294,7 @@ next):
 
 ### U1. Launch and logos (auto)
 
-Commits: 7f61c08a, 2a521899, 7fee0575, 23a36c12.
+Commits: 7f61c08a, 2a521899, 7fee0575, 23a36c12, 82080f74.
 
 - **Do:** start the app from LiveArea. Take a shot every second through
   the logos, and one between the last logo and the intro movie
@@ -146,7 +309,8 @@ Commits: 7f61c08a, 2a521899, 7fee0575, 23a36c12.
   - on a first launch, the intro plays: no main menu flashes before it
     and no tap reaches it;
   - after the intro, or on a later launch, the main menu shows, with
-    Introduction, New Game, Credits and Continue.
+    Play Intro, New Game, Credits and Continue (about 20 s after the
+    touch on the bubble: the title picture stays up a while).
 - **Record:** the shots, the length of the start (`analyze`), anything
   drawn wrong.
 
@@ -166,8 +330,8 @@ e74fd584, 68e65aef, 4106d50a; 50e6db2a, 07d70cc1; the smooth shadows
 (e0c00843 to 7be370f8).
 
 - **Do:**
-  - Profile build: launch, wait for the main menu, quit, pull
-    `profile.txt` and `gpu.txt`.
+  - Profile build: launch, wait for the main menu, pull `profile.txt`
+    and `gpu.txt` (no need to quit).
   - Game build: launch, play a minute, quit, `$VITACTL stat
     ux0:data/systemshock/gpu.txt`.
 - **Pass:**
@@ -215,7 +379,9 @@ Commit: 9ca286ba.
 
 - **Do:** with the user's OK, rename
   `ux0:data/systemshock/res/data/intro.res` (`$VITACTL mv`), launch, take
-  a shot of the message, close it. Then rename it back, with the same OK
+  a shot of the message, close it with × pressed twice (the first press
+  only shows the focus, as in every system box; vitactl's taps don't reach
+  this box, a tap by hand does). Then rename it back, with the same OK
   noted, and launch again.
 - **Pass:**
   - a system box: "System Shock's data files are missing. This port needs
@@ -233,7 +399,7 @@ This renames a system file in `ur0:`: only with the user's explicit OK,
 and the rename back is checked before anything else is done.
 
 - **Do:** rename `ur0:data/libshacccg.suprx`, launch the profile build,
-  load `TEST start`, stand still for 30 s, quit. Rename it back, check
+  close the message with × twice (as in U5), load `TEST start`, stand still for 30 s, quit. Rename it back, check
   with `$VITACTL stat`, launch again.
 - **Pass:**
   - before the logos: "libshacccg.suprx is not installed in ur0:data/.
@@ -349,19 +515,25 @@ Commits: cb3df98f, 0bd6d871, 68d990dc.
 - **Pass:**
   - confirming the keyboard neither reopens it nor starts the game;
   - the focus stays on Name after typing;
-  - back on the screen, the difficulties are at their defaults;
-  - the keyboard opens on the last name typed (`Tester`), and the name
-    shows once, with no letters drawn over others.
+  - back on the screen, the focus is on Name again, not on the difficulty
+    left last time; the difficulties keep the values set (the game resets
+    them only when it sets up the main menu, at launch and back from a
+    game, as the original does);
+  - the keyboard opens on the last name typed, in small letters
+    (`tester`: the game keeps a name's letters small and draws them as
+    capitals), and the name shows once, with no letters drawn over others.
 - **Record:** the shots.
 
 ### N4. Name rules (auto)
 
-Commit: 68d990dc.
+Commits: 68d990dc, 7e4c63d1.
 
-- **Do:** on the New Game keyboard, type 25 letters, confirm. Then clear
-  the name, confirm.
-- **Pass:** the name stops at 19 characters and draws inside its field;
-  an empty name reopens the keyboard.
+- **Do:** on the New Game keyboard, type 15 "a", confirm. Then × on Name,
+  clear the name with the keyboard's backspace, confirm.
+- **Pass:** the keyboard stops at 10 characters; the 10 "A" draw to the
+  field's right end (the last one's tip touches its frame: 10 is the
+  limit chosen, wider letters such as W or M may pass the frame); an
+  empty name reopens the keyboard.
 - **Record:** the shots.
 
 ### N5. START starts the game (auto)
@@ -385,7 +557,7 @@ Commit: f2b82d65.
 
 Commit: 23a36c12.
 
-- **Do:** from the main menu, Introduction; skip it after ten seconds.
+- **Do:** from the main menu, Play Intro; skip it after ten seconds.
   Five times. Record the fifth (`--audio`).
 - **Pass:** no crash, no freeze; the sound is in time with the picture;
   each skip is back on the main menu in under two seconds.
@@ -405,7 +577,9 @@ Commits: c10bc753, 94e3c1e5, 24ed5a56.
   - buttons are the same size on every page and sit on the panel's grid;
   - each page opens with the focus on its top-left item, drawn lighter
     green; a grabbed bar turns yellow-green and ← / → move it;
-  - the hint at the top left reads "△ Help □ Music (SELECT) Info".
+  - the hint at the top left of the view reads "△ Help □ Music (SELECT)
+    Info". On the profile build its overlay covers the text: only the
+    hint's green outline shows, which is enough there.
 - **Record:** the shots.
 
 ### O2. Back, close and pages (auto)
@@ -418,8 +592,9 @@ Commits: d54bbf97, 94e3c1e5, 20c10327.
   - ○ goes back one screen with the focus on the entry it came from; ○
     on the main list closes the menu;
   - there is no Return button anywhere;
-  - L / R go through Save, Load, Audio, Input and Options, and wrap
-    (Save is skipped where the game can't be saved);
+  - L / R go through Save, Load, Audio, Input and Options, then Profiler
+    on the profile build, and wrap (Save is skipped where the game can't
+    be saved);
   - START on a question closes the whole menu, with nothing loaded.
 - **Record:** the shots.
 
@@ -431,7 +606,7 @@ Commit: c3592e74.
 - **Pass:** Gamma, then the music volume, are where they were: the bar
   that appears under the finger didn't move.
 - **Record:** the shots, compared with `prefs.txt` (`gamma`,
-  `music-volume`).
+  `music-level`).
 
 ### O4. Setting descriptions (auto)
 
@@ -449,7 +624,7 @@ Commit: b44f6ef2.
 
 ### O5. Help and music keys (auto)
 
-Commits: 97d524c4, a1122b3c.
+Commits: 97d524c4, a1122b3c, 60a3c3b5.
 
 - **Do:** in the menu, △, a shot; ×. Again with ○ and △ to close. Then □
   twice, with the sound recorded (`--audio`).
@@ -458,23 +633,28 @@ Commits: 97d524c4, a1122b3c.
     drawn sharp, and Vita labels: "CONTINUE GAME", "BRINGS THIS SCREEN
     BACK", "USE / ATTACK", "SWIPE REAR PAD FOR MFD PAGES";
   - ×, ○ and △ each close it;
+  - closed, the MFDs beside the menu show their pages again at once (paneled),
+    as before △, not blank until the menu closes;
   - □ stops the music, □ again brings it back.
 - **Record:** the shots, `analyze` of the sound.
 
 ### O6. French and German (auto)
 
-Commits: 1dce72c5, 80c56c56, a1122b3c, b44f6ef2.
+Commits: 1dce72c5, 80c56c56, a1122b3c, b44f6ef2, a86de52f.
 
 - **Do:** Options → Language → French. A shot of each menu page, the
   hint, the help screen, a SELECT description, Quit (answer No). Then
   German, the same. Then back to the language the user had.
 - **Pass:**
-  - every label is translated and fits its button; descriptions fit in
-    three lines;
-  - French: hint "Aide" / "Infos", "Lect. journ.", "Modèle Sauv.", Off /
+  - every label is translated and fits its button, clear of its
+    borders (in English too: "Menu Curs.", "Popup Curs.", "Log Auto");
+    descriptions fit in three lines;
+  - French: hint "Aide" / "Infos", "Curs. menu", "Lect. journ.",
+    "Modèle Sauv", Off /
     On as "Non" / "Oui", Quit asks "Quitter la partie ?", help "CONTINUER
     LE JEU";
-  - German: "Hilfe" / "Info", "Namensvorl.", Quit asks "Spiel beenden?",
+  - German: "Hilfe" / "Info", "Menüzeiger", "Popup-Info", "Auto-Logs",
+    "Sp.-Vorlage", Quit asks "Spiel beenden?",
     help "SPIEL FORTSETZEN".
 - **Record:** the shots; the language put back.
 
@@ -492,17 +672,20 @@ a959bd84.
 
 ### O8. Settings kept (auto)
 
-Commits: c7025f36, 98828677, a6b2adb8, 6197aae3, a76d4865.
+Commits: c7025f36, 98828677, a6b2adb8, 6197aae3, a76d4865, 6a297705.
 
 - **Do:** change these from their current values: the music off (□),
-  Popup cursors, Menu Cursor, Log autoplay. Quit, launch again, look at
-  each. Put each back, quit, launch, and look again.
+  Popup Curs., Menu Curs., Log Auto. Quit, launch again, look at
+  each; on the main menu, before any touch, push the right stick up
+  and left. Put each back, quit, launch, and look again.
 - **Pass:**
   - each one is as left after the relaunch, both times;
   - with the music off, the main menu and the game are silent after the
     relaunch;
-  - with Menu Cursor on, a cursor shows in the menus and the right stick
-    moves it; off, there is none, and touch still selects.
+  - with Menu Curs. on, a cursor shows in the menus and the right stick
+    moves it, on the main menu too just after the launch, before any
+    touch (it starts in the middle); off, there is none, and touch still
+    selects.
 - **Record:** the shots, and `prefs.txt` against `prefs-before.txt`.
 
 ### O9. Quit goes to the main menu (auto)
@@ -536,6 +719,53 @@ Commit: 1e4a9db8.
   or drawn over something else.
 - **Record:** the shots.
 
+### O12. Volumes kept through loads and New Game (auto)
+
+The music bar's end plays as loud as its old default, 75, did; the
+volumes of `prefs.txt` are the player's, and a save's are not used.
+
+- **Do:** with the game closed, put `music-volume = 72` in `prefs.txt` in
+  place of `music-level`; launch, load slot 1, open and close the menu.
+  Then, the game closed, `music-level = 96`, `sfx-volume = 80` and
+  `alog-volume = 90`; launch. Load slots 1 to 7 in turn, opening and
+  closing the menu after each and looking at the Audio page; then a New
+  Game, the same. Last, Log Auto. on, load slot 7, walk into the log and
+  open and close the menu while it plays. Put `prefs.txt` back.
+- **Pass:**
+  - the old file's 72 is written back as `music-level = 96`, with no
+    `music-volume`;
+  - after each load, the New Game and the log, `prefs.txt` still has 96,
+    80 and 90, and the Audio page's bars are where slot 1 put them;
+  - by ear, on the Vita: the music at the bar's end, the new default, is
+    as loud as before.
+- **Record:** the `prefs.txt` read after each step, and the Audio page's
+  shots.
+
+### O13. Bars' defaults and steps (auto)
+
+Commit: f9b10d7d.
+
+The default's mark gives the default itself, even where it falls between
+two pixels (Double-click, 21845 at pixel 12.67, gave 20695); the look
+speeds move one value a press. PC side: `tests/sliderbar/run.sh`.
+
+- **Do:** start from the defaults (`double-click = 21845`, `gamma = 29`,
+  `vita-gyro-speed = 5`, `vita-controller-speed = 10`, the volumes at
+  their ends). On the Input page, grab Double-click: → three times, ←
+  three times, ×; grab Gyro Speed: →, ×, close the menu and read
+  `prefs.txt`, then the same with ←. Look Speed the same. On Options,
+  Gamma → twice, ← twice; on Audio, a volume ← twice, → twice. Close the
+  menu and read `prefs.txt` after each page.
+- **Pass:**
+  - Double-click's handle stops on the mark on the way back, and
+    `double-click = 21845`;
+  - each press moves Gyro Speed and Look Speed by one: 6 then 5, 11 then
+    10; from 0 to the end takes 15 (gyro) and 25 presses;
+  - Gamma is back at 29, the volume at its end;
+  - each handle at its default sits on its mark.
+- **Record:** the shots of each bar at its default, and the `prefs.txt`
+  reads.
+
 ## S: saving and loading
 
 Every save goes to slot 8. Overwriting it needs no question each time:
@@ -557,12 +787,13 @@ Commits: 68d990dc, 376f97ee.
 
 ### S2. Only Enter saves (auto)
 
-Commit: 2013efb7.
+Commits: 2013efb7, b4cd0906.
 
 - **Do:** Save, slot 8, × (the keyboard opens), ○. Then × on it again,
   clear the name, Enter. Then a name of spaces only, Enter. Then a name,
   Enter.
-- **Pass:** ○ saves nothing and leaves the slot's name; an empty or
+- **Pass:** ○ saves nothing and leaves the slot's name, and the line over
+  the slots reads "Select which slot to save game into." again; an empty or
   spaces-only name opens the keyboard again; only Enter on a name saves.
 - **Record:** the slot's name after each step.
 
@@ -570,11 +801,18 @@ Commit: 2013efb7.
 
 Commits: bc59a4cd, 34e9af3e.
 
-- **Do:** load `TEST start`, walk a few steps, pick something up. Save to
-  slot 8 with a recording running (`record 6 ... &`). Walk away, then Load
-  slot 8, Yes, with a recording. `analyze` both.
+- **Do:** load `TEST start`, walk a few steps, pick something up (□, the
+  cursor on an item in reach). Save to slot 8 with a recording running
+  (`record 6 ... &`). Walk away, then Load slot 8, Yes, with a recording.
+  `analyze` both, and read each freeze's `spike` line in `profile.txt`.
 - **Pass:**
-  - the save's freeze lasts about one second (9 to 12 s before);
+  - the save's freeze lasts about one second (it took 9 to 12 s before
+    these commits): 0.88 to 1.16 s on 2026-12-03, three saves each on
+    f92c9072 and the build before it, just after loading `TEST start`.
+    It varies with the game's state, through the line's `respack`: the
+    first save after a load is the slowest, and after a longer session
+    one took 1.54 s (`respack=577`). A longer one is judged against the
+    build before the change, at the same spot;
   - the load is about 0.7 s;
   - the loaded game is the saved one: place, inventory, health;
   - no `savgam07.dat.tmp` or `.new` is left (`$VITACTL ls
@@ -603,14 +841,23 @@ Commits: 94e3c1e5, 20c10327.
   No go back to the slots; Yes loads.
 - **Record:** the shots.
 
-### S6. A save in cyberspace (auto)
+### S6. No save in cyberspace (auto)
 
-Commits: 68d990dc, bc59a4cd.
+Commit: a959bd84.
 
-- **Do:** load `TEST cyber`, go into cyberspace, save to slot 8, then load
-  it.
-- **Pass:** the name offered is "Save N" with no floor; the load puts the
-  player back in cyberspace.
+The game has never saved in cyberspace; this checks that the menu says so
+and that L / R don't stop on a Save page it can't show.
+
+- **Do:** load `TEST cyber`, double-tap the terminal to go into
+  cyberspace. START, × on Save Game. START again, Load Game, then L and R.
+  ○ back to the main list.
+- **Pass:**
+  - × on Save Game closes the menu (as the original game does), and the
+    message line says "Cannot save games in cyberspace.";
+  - L from Load goes to the last page (Profiler in the profile build,
+    Options in the game build) and R from there back to Load: Save is
+    skipped, with no message;
+  - no save file changes (`$VITACTL ls`).
 - **Record:** the shots.
 
 ### S7. A stopped save is finished (by hand)
@@ -632,22 +879,29 @@ for each push and each delete.
   is gone, and slot 8 holds slot 1's game, under its name.
 - **Record:** the listings; slot 8 is then just a copy of slot 1.
 
-### S8. A failed save (by hand, experimental)
+### S8. A failed save (by hand)
 
 Commits: f2077413, ca66c4c9.
 
-No hook forces a save to fail and a full card can't be set up. This tries
-a folder in the way of the save's first file. It hasn't been tried yet:
-if no box shows, the test tells nothing.
+No hook forces a save to fail and a full card can't be set up. A folder
+in the way of the save's first file makes it fail. The folder needs a
+file in it: an empty one is deleted by the save's `remove()` of a
+leftover `.tmp` (`file_replace_finish()` in `filecopy.c`), and the save
+then goes through (seen on 2026-12-06).
 
-- **Do:** with the user's OK, `$VITACTL mkdir
-  ux0:data/systemshock/savgam07.dat.tmp`; save to slot 8; then `rmdir` it,
-  with the same OK noted.
+- **Do:** with the user's OK for each change on the Vita, copy
+  `savgam07.dat` to `$DEST` first. `$VITACTL mkdir
+  ux0:data/systemshock/savgam07.dat.tmp`, then `push` a small file into
+  it; save to slot 8. The box takes × twice (the first gives OK the
+  focus). Then load slot 8. Afterwards `rm` the file and `rmdir` the
+  folder.
 - **Pass:** a system box: "The game couldn't be saved. Check that the
   memory card isn't full, then try again. Existing saves have not been
   altered."; the save slots come back with slot 8 focused under its old
-  name, and it still loads.
-- **Record:** whether the box showed; that the folder is gone.
+  name; `savgam07.dat` is the same as its copy, byte for byte, with no
+  `.new` beside it; it still loads.
+- **Record:** whether the box showed; the checksums; that the folder is
+  gone.
 
 ## A: logs, music and sound
 
@@ -657,10 +911,14 @@ Start the video with `--audio` for these.
 
 Commits: 6197aae3, 29cac4eb.
 
-- **Do:** Log autoplay on, Messages on Both. Load `TEST log`, walk to the
-  message, recording. Then load it again with Log autoplay off.
-- **Pass:** on: the message plays as it arrives, voice and text;
-  off: it waits behind the sender's face in the MFD, as in the original.
+- **Do:** Log Auto on, Messages on Both. Load `TEST log`, walk to the
+  message, recording. Then load it again with Log Auto off.
+- **Pass:** on: the message plays as it arrives, voice and text (the
+  music stops for it, `music=0%`);
+  off: it doesn't play, as in the original: "You have new mail." shows
+  and the E icon flashes at the right edge, with no voice and the music
+  going on; the MFDs may stay as they were (the sender's face goes to an
+  MFD slot that isn't necessarily on screen).
 - **Record:** `analyze` of the first, the shots.
 
 ### A2. A log, from start to end (semi)
@@ -691,9 +949,41 @@ Commit: 65a33543.
 
 Commits: 6c75512f, 9d83adc1, 07d70cc1.
 
-- **Do:** from `TEST start`, walk through a few doors into other music
-  zones, for two minutes. Pull `profile.txt`.
-- **Pass:** no `spike` line at a zone's edge longer than about 15 ms;
+The level 1 music zone edge at hand is the lift's door, between squares
+15,36 and 15,37 (on level 2, 15,39 and 15,40). The test saves are at
+mission difficulty 1, where a bulkhead on the way to the lift stays
+locked: start a New Game instead, combat 0 and mission 0 (the name "test"
+is already filled in).
+
+The doors on the way open with a double-tap, free look off (D-pad ↓), and
+shut again after a second or two: free look back on and walk through at
+once. Or with free look on, □: it uses what is under the crosshair (so does
+the script, the keypad and the lift's panel too). The route (`at=`, headings 0 = +y, 90 = +x):
+
+1. From the bed (`30.5,22.6`) walk west down into the start room, to about
+   `26.7,23.0`; its door is north (`26.7,23.7`).
+2. Through it, west to `20.5,25.5`, south round the console to
+   `20.5,22.6`, then `21.0,21.1` and `20.4,20.5`.
+3. Face about 237: the keypad on the left of the green door. Double-tap
+   the keypad (at mission 1, as in `TEST start`, that is what opens the
+   door; no code), turn right to about 282 and walk through, to
+   `18.3,20.9`.
+4. North: the bulkhead at `17.9,22.7`, then up the hallway along x 17.4
+   to `16.3,34.7`: a second bulkhead (the one locked at mission 1), to
+   `16.0,36.5`.
+5. The lift's orange door at `15.5,36.7`, into the lift (`15.3,37.7`).
+   Cross it out and in a few times: facing about 158 from inside,
+   double-tap, walk out a square and back.
+6. The lift's panel: face about 245, look down a little, double-tap it;
+   the floors show in the left MFD. Tap 2; on level 2 cross its door the
+   same way; back with 1.
+
+- **Do:** the route above, the crossings and the two rides (about five
+  minutes). Pull `profile.txt`.
+- **Note:** on the way, a trigger of the original game turns On-line help
+  off and saves the settings: put it back after (the script does).
+- **Pass:** no `spike` line where the music's change of zone
+  (`fade_into_location` in its `notes=`) took more than about 15 ms;
   `mcb0=0`, `amask=60000`; `cutwait` under 1 ms.
 - **Record:** the longest spikes and where they were (`at=`).
 
@@ -730,9 +1020,13 @@ Commits: e0c00843, 2526be3e, f5a738cf, b162ec14 (SHADOWS.md steps 1 to
 Commits: 7be370f8, 42628ddc, 4106d50a, 2a07e880.
 
 - **Do:** load `TEST start` and, a shot each: the options panel open and
-  the Gamma bar moved (then put back); the zoom box (touch and drag the
-  briefcase); a video mail if one is at hand; the help screen; the
-  cursor across the view's edge; the map. Do it in full screen and in the
+  the Gamma bar moved (then put back); the zoom box (a quick double-tap
+  on the closed briefcase opens it in an MFD, with a recording: the box
+  lasts about a third of a second; a drag turns the view, and □ sends an
+  object to the inventory without a box; load again for the other view,
+  as the briefcase stays open); a video mail if one is at hand; the help
+  screen; the cursor across the view's edge; the map (`TEST hallway`:
+  the map MFD's FULL, then DONE). Do it in full screen and in the
   paneled view.
 - **Pass:**
   - behind the panel, the gamma and the help, the view stays smooth;
@@ -758,18 +1052,40 @@ Commits: 4106d50a, 42628ddc, ca759e68.
 
 Commits: 50e6db2a, 14fd1682.
 
-- **Do:** load `TEST bridge`; shots on the bridge, looking down through
-  it, and from under it looking up.
+The save starts with the bridge off, at `at=2:23.0,28.5` facing 37°. Its
+lever is on the left wall: one step forward, then a double tap on it with
+free look off ("force bridge control"). The bridge then spans x 23.5 to
+26.5 along y 29.5, at height 141 (the floor at either end is 143); the
+trench under it is at 79, with stairs back up at about x 24.4, y 30.5.
+
+- **Do:** load `TEST bridge`, turn the bridge on. Free look on (D-pad ↓),
+  turn right to 91° (along the bridge), strafe left onto it and walk to
+  its middle (about `24.5,29.5`); shots looking down through it. Then
+  strafe left off its side into the trench, go back under it to about
+  `25.7,29.7`, face about 255° and look up; shots.
 - **Pass:** the bridge is translucent, coloured once (not twice over),
   with what is behind it showing through.
 - **Record:** the shots.
 
-### R5. Cyberspace (auto)
+### R5. Cyberspace (semi)
 
 Commit: 68e65aef.
 
-- **Do:** load `TEST cyber`, go in; move and turn for 30 s, shots; come
-  out.
+The cyberspace controls (see TODO.md): D-pad ↓ turns free look on, and
+then the right stick turns and pitches; the left stick **pulled back**
+flies forward (pushed up, it pitches the view up, as the right stick
+does). The view on arrival varies (see TODO.md). vitactl gets in and moves
+fine. By hand, it caught the exit only once in several tries on 2026-12-06;
+`run-auto.py`'s P6 steers on the picture since 2026-12-22 (the pyramids'
+brown-orange, not the health node's brighter orange): out in under 40 s in
+three runs out of three.
+
+- **Do:** load `TEST cyber`, double-tap the terminal to go in; move and
+  turn for 30 s, shots. Come out by the exit: a star of five orange
+  pyramids behind the arrival point and above it. On arrival it is too
+  close to fly into: in free look, fly forward a little (away from it),
+  turn round with the right stick, pitch up about 60°, and fly into the
+  star's centre.
 - **Pass:** the shaded polygons, lines and points draw, with no holes;
   coming in and out are quick (P6); the station looks as before after.
 - **Record:** the shots.
@@ -778,9 +1094,22 @@ Commit: 68e65aef.
 
 Commits: 07d70cc1, 14fd1682.
 
-- **Do:** load `TEST level3`; shots of the translucent things there.
-- **Pass:** they are see-through, tinted once, and not solid or doubled.
-- **Record:** the shots.
+The translucent thing at `TEST level3` is an invisible mutant (the log's
+`tlucbm` in `gpukinds=`; combat difficulty 0, so it doesn't attack). It
+wanders in the dark part of the corridor: ahead on arrival (facing west),
+later for example north of about `29.5,27.8`, or just ahead when turning
+west at the lit east end (about `35.5,27.8`). The background behind it is
+always pitch black there, so there is nothing to see through or tint
+(checked 2026-12-06, also in a recording by hand); only its label tells
+where it is.
+
+- **Do:** load `TEST level3`, with On-line help on (its line names what
+  is under the cursor; a New Game's trigger turns it off, so the runner
+  turns it on and back); shots with the mutant in view (`tlucbm` > 0
+  in the log), the cursor on it.
+- **Pass:** "INVISIBLE MUTANT" shows under the cursor, and nothing solid
+  or doubled is drawn where it stands.
+- **Record:** the shots and the `tlucbm` values.
 
 ### R7. The self-checks (auto, profile build, Checks)
 
@@ -791,14 +1120,14 @@ smooth shadows.
 - **Do:** with `profile.txt` and `gpudumps/` cleared, Profile on Checks:
   two minutes in `TEST start` (walking, opening the menu), one in `TEST
   hallway`, and one each in `TEST bridge` and `TEST cyber` if time
-  allows. Quit, pull `profile.txt` and `gpudumps/`. Make pictures of a
+  allows. Pull `profile.txt` and `gpudumps/`. Make pictures of a
   dump: `python3 -I docs/shadows_preview.py "$DEST/gpudumps/NN"`.
 - **Pass** (the last line's totals; [PROFILING.md](PROFILING.md), "The
   self-checks' results"):
   - `check=0/n` and `leaks=0`;
   - `hudcheck=0/n`, `hudzero=0/n`;
   - `sidecheck=a/0/c`, with `a` most of `c` in the station;
-  - `gpudiff` a few percent;
+  - `gpudiff` a few percent (7 to 9 % in `TEST start` on 2026-12-03);
   - `gpufallbacks=0`, `logdrop=0`;
   - each dump's `NN-info.txt` says `mismatch=0`.
 - **Record:** the totals, the dumps' pictures.
@@ -828,13 +1157,18 @@ the change.
 | test | where | expected |
 |---|---|---|
 | P1 | `TEST start`, full screen, still | `fps=60.0`, `swapwait` > 0 |
-| P2 | `TEST hallway`, behind the bulkhead (about `18.7,23.28`), then in front, the door open | about 58 to 60, then about 51 to 54 fps |
-| P3 | `TEST bridge`, on the bridge, then under it | 60 fps both |
-| P4 | `TEST level3`, walking through squares 27 to 29 / 32 to 36 | median about 57 fps, the slowest second about 48 |
+| P2 | `TEST hallway`, facing north (heading about 0), the bulkhead open (it stayed open on its own for minutes on 2026-12-06): where it loads (about `17.9,21.1`), at the door (about `17.8,21.9`), then behind it (about `18.7,23.3`, through the door); paneled, then full screen | about 58 to 60 fps all six (2026-12-06: 60.0 and 60.0 where it loads, 58.7 and 58.5 at the door, 58.6 and 60.0 behind), with On-line help off |
+| P3 | `TEST bridge`, on the bridge (about `24.5,29.5`, R4), then under it (about `25.7,29.7`, looking up); paneled, then full screen | 60 fps all four |
+| P4 | `TEST level3`, a minute walking back and forth along the corridor (x about 28 to 36.5, y 27.8; in free look, D-pad ↓, turn round at each end); paneled, then full screen | paneled 60 fps throughout; full screen median 60, the slowest second about 53 (dips walking east, toward the lit end) |
 
 Commits: 70d7763d, 4ee1af12, b2dfd4b8, the GPU steps, fc21dbb7, 60b02ca5,
 50e6db2a, 07d70cc1, 42628ddc, the smooth shadows.
 
+- **On-line help off** (Options) while measuring, as for the figures above:
+  its search for the object in front (`helpscan`) costs about 2 ms a frame.
+  With it on, the default, P2's places in full screen gave 59, 53 to 55 and
+  56 to 58 fps on 2026-12-20. A place is not the same a quarter of a square
+  further: 1 to 2 fps at the door.
 - **Record:** for each, the medians of `fps`, `frame_avg`, `swapwait`,
   `render3d` and `gpuwait`, and `gpuscenes` (1 in the station).
 
@@ -843,9 +1177,13 @@ Commits: 70d7763d, 4ee1af12, b2dfd4b8, the GPU steps, fc21dbb7, 60b02ca5,
 Commits: 65a33543, 9d9bc637, dc06bdf4, adb89bb4, 6c75512f, 9d83adc1,
 536b26d2, 45b0ac89.
 
-- **Do:** from `TEST start`, two minutes of play: walking, a door, a
-  fight if there is one, a click on an object in the view, a mail opened.
-  Pull `profile.txt`.
+- **Do:** load `TEST start`; two minutes of play: double-tap the
+  briefcase (a click on an object in the view); P7's walk through the
+  door; on along A4's route through the keypad door and the bulkhead, up
+  the hallway. The serv-bot there doesn't attack (combat 0). Then a mail:
+  load `TEST log` and walk to it, as in A1 (the mail needs the data
+  reader: in `TEST start` it is still on the floor, in `TEST log` it is in
+  the inventory). Pull `profile.txt`; a load's own freeze is P6's.
 - **Pass:** about one `spike` line a minute or fewer (0.6 at the last
   measure); none from a click, a mail or new art showing.
 - **Record:** spikes a minute, the three longest and what they name.
@@ -855,20 +1193,58 @@ Commits: 65a33543, 9d9bc637, dc06bdf4, adb89bb4, 6c75512f, 9d83adc1,
 Commits: bc59a4cd, dc06bdf4.
 
 - **Do:** with recordings, `analyze` each freeze: New Game to the start
-  room, a save (S3), a load (S3), into cyberspace and out (`TEST cyber`),
-  a lift ride if one is at hand.
+  room, a save (S3), a load (S3), into cyberspace and out by the exit
+  (`TEST cyber`, R5), the lift to level 2 and back (A4's route; `record
+  15 … --before 2`, then tap the floor). The New Game's freeze hides
+  behind the help screen's still picture: take it from its `spike` line
+  (`frame=`), as for the others if a video is unclear. It is the line in
+  the main menu (`mode=4`, `load_level_from_file` in `notes=`); the one
+  after it, `olh_overlay`, is the help screen waiting for ×, not a freeze.
+  The script leaves the lift to A4, which measures its two rides.
 - **Pass:** about 0.85 s, 0.9 s, 0.7 s, 0.8 s in and 0.5 s out, and 0.4 to
   0.7 s.
 - **Record:** each time.
 
 ### P7. A walk on video (auto)
 
-- **Do:** `$VITACTL record 30 "$DEST/p7-walk.mkv" &` while `run` plays a
-  walk from `TEST start` through the first door (a file of `stick` and
-  `wait` lines). `analyze` it.
+- **Do:** load `TEST start`, then `$VITACTL record 30 "$DEST/p7-walk.mkv"
+  &` and at once `$VITACTL run docs/runs/p7-walk.txt` (through the start room's
+  door, about 8 s). `analyze` it. Paneled, then full screen (the icon at
+  the top of the left column, after the load).
 - **Pass:** about 60 frames a second at `--size 864x488` or `480x272`;
-  no freeze; no sudden change that isn't the game's.
+  no freeze; no sudden change that isn't the game's. In full screen the
+  view keeps drifting after the walk and the consoles' screens animate: `analyze` flags those as sudden changes,
+  and still stretches of 120 to 150 ms where the view stands still; the
+  log's seconds tell (`fps=60`, no `spike` line).
 - **Record:** `analyze`'s figures, the frames it flags.
+
+### P8. Quitting from a heavy view (auto)
+
+Commits: dec8c107 (the log's writer above the workers), 3ff09732 (the stall
+watcher, `stall` lines: [PROFILING.md](PROFILING.md), "Stutters").
+
+The freeze at quitting of S7c ([PERFORMANCE.md](PERFORMANCE.md), "The
+freeze at quitting"): 21.2 s, a write of the log held for 30.8 s and the
+settings' write waiting behind it.
+
+- **Do:** Timings, On-line help off. Six rounds (ten with `--long`),
+  paneled and full screen in turn: load `TEST hallway`, walk to the door
+  (about `17.8,21.87`, facing north), stand 30 s (60 with `--long`). Put
+  the view back to paneled, then in the same opening of the menu: Input,
+  flip Popup Curs., ○, Quit, Yes. The quit then writes `prefs.txt`, as in
+  S7c. Popup Curs. is put back at the end.
+- **Pass:**
+  - every quit reaches the main menu, and `prefs.txt` has the change;
+  - the quit's longest frame is under 1.5 s (about 0.47 s as a rule);
+  - `logio` stays under 2 s and `logdrop` doesn't grow;
+  - no `stall` line of the writer's (`wrms` over 0), nor any over 1.5 s.
+    The main thread's own long frames (a load or a save of about a
+    second) are left out.
+- **Look:** a stall or a write of 1.5 to 3 s (the card's own slow
+  moments are 1 to 2 s): the note quotes the `stall` line.
+- **Fail:** a quit over 3 s, a stall over 3 s, lines dropped.
+- **Record:** the longest frames at the quits, `logio`, the `stall`
+  lines.
 
 ## F: fixed bugs
 
@@ -887,7 +1263,8 @@ Commits: 26b48072, 397e3ab6.
 Commits: cfab535a, 3e7221ee, 7f61c08a.
 
 - **Do:** ten times: main menu → Continue → in the game → menu, Quit →
-  main menu → Introduction, skipped. Record the last round.
+  main menu → Play Intro, skipped. Continue opens the save list: load
+  slot 1. Record the last round (30 s covers it).
 - **Pass:** no crash, no frozen or torn frame at any switch.
 - **Record:** `analyze` of the last round.
 
@@ -895,10 +1272,17 @@ Commits: cfab535a, 3e7221ee, 7f61c08a.
 
 - **With Checks on:** a hitch about three times a second (the checked
   frames, 68 to 110 ms), `fps` reading 61 to 63, `gpudiff` of a few
-  percent. Stutters are judged with Timings, by the `spike` lines.
-- **The heavy places:** 48 to 57 fps at level 1 square 18,23 facing north
-  and at 14,30; about 51 to 54 in front of the medical bulkhead, the door
-  open; about 57 on level 3. Those are the places' own weight
+  percent (7 to 9 % in the start room). Stutters are judged with Timings,
+  by the `spike` lines.
+- **Starting the intro:** the main menu stays still and silent for about
+  4.2 s before Play Intro starts (`resload` in the `spike` line), every
+  time; × pressed then is lost.
+- **The profile build's overlay** covers the top of the screen: the
+  menu's hint (O1) among others.
+- **The heavy places:** about 58 to 60 fps around the medical bulkhead
+  (level 1, squares 17 to 18, 21 to 23, facing north), the door open;
+  48 to 57 there and at 14,30 before 2026-12-06. About 57 on level 3, and
+  slower standing views there (TODO.md). Those are the places' own weight
   ([PERFORMANCE.md](PERFORMANCE.md), S11 and S13).
 - **Sound:** an audio log's voice starts 0.13 to 0.38 s late; about 8 ms
   the first time a music zone's score is read.
@@ -912,19 +1296,22 @@ Commits: cfab535a, 3e7221ee, 7f61c08a.
 
 ## Which tests for which change
 
+`run-auto.py --for-change` reads this table: a row's first words are in its
+`FILES`, with the files they stand for.
+
 | changed | tests |
 |---|---|
 | `src/MacSrc/VitaGpu.c`, the shaders, the 3D renderer, the multicore rasterizer | U3, R1 to R7, P1 to P4, P7, F2 |
 | The smooth shadows, `shadows` | U3, R1, R2, R7, R8, P1, P2 |
 | The HUD, `hudkeep.c`, the fonts | R2, R3, R7, O11, P5 |
-| `src/GameSrc/wrapper.c`, the in-game menu | O1 to O10, S1, S2, S5, I4 |
+| `src/GameSrc/wrapper.c`, the in-game menu | O1 to O10, O13, S1, S2, S5, I4 |
 | `src/GameSrc/setup.c`, the main menu, New Game | U1, U2, N1 to N7, O9 |
 | `src/Libraries/INPUT/Source/sdl_events.c`, the controls | I1 to I5, N1, N3, O1, O2 |
 | Saving, `filecopy.c`, the resource files | S1 to S8, F1, P6 |
-| `src/MacSrc/Prefs.c` | O3, O8, O10, I5, R8 |
+| `src/MacSrc/Prefs.c` | O3, O8, O10, I5, R8, P8 |
 | Sound, music, audio logs | A1 to A5, N7, O5, P5 |
 | Start-up, `src/MacSrc/Shock.c` | U1 to U6 |
-| The profile build, `vprof.c` | U3, U4, R7, P1 |
+| The profile build, `vprof.c` | U3, U4, R7, P1, P8 |
 | Code removed or tidied, with nothing meant to change | the quick pass, then the tests of each area it touched |
 | The help screen, `olh.c` | O5, O6 |
 | Any language string | O6 |
@@ -949,7 +1336,7 @@ Commits: cfab535a, 3e7221ee, 7f61c08a.
   - `shadelut`: the smooth shadows' colour table.
 - **Can't be set off on purpose:** the "object system damaged" warning
   and its No (c42af66c), "Not enough graphics memory for the screen", a
-  full card (S8 is an attempt), a worker thread that fails to start
+  full card (S8 makes a save fail another way), a worker thread that fails to start
   (77ce7e64, `tests/rastq`).
 - **The commits with nothing to see in the game:** the build
   (b6f87d85, afc44ede, 4d0c359d), the docs (6f8c2383 among them) and the

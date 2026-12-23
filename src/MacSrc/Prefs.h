@@ -78,8 +78,15 @@ typedef struct {
 // table's rows (docs/SHADOWS.md), or the light table's rows as they are
 #define SHADOWS_SMOOTH 0
 #define SHADOWS_ORIGINAL 1
-// The music's volume by default (0 to 100), where the Audio page's mark is
-#define MUSIC_VOLUME_DEFAULT 75
+// The music's volume by default (0 to 100), where the Audio page's mark is:
+// the bar's end
+#define MUSIC_VOLUME_DEFAULT 100
+// How loud the music bar's end plays, in percent of the music's own volume:
+// what its default, 75, gave before the bar was stretched to end there. The
+// Vita's music is as loud as it always was by default, and no louder.
+#define MUSIC_VOLUME_FULL 75
+// A channel's volume (0 to 127) played at a volume of the bar (0 to 100)
+#define MUSIC_VOLUME_PLAYED(chan, vol) ((chan) * (vol) * MUSIC_VOLUME_FULL / 10000)
 
 //--------------------
 //  Globals

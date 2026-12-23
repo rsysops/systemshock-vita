@@ -54,6 +54,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "gr2ss.h"
 #include "game_screen.h"
 #include "sndcall.h"
+#include "wrapper.h"
 #include "vprof.h"
 
 // ----------
@@ -99,6 +100,7 @@ void game_loop(void) {
             draw_pause_string();
             redraw_paused = FALSE;
         }
+        wrapper_keyboard_check(); // the in-game menu pauses the game
         // KLC - does nothing!  loopLine(GL|0x1D,synchronous_update());
         if (music_on)
             loopLine(GL|0x1C, mlimbs_do_ai());

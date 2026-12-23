@@ -67,6 +67,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #include "audiolog.h"
 #include "resimage.h"
+#include "sliderbar.h"
 
 #include "mfdart.h" // for the slider bar
 
@@ -149,7 +150,7 @@ enum {
 };
 
 #define PAGE_NONE -1           // main list: PgUp/PgDn do nothing there
-#define OPANEL_SLIDER_STEP 5   // pixels a grabbed bar moves per Left/Right press (same as the mouse wheel)
+#define OPANEL_SLIDER_STEP 5   // pixels a grabbed bar moves per Left/Right press (same as the mouse wheel), but see SLIDERBAR_FINE_MAX
 #define OPANEL_ALIGN_SLACK 8   // alignment tolerance, in doubled-centre units (4 px): bars sit lower in their slot than buttons
 #define FOCUS_BUTTON_COLOR (BUTTON_COLOR - 2) // focused widget: lighter green
 // current choice (e.g. the resolution in use): gold matching the button green's brightness,
@@ -167,10 +168,11 @@ static uchar (*opanel_verify_no)(uchar) = NULL; // a confirmation's "No", which 
 static int opanel_queued_focus = -1;       // focus the next screen should start on
 static uchar opanel_slider_editing = FALSE; // focused bar grabbed with Enter: Left/Right move it
 static int opanel_save_armed_line = -1;    // save slot whose name keyboard was opened by Enter; next Enter saves
+static uchar opanel_save_keyboard_up = FALSE; // a save slot's keyboard opened, not yet seen closed (wrapper_keyboard_check)
 static uchar opanel_tip_on = FALSE;        // SELECT (F3) turned settings' descriptions on (opanel_draw_hints)
 static uchar opanel_tip_drawn = FALSE;     // and one is on the screen, over the view
 
-static void opanel_screen_begin(void (*self)(void), void (*parent)(void), int page, uchar entry_button);
+static uchar opanel_screen_begin(void (*self)(void), void (*parent)(void), int page, uchar entry_button);
 static void opanel_go_back(void);
 static void opanel_draw_hints(void);
 void opanel_redraw(uchar back);
@@ -211,6 +213,9 @@ extern grs_canvas inv_view360_canvas;
 // when the value changes, and is passed the new value.  The value is
 // updated continuously if smooth==TRUE; otherwise it is updated upon
 // mouse-up.
+// The pixel and the value are converted by sliderbar.h: to the nearest
+// both ways, and the default's mark (baseval) gives the default (defval)
+// exactly, even where it falls between two pixels.
 //
 typedef struct {
     uchar color;
@@ -220,7 +225,8 @@ typedef struct {
     uchar dragging; // press started on this slider; only then does it follow the pointer
     Ref descrip;
     uint maxval;
-    uchar baseval;
+    uchar baseval; // the default's mark, a pixel
+    uint defval;   // the default, a value
     uchar type;
     uchar smooth;
     void *curval;
@@ -371,14 +377,17 @@ static struct {
     {REF_STR_GyroOff, {"Disabled", "D\x82sactiv\x82" "e", "Aus"}},
     {REF_STR_ControllerLookSpeed, {"Look Speed", "Vitesse vue", "Blicktempo"}},
     {REF_STR_GyroLookSpeed, {"Gyro Speed", "Vitesse gyro", "Gyro-Tempo"}},
-    {REF_STR_Cursor, {"Menu Cursor", "Curseur menu", "Men\x81-Cursor"}},
+    {REF_STR_Cursor, {"Menu Curs.", "Curs. menu", "Men\x81zeiger"}},
+    // the game's Popup Cursor, too wide in English and German (French has "Curseur")
+    {REF_STR_OptionsText + 0, {"Popup Curs.", "", "Popup-Info"}},
     // the message line of the confirmation before loading a save
     {REF_STR_LoadConfirm, {"Load this save?", "Charger cette sauvegarde ?", "Diesen Spielstand laden?"}},
     // and before quitting: an empty text is the game's own (in English, "Do you really want to exit?")
     {REF_STR_QuitConfirm, {"", "Quitter la partie ?", "Spiel beenden?"}},
-    // the buttons fit about 12 characters: the label isn't wrapped
-    {REF_STR_AutoplayLogs, {"Log autoplay", "Lect. journ.", "Log autoplay"}},
-    {REF_STR_SaveTemplate, {"Save Templ.", "Mod\x8a" "le Sauv.", "Namensvorl."}},
+    // a button's label fits 42 px of the small font (tinyTech, about 10 letters), measured
+    // with the font: it isn't wrapped, and a wider one reaches the button's border
+    {REF_STR_AutoplayLogs, {"Log Auto", "Lect. journ.", "Auto-Logs"}},
+    {REF_STR_SaveTemplate, {"Save Templ.", "Mod\x8a" "le Sauv", "Sp.-Vorlage"}},
     {REF_STR_Profiler, {"Profiler", "Profileur", "Profiler"}},
     {REF_STR_Profile, {"Profile", "Profil", "Profil"}},
     {REF_STR_ProfileTimings, {"Timings", "Temps", "Zeiten"}},
@@ -504,8 +513,7 @@ void slider_deal(uchar butid, uchar deal) {
 
     deal = deal || st->smooth;
 
-    val = (st->sliderpos * (st->maxval + 1)) / (BR(butid).lr.x - BR(butid).ul.x - 3);
-    if (val > st->maxval) val = st->maxval;
+    val = sliderbar_val(st->sliderpos, st->maxval, BR(butid).lr.x - BR(butid).ul.x - 3, st->baseval, st->defval);
 
     multi_set_curval(st->type, st->curval, val, deal ? st->dealfunc : NULL);
 }
@@ -552,25 +560,29 @@ uchar slider_handler(uiEvent *ev, uchar butid) {
     return FALSE;
 }
 
-void slider_init(uchar butid, Ref descrip, uchar type, uchar smooth, void *var, uint maxval, uchar baseval,
+// defval: the setting's default, whose mark the bar shows
+void slider_init(uchar butid, Ref descrip, uchar type, uchar smooth, void *var, uint maxval, uint defval,
                  void *dealfunc, LGRect *r) {
     opt_slider_state *st = &OButtons[butid].user.slider_st;
-    uint val;
+    uint span = r->lr.x - r->ul.x - 3;
+    uint val, base;
 
     if (maxval)
     {
-        val = ((r->lr.x - r->ul.x - 3) * multi_get_curval(type, var)) / maxval;
+        val = sliderbar_pos(multi_get_curval(type, var), maxval, span);
+        base = sliderbar_pos(defval, maxval, span);
     }
     else
     {
         // just put it in the middle
-        val = (r->lr.x - r->ul.x - 3) / 2;
+        val = base = span / 2;
     }
 
     st->color = BUTTON_COLOR;
     st->bvalcol = GREEN_YELLOW_BASE + 1;
     st->sliderpos = val;
-    st->baseval = baseval;
+    st->baseval = base;
+    st->defval = defval;
     st->maxval = maxval;
     st->active = FALSE;
     st->dragging = FALSE;
@@ -870,6 +882,19 @@ static void textlist_keyboard(opt_textlist_state *st, int line) {
     else
         strcpy(name, (st->initmask & (1 << line)) ? textlist_string(st, line) : "");
     VitaStartTextInput(0, name, 1, st->blocksiz - 1);
+    opanel_save_keyboard_up = TRUE;
+}
+
+// The save slots' keyboard closed with ○ gives the game nothing (see VitaPollKeyboard),
+// so the line over the slots goes back from "Type name..." to its own prompt here.
+// Closed with Enter, the line is left: the Enter that follows saves, or opens the
+// keyboard again.
+void wrapper_keyboard_check(void) {
+    if (!wrapper_panel_on || !opanel_save_keyboard_up || VitaKeyboardOpen())
+        return;
+    opanel_save_keyboard_up = FALSE;
+    if (!VitaKeyboardEntered())
+        string_message_info(REF_STR_SaveSlot);
 }
 
 void textlist_draw_line(opt_textlist_state *st, int line, uchar butid) {
@@ -1112,8 +1137,13 @@ uchar can_save();
 static uchar can_save_now(uchar say);
 
 // Every screen init calls this right after clear_obuttons(): it records where Back goes
-// (parent, focusing entry_button there) and which page L/R switch from.
-static void opanel_screen_begin(void (*self)(void), void (*parent)(void), int page, uchar entry_button) {
+// (parent, focusing entry_button there) and which page L/R switch from. A screen other
+// than the last one starts with the message line clear (the last one's title or prompt
+// would stay over it), and TRUE says so; the same screen rebuilding itself keeps its
+// message, and a question (self NULL) gets its own from its caller.
+static uchar opanel_screen_begin(void (*self)(void), void (*parent)(void), int page, uchar entry_button) {
+    uchar entering = self != NULL && self != opanel_screen;
+
     // the same screen rebuilding itself (e.g. after a setting change) keeps its focus
     if (self != NULL && self == opanel_screen && opanel_queued_focus < 0)
         opanel_queued_focus = opanel_prev_focus;
@@ -1123,6 +1153,9 @@ static void opanel_screen_begin(void (*self)(void), void (*parent)(void), int pa
     opanel_page = page;
     opanel_entry_button = entry_button;
     opanel_verify_no = NULL;
+    if (entering)
+        message_info("");
+    return entering;
 }
 
 static uchar opanel_focusable(int b) {
@@ -1255,10 +1288,25 @@ static void opanel_move_focus(int key) {
         opanel_set_focus(best);
 }
 
-static void opanel_slider_step(int b, int delta) {
+// dir: -1 left, 1 right. A bar of few values moves one a press (the look
+// speeds: in pixels, some values would be out of the D-pad's reach)
+static void opanel_slider_step(int b, int dir) {
     opt_slider_state *st = &OButtons[b].user.slider_st;
     int max = BR(b).lr.x - BR(b).ul.x - 3;
-    int pos = st->sliderpos + delta;
+    int pos = st->sliderpos + dir * OPANEL_SLIDER_STEP;
+
+    if (st->maxval && sliderbar_fine(st->maxval)) {
+        int val = (int)multi_get_curval(st->type, st->curval) + dir;
+
+        if (val < 0)
+            val = 0;
+        else if (val > (int)st->maxval)
+            val = st->maxval;
+        st->sliderpos = sliderbar_pos(val, st->maxval, max);
+        multi_set_curval(st->type, st->curval, val, st->dealfunc);
+        draw_button(b);
+        return;
+    }
 
     // a step over the default's mark stops on it, the next one goes on
     if ((st->sliderpos < st->baseval && pos > st->baseval) || (st->sliderpos > st->baseval && pos < st->baseval))
@@ -1499,6 +1547,9 @@ static const char *opanel_tip_text(void) {
 
 static void opanel_render_view(void);
 
+// "PAUSED" is drawn by game_loop() when this is set; a render_run() paints over it
+extern uchar redraw_paused;
+
 // "(triangle) Help (square) Music (select) Info": the pad's F1 / F2 / F3 in opanel_nav_key(),
 // drawn in the button style, and under them the focused setting's description while F3 has
 // them on. The 3D view doesn't redraw while the panel keeps the game paused, so this only
@@ -1583,16 +1634,17 @@ static void opanel_draw_hints(void) {
     gr2ss_override = old_over;
 }
 
-// render_run() repaints the 3D view, over the hints (and a description)
+// render_run() repaints the 3D view, over the hints (and a description) and "PAUSED",
+// which game_loop() draws again
 static void opanel_render_view(void) {
     opanel_tip_drawn = FALSE;
     render_run();
     opanel_draw_hints();
+    redraw_paused = TRUE;
 }
 
 // the help / controls screen, over the whole screen; returns once it's closed
 static void opanel_show_help(void) {
-    extern uchar redraw_paused;
     short page = inv_last_page; // page shown before the panel opened
 
     if (global_fullmap->cyber) {
@@ -1624,6 +1676,15 @@ static void opanel_show_help(void) {
         ss_get_bitmap(&inv_view360_canvas.bm, GAME_MESSAGE_X, GAME_MESSAGE_Y);
         opanel_redraw(FALSE);
     } else {
+        // and the MFDs only blank: their pages are drawn by game_loop(), which doesn't
+        // while the panel keeps the game paused. They're drawn in _offscreen_mfd, where
+        // the panel keeps its buttons (see wrapper_start()): those are put back after.
+        opt_button buttons[MAX_OPTION_BUTTONS];
+
+        memcpy(buttons, OButtons, sizeof(buttons));
+        chg_unset_flg(MFD_UPDATE);
+        mfd_update();
+        memcpy(OButtons, buttons, sizeof(buttons));
         opanel_redraw(TRUE);
     }
     redraw_paused = TRUE;
@@ -1647,7 +1708,7 @@ static uchar opanel_nav_key(uiEvent *ev, int key) {
                 textlist_handler(ev, b); // moves between slots
         } else if (b >= 0 && opanel_slider_editing) {
             if (key == KEY_LEFT || key == KEY_RIGHT)
-                opanel_slider_step(b, key == KEY_LEFT ? -OPANEL_SLIDER_STEP : OPANEL_SLIDER_STEP);
+                opanel_slider_step(b, key == KEY_LEFT ? -1 : 1);
         } else {
             opanel_move_focus(key);
         }
@@ -1776,6 +1837,7 @@ void clear_obuttons() {
     opanel_focus = -1;
     opanel_slider_editing = FALSE;
     opanel_save_armed_line = -1;
+    opanel_save_keyboard_up = FALSE;
 }
 
 void opanel_redraw(uchar back) {
@@ -1912,12 +1974,10 @@ void wrapper_pushbutton_func(uchar butid) {
     switch (butid) {
     case LOAD_BUTTON: // Load Game
         load_screen_init();
-        string_message_info(REF_STR_LoadSlot);
         break;
     case SAVE_BUTTON: // Save Game
         if (can_save()) {
             save_screen_init();
-            string_message_info(REF_STR_SaveSlot);
         } else
             wrapper_panel_close(FALSE);
         break;
@@ -1990,7 +2050,6 @@ void save_verify_pushbutton_handler(uchar butid) { do_savegame_guts(savegame_ver
 uchar save_verify_slorker(uchar butid) {
     strcpy(comments[savegame_verify], comments[NUM_SAVE_SLOTS]);
     opanel_go_back();
-    string_message_info(REF_STR_SaveSlot);
     return TRUE;
 }
 #pragma enable_message(202)
@@ -2022,13 +2081,25 @@ void quit_verify_init(void) { verify_screen_init(quit_verify_pushbutton_handler,
 //
 // THE SOUND OPTIONS SCREEN: Initialization, update funcs
 
+// The music's volume as it plays, the bar's (0 to 100) or lowered under a log; the
+// player's is gShockPrefs.soMusicVolume. The effects' and the logs' are the player's.
 uchar curr_vol_lev = 100;
 uchar curr_sfx_vol = 100;
 uchar curr_alog_vol = 100;
 
+// The player's volumes (prefs.txt) into the game's quest variables, which the bars
+// show and a save keeps: at New Game and at each load, the volumes a save holds
+// being no choice. The effects' is 0 when they are off, as prefs.txt has it.
+void volumes_to_qvars(void) {
+    QUESTVAR_SET(MUSIC_VOLUME_QVAR, VOLUME_TO_QVAR(gShockPrefs.soMusicVolume));
+    QUESTVAR_SET(SFX_VOLUME_QVAR, VOLUME_TO_QVAR(sfx_on ? curr_sfx_vol : 0));
+    QUESTVAR_SET(ALOG_VOLUME_QVAR, VOLUME_TO_QVAR(curr_alog_vol));
+}
+
 void recompute_music_level(ushort vol) {
     //   curr_vol_lev=long_sqrt(100*vol);
     curr_vol_lev = QVAR_TO_VOLUME(vol);
+    gShockPrefs.soMusicVolume = curr_vol_lev;
     if (vol == 0) {
         music_on = FALSE;
         // stop_music_func(0,0,0);
@@ -2041,6 +2112,15 @@ void recompute_music_level(ushort vol) {
     }
     // as □ does: what the bar turned on or off is kept for the next launch
     gShockPrefs.soBackMusic = music_on;
+    MacTuneUpdateVolume();
+}
+
+// The music's volume at a load, the player's (volumes_to_qvars). Unlike the bar's
+// recompute_music_level, it leaves on or off to the player (□ or the bar, kept in
+// prefs.txt): a load doesn't turn the music on.
+void load_music_level(ushort vol) {
+    curr_vol_lev = QVAR_TO_VOLUME(vol);
+    music_on = gShockPrefs.soBackMusic && vol != 0;
     MacTuneUpdateVolume();
 }
 
@@ -2082,7 +2162,6 @@ void audiolog_dealfunc(short val) {
 
 void sound_screen_init(void) {
     LGRect r;
-    uchar sliderbase;
 
     clear_obuttons();
     opanel_screen_begin(sound_screen_init, wrapper_init, PAGE_AUDIO, AUDIO_BUTTON);
@@ -2090,12 +2169,11 @@ void sound_screen_init(void) {
     // one bar per row, each the full width of the page
     standard_slider_rect(&r, 0);
     r.lr.x += 2 * OPANEL_SLOT_W; // spans three slots
-    // the bars hold quest variables, a volume's square over 100 (VOLUME_TO_QVAR): the
-    // effects' and the logs' default, 100, is the bar's end, the music's isn't
-    sliderbase = r.lr.x - r.ul.x - 3;
+    // the bars hold quest variables, a volume's square over 100 (VOLUME_TO_QVAR); each
+    // one's default, 100, is its end (the music's plays as loud as MUSIC_VOLUME_FULL)
     if (music_card) {
         slider_init(0, REF_STR_MusicText, sizeof(ushort), TRUE, &player_struct.questvars[MUSIC_VOLUME_QVAR], 100,
-                    sliderbase * VOLUME_TO_QVAR(MUSIC_VOLUME_DEFAULT) / 100, recompute_music_level, &r);
+                    100, recompute_music_level, &r);
     } else {
         standard_button_rect(&r, 0);
         r.lr.x += 2 * OPANEL_SLOT_W;
@@ -2106,7 +2184,7 @@ void sound_screen_init(void) {
         standard_slider_rect(&r, 3);
         r.lr.x += 2 * OPANEL_SLOT_W;
         slider_init(1, REF_STR_MusicText + 1, sizeof(ushort), FALSE, &player_struct.questvars[SFX_VOLUME_QVAR], 100,
-                    sliderbase, recompute_digifx_level, &r);
+                    100, recompute_digifx_level, &r);
     } else {
         standard_button_rect(&r, 3);
         multi_init(1, get_temp_string(REF_STR_MusicText + 1)[0], REF_STR_MusicText + 1, REF_STR_OffonText,
@@ -2116,7 +2194,7 @@ void sound_screen_init(void) {
     standard_slider_rect(&r, 6);
     r.lr.x += 2 * OPANEL_SLOT_W;
     slider_init(2, REF_STR_MusicText + 4, sizeof(ushort), FALSE, &player_struct.questvars[ALOG_VOLUME_QVAR], 100,
-                sliderbase, recompute_audiolog_level, &r);
+                100, recompute_audiolog_level, &r);
 
     // FIXME: Cannot pass a keycode with modifier flags as uchar
     keywidget_init(QUIT_BUTTON, /*KB_FLAG_ALT |*/ 'x', wrapper_pushbutton_func);
@@ -2175,6 +2253,7 @@ void language_dealfunc(uchar lang) {
 
     render_run();
     opanel_redraw(FALSE);
+    redraw_paused = TRUE; // render_run() painted over "PAUSED"
 }
 
 // The double-click bar (0 to USHRT_MAX) to one of the UI's two timings, in
@@ -2210,7 +2289,6 @@ static void cursor_dealfunc(uchar unused) {
 void input_screen_init(void) {
     LGRect r;
     char *keys;
-    uchar sliderbase;
 
     keys = get_temp_string(REF_STR_KeyEquivs1);
     clear_obuttons();
@@ -2233,19 +2311,16 @@ void input_screen_init(void) {
                &popup_cursors, 2, NULL, &r);
 
     // row 2: the bars
+    // (the defaults are those of ResetDefaults in Prefs.c)
     standard_slider_rect(&r, 3);
-    sliderbase = ((r.lr.x - r.ul.x - 3) * 5 / 15);
-    slider_init(3, REF_STR_GyroLookSpeed, sizeof(ushort), FALSE, &gShockPrefs.gyroAimingSpeed, 15,
-                sliderbase, NULL, &r);
+    slider_init(3, REF_STR_GyroLookSpeed, sizeof(ushort), FALSE, &gShockPrefs.gyroAimingSpeed, 15, 5, NULL, &r);
 
     standard_slider_rect(&r, 4);
-    sliderbase = ((r.lr.x - r.ul.x - 3) * 10 / 25);
-    slider_init(4, REF_STR_ControllerLookSpeed, sizeof(ushort), FALSE, &gShockPrefs.controllerAimingSpeed, 25,
-                sliderbase, NULL, &r);
+    slider_init(4, REF_STR_ControllerLookSpeed, sizeof(ushort), FALSE, &gShockPrefs.controllerAimingSpeed, 25, 10,
+                NULL, &r);
 
     standard_slider_rect(&r, 5);
-    sliderbase = ((r.lr.x - r.ul.x - 3) * DCLICK_DEFAULT) / USHRT_MAX;
-    slider_init(5, REF_STR_DoubleClick, sizeof(ushort), FALSE, &gShockPrefs.goDoubleClick, USHRT_MAX, sliderbase,
+    slider_init(5, REF_STR_DoubleClick, sizeof(ushort), FALSE, &gShockPrefs.goDoubleClick, USHRT_MAX, DCLICK_DEFAULT,
                 dclick_dealfunc, &r);
 
     // FIXME: Cannot pass a keycode with modifier flags as uchar
@@ -2268,7 +2343,6 @@ void gamma_slider_dealfunc(ushort gamma_qvar) {
 void options_screen_init(void) {
     LGRect r;
     char *keys;
-    uchar sliderbase;
 
     keys = get_temp_string(REF_STR_KeyEquivs2);
     clear_obuttons();
@@ -2298,9 +2372,8 @@ void options_screen_init(void) {
                olh_dealfunc, &r);
 
     standard_slider_rect(&r, 4);
-    sliderbase = ((r.lr.x - r.ul.x - 3) * 29 / 100);
-    slider_init(4, REF_STR_OptionsText + 3, sizeof(ushort), TRUE, &(gShockPrefs.doGamma), 100,
-                sliderbase, gamma_slider_dealfunc, &r);
+    slider_init(4, REF_STR_OptionsText + 3, sizeof(ushort), TRUE, &(gShockPrefs.doGamma), 100, 29,
+                gamma_slider_dealfunc, &r);
 
     // a new e-mail or log plays on arrival (see select_email in email.c)
     standard_button_rect(&r, 5);
@@ -2383,7 +2456,6 @@ static void load_verify_yes(uchar butid) {
 // No: back to the slots, on the one chosen
 static uchar load_verify_no(uchar butid) {
     opanel_go_back();
-    string_message_info(REF_STR_LoadSlot);
     return TRUE;
 }
 
@@ -2398,7 +2470,8 @@ void load_screen_init(void) {
     extern uchar valid_save;
 
     clear_obuttons();
-    opanel_screen_begin(load_screen_init, wrapper_init, PAGE_LOAD, LOAD_BUTTON);
+    if (opanel_screen_begin(load_screen_init, wrapper_init, PAGE_LOAD, LOAD_BUTTON))
+        string_message_info(REF_STR_LoadSlot);
 
     textlist_init(0, *comments, NUM_SAVE_SLOTS, SAVE_COMMENT_LEN, FALSE, 0, valid_save, valid_save, REF_STR_UnusedSave,
                   BUTTON_COLOR, WHITE, BUTTON_COLOR + 2, 0, load_slot_chosen, NULL);
@@ -2462,7 +2535,8 @@ void save_screen_init(void) {
     extern uchar valid_save;
 
     clear_obuttons();
-    opanel_screen_begin(save_screen_init, wrapper_init, PAGE_SAVE, SAVE_BUTTON);
+    if (opanel_screen_begin(save_screen_init, wrapper_init, PAGE_SAVE, SAVE_BUTTON))
+        string_message_info(REF_STR_SaveSlot);
 
     textlist_init(0, *comments, NUM_SAVE_SLOTS, SAVE_COMMENT_LEN, TRUE, 0xFFFF, 0xFFFF, valid_save, REF_STR_UnusedSave,
                   BUTTON_COLOR, WHITE, BUTTON_COLOR + 2, REF_STR_EnterSaveString, save_dealfunc, NULL);
@@ -2669,7 +2743,6 @@ uchar saveload_hotkey_func(ushort keycode, uint32_t context, intptr_t data) {
     if ((!data) && (!can_save()))
         return (TRUE);
     wrapper_start(data ? load_screen_init : save_screen_init);
-    string_message_info(data ? REF_STR_LoadSlot : REF_STR_SaveSlot);
     return (TRUE);
 }
 

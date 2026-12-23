@@ -87,7 +87,7 @@ uchar play_intro_anim;
 uchar save_game_exists = FALSE;
 SetupMode setup_mode;
 SetupMode last_setup_mode;
-int intro_num;
+int intro_num;  // the menu's resource files: 0 when not open (see setup_exit())
 int splash_num;
 int diff_sum = 0;
 bool do_fades = false;
@@ -95,19 +95,24 @@ ubyte valid_save;
 uchar setup_bio_started = FALSE;
 uchar start_first_time = TRUE;
 bool waiting_for_key = false;
+// From the first logo to the end of the title picture (splash_draw()). Input
+// is read during a picture's fades as well as during its wait, and a picture's
+// wait ends at the first press of a batch: the rest of the batch went on to
+// the main menu's handlers, which drew the menu's focus over the logo, opened
+// New Game's screen and its name keyboard, or ran the credits. While it is set
+// the handlers take everything, and a press only ends a picture's wait.
+static bool splash_on = false;
 
 static uchar direct_into_cutscene = FALSE;
 
 extern char which_lang;
 extern uchar clear_player_data;
 extern char current_cutscene;
-extern char curr_vol_lev;
-extern char curr_sfx_vol;
 extern uchar fullscrn_vitals;
 extern uchar fullscrn_icons;
 extern uchar map_notes_on;
 extern uchar audiolog_setting;
-extern uchar curr_alog_vol;
+extern void middleize_mouse(void); // sdl_events.c
 
 errtype draw_difficulty_char(int char_num);
 errtype draw_difficulty_description(int which_cat, int color);
@@ -198,6 +203,9 @@ static uchar name_enter_pending = FALSE;
 #define NAME_ENTER_WAIT_MS 1000
 // the last name typed this session, which the keyboard opens on
 static char last_name[sizeof(player_struct.name)];
+// letters a player name takes: about what the Name box holds (player_struct.name, in the
+// save format, has room for 19)
+#define PLAYER_NAME_MAX 10
 
 short diff_titles_x[] = {DIFF_TITLE1_X1, DIFF_TITLE2_X1, DIFF_TITLE3_X1, DIFF_TITLE4_X1};
 short diff_titles_y[] = {DIFF_TITLE1_Y1, DIFF_TITLE2_Y1, DIFF_TITLE3_Y1, DIFF_TITLE4_Y1};
@@ -227,7 +235,7 @@ errtype difficulty_draw(uchar full) {
         player_struct.name[0] = 0;
 
         // game start text input
-        VitaStartTextInput(1, last_name, 1, sizeof(player_struct.name) - 1);
+        VitaStartTextInput(1, last_name, 1, PLAYER_NAME_MAX);
         name_enter_pending = TRUE;
     }
 
@@ -306,7 +314,7 @@ static void difficulty_rename(void) {
     draw_username(0, player_struct.name); // erase the currently-displayed name first
     player_struct.name[0] = 0;
     draw_username(NORMAL_ENTRY_COLOR, player_struct.name);
-    VitaStartTextInput(1, last_name, 1, sizeof(player_struct.name) - 1);
+    VitaStartTextInput(1, last_name, 1, PLAYER_NAME_MAX);
     name_enter_pending = TRUE;
 
     // the focus stays on Name (see name_enter_pending for the Enter the keyboard
@@ -932,15 +940,18 @@ errtype journey_continue_func(uchar draw_stuff) {
         Ref rid = REF_IMG_bmContinueScreen;
         int i = REFINDEX(rid);
         RefTable *rt = ResReadRefTable(REFID(rid));
-        // crashed here once during save loading on Vita
-        if (RefIndexValid(rt, i)) {
-            FrameDesc *f = RefLock(rid);
-            grs_bitmap bm = f->bm;
-            bm.h = 200; // SUPER HACK: resource reports 320
-            ss_bitmap(&bm, 0, 0);
-            RefUnlock(rid);
+        // NULL if intro.res isn't open (setup_exit() once closed it by its
+        // number): the slots without their background, not a crash
+        if (rt != NULL) {
+            if (RefIndexValid(rt, i)) {
+                FrameDesc *f = RefLock(rid);
+                grs_bitmap bm = f->bm;
+                bm.h = 200; // SUPER HACK: resource reports 320
+                ss_bitmap(&bm, 0, 0);
+                RefUnlock(rid);
+            }
+            ResFreeRefTable(rt);
         }
-        ResFreeRefTable(rt);
 
         setup_mode = SETUP_CONTINUE;
         draw_savegame_names();
@@ -992,10 +1003,7 @@ void go_and_start_the_game_already(void) {
 
     QUESTVAR_SET(SCREENMODE_QVAR, convert_use_mode);
 
-    QUESTVAR_SET(MUSIC_VOLUME_QVAR, (curr_vol_lev * curr_vol_lev) / 100);
-    QUESTVAR_SET(SFX_VOLUME_QVAR, (curr_sfx_vol * curr_sfx_vol) / 100);
-
-    QUESTVAR_SET(ALOG_VOLUME_QVAR, (curr_alog_vol * curr_alog_vol) / 100);
+    volumes_to_qvars();
     QUESTVAR_SET(ALOG_OPT_QVAR, audiolog_setting);
 
     QUESTVAR_SET(FULLSCRN_ICON_QVAR, fullscrn_icons);
@@ -1098,18 +1106,18 @@ uchar intro_mouse_handler(uiEvent *ev, LGRegion *r, intptr_t user_data) {
     if (direct_into_cutscene)
         return TRUE;
 
+    if (splash_on) {
+        if (ev->type != UI_EVENT_MOUSE_MOVE && (ev->mouse_data.action & MOUSE_LDOWN))
+            waiting_for_key = false;
+        return TRUE;
+    }
+
     if (ev->type == UI_EVENT_MOUSE_MOVE) {
         intro_mouse_hover(ev->pos);
         return TRUE;
     }
 
     if (ev->mouse_data.action & MOUSE_LDOWN) {
-        // If in the splash screen, advance
-        if (waiting_for_key) {
-            waiting_for_key = false;
-            return OK;
-        }
-
         switch (setup_mode) {
         case SETUP_JOURNEY:
             if (!journey_lock) {
@@ -1191,13 +1199,13 @@ uchar intro_key_handler(uiEvent *ev, LGRegion *r, intptr_t user_data) {
     if (direct_into_cutscene)
         return TRUE;
 
-    if (ev->cooked_key_data.code & KB_FLAG_DOWN) {
-        // If in the splash screen, advance
-        if (waiting_for_key) {
+    if (splash_on) {
+        if (ev->cooked_key_data.code & KB_FLAG_DOWN)
             waiting_for_key = false;
-            return OK;
-        }
+        return TRUE;
+    }
 
+    if (ev->cooked_key_data.code & KB_FLAG_DOWN) {
         // the pad's START (see MenuKeyForButton() in sdl_events.c): starts the game from the
         // New Game screen, whatever has the focus, and does nothing on the other screens
         if (code == KEY_END) {
@@ -1323,7 +1331,7 @@ uchar intro_key_handler(uiEvent *ev, LGRegion *r, intptr_t user_data) {
                 draw_username(0, player_struct.name);
                 n = strlen(player_struct.name);
                 short c = ev->cooked_key_data.code;
-                if (kb_isprint(c) && (n + 1 < sizeof(player_struct.name)) &&
+                if (kb_isprint(c) && (n < PLAYER_NAME_MAX) &&
                     (((c & 0xff) >= 128 && (c & 0xff) <= 155) || ((c & 0xff) >= 160 && (c & 0xff) <= 165) ||
                      strchr(valid_char_string, c & 0xFF) != NULL)) {
                     player_struct.name[n] = (c & 0xFF);
@@ -1356,6 +1364,14 @@ errtype load_savegame_names(void) {
 
         if (access(save_game_name, F_OK) != -1) {
             file = ResOpenFile(save_game_name);
+            if (file < 0) {
+                // There but unreadable (not a resource file, no free file
+                // number...): a bad slot, not an empty one. Nothing to read,
+                // and nothing to close: a negative number isn't a file's, and
+                // ids still in use would be another file's.
+                sprintf(comments[i], "<< %s >>", get_temp_string(REF_STR_BadVersion));
+                continue;
+            }
             if (ResInUse(OLD_SAVE_GAME_ID_BASE)) {
                 strcpy(comments[i], "<< BAD VERSION >>");
             } else {
@@ -1423,6 +1439,7 @@ void splash_draw(bool show_splash) {
 
     if (!show_splash)
         return;
+    splash_on = true;
 
     // Need to load the splash palette file
 
@@ -1437,6 +1454,9 @@ void splash_draw(bool show_splash) {
     } else {
         uchar splash_pal[768];
         ResExtract(RES_splashPalette, FORMAT_RAW, splash_pal);
+        // the palette is copied: the file isn't needed again (it held a
+        // resource number for good)
+        ResCloseFile(pal_file);
 
         // Set initial palette
 
@@ -1491,6 +1511,7 @@ void splash_draw(bool show_splash) {
 
     // Original palette
     gr_set_pal(0, 256, ppall);
+    splash_on = false;
 }
 
 void setup_loop(void) {
@@ -1524,7 +1545,9 @@ void setup_loop(void) {
         difficulty_draw(draw_stuff);
         break;
     case SETUP_JOURNEY:
-        journey_draw(draw_stuff);
+        // part 0, the whole menu, every frame: draw_stuff (TRUE, part 1) drew only
+        // line 0 over the cleared screen, a frame of "PLAY INTRO" alone on black
+        journey_draw(0);
         break;
     case SETUP_CONTINUE:
         journey_continue_func(draw_stuff);
@@ -1598,7 +1621,12 @@ void setup_start(void) {
         setup_mode = SETUP_JOURNEY;
     }
 
-    if (!start_first_time)
+    // At launch nothing has placed the pointer yet: it was at 0,0, with
+    // Menu Curs. on its cursor three quarters off the top left corner, and
+    // the right stick, pushed up or left, couldn't bring it out of there
+    if (start_first_time)
+        middleize_mouse();
+    else
         closedown_game(TRUE);
     start_first_time = FALSE;
 
@@ -1653,8 +1681,17 @@ void setup_start(void) {
 }
 
 void setup_exit(void) {
-    ResCloseFile(intro_num);
-    ResCloseFile(splash_num);
+    // Each closed once, then forgotten. splash.res is opened only at launch,
+    // and a resource file's number goes to the next file opened: closed again
+    // at a later exit, it was whichever file had it since. Once the game's
+    // handart.res, whose own close later took intro.res, and Continue then
+    // read its screen from a closed file (a crash, C2-12828-1).
+    if (intro_num > 0)
+        ResCloseFile(intro_num);
+    intro_num = 0;
+    if (splash_num > 0)
+        ResCloseFile(splash_num);
+    splash_num = 0;
 
     // must get rid of mouse - to maintain hidden mouse after loop
     if (!direct_into_cutscene)
