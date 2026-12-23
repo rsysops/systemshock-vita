@@ -22,7 +22,6 @@ Features:
 * Quick save?
 
 Fixes:
-* On-foot controls leak into cyberspace: the buttons that keep their on-foot keys there still act on the body's game. Seen on 2026-12-23: Berserk could be applied in cyberspace. SELECT (use drug, `o`) applied it, with no check for cyberspace in the game's code; it does nothing there now. Still to check, each in cyberspace: the rear touch's MFD swipes, and taps on the inventory. Checked on 2026-12-23: △ picks the next combat software and □ uses at the centre, both the game's own cyberspace meanings; D-pad ↑ now thrusts; ×, ○ and SELECT now do nothing (○ set the body's posture, which flight doesn't use). Compare with the original game, and give those buttons nothing (or a cyberspace use) where it doesn't allow them
 
 Performance:
 * Optional: FPS lock 30 option
