@@ -1,6 +1,6 @@
 Controls:
 * Add in-game keybinds editor
-* Cameras have only 1 axis on movement?
+* Cyberspace: add the gyro steering axis
 * Cyberspace: rear touch steering as an option? (the pad is twin-stick since 681a100b: KEYMAPS.md, Cyberspace)
 * Cyberspace: the view on arrival isn't always the same. Seen on 2026-12-06 (R5): the first four trips of the session faced the tunnel (the yellow block with a red cross up ahead); after trips that pitched and rolled a lot, every arrival came tilted, even after loading `TEST cyber` again (the station view the same). Something of the last trip's orientation outlives a load: check whether the original game does the same
 * Gyro controls 2 axes sensitivity options
