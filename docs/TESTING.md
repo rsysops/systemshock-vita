@@ -1069,25 +1069,41 @@ trench under it is at 79, with stairs back up at about x 24.4, y 30.5.
 
 ### R5. Cyberspace (semi)
 
-Commit: 68e65aef.
+Commits: 68e65aef, 681a100b (the controls).
 
-The cyberspace controls (see TODO.md): D-pad ↓ turns free look on, and
-then the right stick turns and pitches; the left stick **pulled back**
-flies forward (pushed up, it pitches the view up, as the right stick
-does). The view on arrival varies (see TODO.md). vitactl gets in and moves
-fine. By hand, it caught the exit only once in several tries on 2026-12-06;
-`run-auto.py`'s P6 steers on the picture since 2026-12-22 (the pyramids'
-brown-orange, not the health node's brighter orange): out in under 40 s in
-three runs out of three.
+The cyberspace controls are twin-stick since 681a100b (KEYMAPS.md,
+Cyberspace): the left stick pushed up or down flies forward
+(the game has no flying backward), faster the further, and its left and
+right roll; the D-pad does the same; the right stick turns and pitches at
+once, up looking up, with no free look; ×, ○ and SELECT do nothing; the cursor
+stays at the centre: a touch moves it, and it goes back once a double tap
+can't follow. Before (2026-12-06), the left stick pulled back flew
+forward and the right stick steered only in free look. The view on arrival
+varies (see TODO.md). vitactl gets in and moves fine. `run-auto.py`'s P6
+steers on the picture since 2026-12-22 (the pyramids' brown-orange, not the
+health node's brighter orange): out in under 40 s in three runs out of
+three with the old controls; its steering speeds (`TURN_SPEED`,
+`PITCH_SPEED`) are to check with the new ones.
 
 - **Do:** load `TEST cyber`, double-tap the terminal to go in; move and
-  turn for 30 s, shots. Come out by the exit: a star of five orange
-  pyramids behind the arrival point and above it. On arrival it is too
-  close to fly into: in free look, fly forward a little (away from it),
-  turn round with the right stick, pitch up about 60°, and fly into the
-  star's centre.
+  turn for 30 s, shots. The controls: left stick up a little, then fully
+  (slow, then fast), and the same down (forward too); D-pad ↑ and ↓
+  (forward, full speed; one let go while the other is held keeps flying);
+  left stick left and right, then D-pad ← and → (both roll, the same way); right stick in each direction (turns and
+  pitches at once, up looks up); ×, ○ and SELECT (nothing: no drug used); R (fires at the centre); △ (the next combat software);
+  □ on an info node (reads it);
+  a touch held off-centre (steers; the cursor back at the centre a moment
+  after); a double tap on Decoy or Recall in the software list (used, the
+  cursor back at the centre after);
+  the gyro, if on. Come out by the exit: a star of five orange pyramids
+  behind the arrival point and above it. On arrival it is too close to
+  fly into: fly forward a little (away from it), turn round with the right
+  stick, pitch up about 60°, and fly into the star's centre. Back in the
+  station: the left stick walks, the right stick moves the cursor, D-pad ↓
+  turns free look on, × jumps, ○ crouches.
 - **Pass:** the shaded polygons, lines and points draw, with no holes;
-  coming in and out are quick (P6); the station looks as before after.
+  coming in and out are quick (P6); the station looks as before after; each
+  control does what the Do says, and nothing stays held after coming out.
 - **Record:** the shots.
 
 ### R6. Translucent creatures and objects (auto)

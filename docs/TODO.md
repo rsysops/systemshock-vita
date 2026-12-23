@@ -1,13 +1,13 @@
 Controls:
 * Add in-game keybinds editor
 * Cameras have only 1 axis on movement?
-* Cyberspace controls are bad? Could add rear touchscreen controls as option? Seen on 2026-12-06 (R5): the left stick pulled back flies forward and pushed up pitches the view; the right stick turns and pitches only in free look (D-pad ↓), else it moves the cursor; a touch held off-centre steers. The exit of `TEST cyber` is too close to the arrival point to fly into at once. Also, the view on arrival isn't always the same: the first four trips of the session faced the tunnel (the yellow block with a red cross up ahead); after trips that pitched and rolled a lot, every arrival came tilted, even after loading `TEST cyber` again (the station view the same). Something of the last trip's orientation outlives a load: check whether the original game does the same
+* Cyberspace: rear touch steering as an option? (the pad is twin-stick since 681a100b: KEYMAPS.md, Cyberspace)
+* Cyberspace: the view on arrival isn't always the same. Seen on 2026-12-06 (R5): the first four trips of the session faced the tunnel (the yellow block with a red cross up ahead); after trips that pitched and rolled a lot, every arrival came tilted, even after loading `TEST cyber` again (the station view the same). Something of the last trip's orientation outlives a load: check whether the original game does the same
 * Gyro controls 2 axes sensitivity options
 * Pass on the prefs.txt (all options)
 * Refactor keybinds.txt to have the Vita inputs instead of PC keyboard
 * Running
 * Option: Enable touchscreen = None, Front, Rear, Both
-* Cumulative jumps (like Mario), is this normal? (yes)
 * The game should use the vita code directly, not translating to a virtual keyboard first
 * Optional: SELECT's first press after a load only switches the inventory to its actives page, the second uses the drug (use_drug_hotkey, as the original's "o" key): use it at the first press?
 
@@ -22,6 +22,7 @@ Features:
 * Quick save?
 
 Fixes:
+* On-foot controls leak into cyberspace: the buttons that keep their on-foot keys there still act on the body's game. Seen on 2026-12-23: Berserk could be applied in cyberspace. SELECT (use drug, `o`) applied it, with no check for cyberspace in the game's code; it does nothing there now. Still to check, each in cyberspace: the rear touch's MFD swipes, and taps on the inventory. Checked on 2026-12-23: △ picks the next combat software and □ uses at the centre, both the game's own cyberspace meanings; D-pad ↑ now thrusts; ×, ○ and SELECT now do nothing (○ set the body's posture, which flight doesn't use). Compare with the original game, and give those buttons nothing (or a cyberspace use) where it doesn't allow them
 
 Performance:
 * Optional: FPS lock 30 option

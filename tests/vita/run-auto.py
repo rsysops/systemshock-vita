@@ -2064,19 +2064,23 @@ def p5(run):
 
 
 CROSSHAIR = (480, 271)              # in full screen, as cyberspace is
+# The right stick turns and pitches at once in cyberspace, faster the further
+# it is pushed: steer at half (200 or 56 of 0-255), about as fast as the old
+# free look at full. Its speed in pixels a millisecond, to check on the Vita.
+STEER_RIGHT, STEER_LEFT = 200, 56
+TURN_SPEED, PITCH_SPEED = 0.7, 0.8
 # Where to look for the exit, a move at a time when it isn't in sight: it is
 # behind the arrival point and above it (R5). Turn round, pitch up, then a
 # wider search: full turns at other pitches.
-SEARCH = ([("R", 255, 128, 300)] * 8 + [("R", 128, 0, 150)] * 4
-          + ([("R", 255, 128, 450)] * 11 + [("R", 128, 255, 300)]) * 3)
+SEARCH = ([("R", STEER_RIGHT, 128, 390)] * 8 + [("R", 128, STEER_LEFT, 190)] * 4
+          + ([("R", STEER_RIGHT, 128, 580)] * 11 + [("R", 128, STEER_RIGHT, 380)]) * 3)
 
 
 def leave_cyberspace(vita):
     """Out by the exit, steering on the picture: its pyramids' middle brought
     to the crosshair, then forward. The first line back in the station, or
     None if it isn't found."""
-    vita.press("DOWN")                              # free look
-    vita.ctl("stick", "L", 128, 255, 300)           # forward, away from it
+    vita.ctl("stick", "L", 128, 0, 300)             # forward, away from it
     search = iter(SEARCH)
     for step in range(len(SEARCH) + 40):
         row = vita.wait_for(lambda r: True, "line in the log")
@@ -2085,10 +2089,11 @@ def leave_cyberspace(vita):
         star = drive.exit_star(vita.shot("p6-cyber")[1])
         if star:
             dx, dy = star[0] - CROSSHAIR[0], star[1] - CROSSHAIR[1]
-            # about 0.9 pixel a millisecond across, 1 up and down
-            moves = ([("R", 255 if dx > 0 else 0, 128, int(min(300, abs(dx) / 0.9)))] if abs(dx) > 30 else []) \
-                + ([("R", 128, 255 if dy > 0 else 0, int(min(300, abs(dy))))] if abs(dy) > 30 else [])
-            moves = moves or [("L", 128, 255, 300)]  # pulled back: forward
+            moves = ([("R", STEER_RIGHT if dx > 0 else STEER_LEFT, 128, int(min(390, abs(dx) / TURN_SPEED)))]
+                     if abs(dx) > 30 else []) \
+                + ([("R", 128, STEER_RIGHT if dy > 0 else STEER_LEFT, int(min(380, abs(dy) / PITCH_SPEED)))]
+                   if abs(dy) > 30 else [])
+            moves = moves or [("L", 128, 0, 300)]  # pushed up: forward
         else:
             move = next(search, None)
             if move is None:

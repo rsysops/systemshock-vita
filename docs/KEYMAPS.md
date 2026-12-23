@@ -47,6 +47,65 @@ Tuning values, all in `sdl_events.c`:
 - Rear touch swipe must cover more than `MFD_SWIPE_SIZE = 0.3` of the panel
   height.
 
+## Cyberspace
+
+In cyberspace the sticks fly, analog, instead of sending keys: the further a
+stick is pushed, the faster. They drive the game's joystick control bank in
+`vita_cyber_controls()` (`src/GameSrc/mouselook.c`), from
+`VitaCyberAxes()` in `sdl_events.c`. The cursor stays at the centre of the
+view, where R fires and L and □ act: the right stick doesn't move it. A touch
+does, while the finger is down and a little after: it goes back to the
+centre once the game's double-click wait after the release is over (0.2 s
+or so at the Input page's default Double-click, up to about 0.6 s at its
+right end), so a double tap on the software list (Decoy, Recall, Turbo...),
+an MFD or an object works. In the original the mouse is the cursor, and
+nothing moves it back. Buttons not listed work as in Gameplay.
+
+| Action | Vita input | Vita3K default key | Emulated as |
+|---|---|---|---|
+| Fly forward (analog) | Left stick up or down | `W` / `S` | Joystick bank: thrust, up to the keys' |
+| Fly forward (full) | D-pad ↑ or ↓ | `↑` / `↓` | `s` (thrust) |
+| Roll left / right (analog) | Left stick left / right | `A` / `D` | Joystick bank: roll |
+| Roll left / right | D-pad ← / → | `←` / `→` | `q` / `e` |
+| Turn and pitch (analog) | Right stick: up looks up | `I` / `J` / `K` / `L` | Joystick bank: turn, climb / dive |
+| Turn and pitch | Gyro | — | as free look did |
+| Look at what's at the centre (its name) / use it (double tap) / fly forward (held) | L | `Q` | LMB |
+| Use what's at the centre / fly forward (held) | □ | `Z` | Shift + LMB |
+| Fire at the centre | R | `E` | RMB |
+| Next combat software (pulser, drill...) | △ | `V` | `Tab` |
+| Steer towards the finger while held; tap or double-tap the software list (Decoy, Recall, Turbo...) and the MFDs | Front touch | Mouse drag | Mouse motion + LMB; the cursor back at the centre after the double-click wait |
+
+- The game has no flying backward (no cyberspace move for it, and every
+  thrust it sets is forward), so the left stick and the D-pad fly forward
+  both ways: the D-pad does what the left stick does. With several thrust
+  buttons held, the thrust stops when the last is let go.
+- Using: only info nodes are used by clicking; anything else gets the
+  game's message to fly into it (`use_object_in_3d()`, `input.c`).
+- ×, ○ and SELECT do nothing: jumping and the body's posture (which the
+  next thrust sets back to standing, `physics_run()`) mean nothing to
+  flying, and SELECT spent one of the body's drugs (no check for cyberspace
+  in `use_drug_hotkey()` or `drug_use()`). START, the rear touch and the
+  inventory keep
+  their on-foot meaning: see TODO.md, "On-foot controls leak into
+  cyberspace".
+- Free look isn't needed: the right stick always steers. Free look on when
+  going in is on again when coming out (not after a load).
+- The right stick at full turns as fast as the PC keys; the **Input** page's
+  Look Speed scales it on the same curve as on foot, (5 + speed) / 15: 10,
+  the default, is the keys' speed at full push, 0 a third of it. Above 10
+  only a partial push turns faster: the turn is capped at the keys' speed,
+  the game's own most.
+- Roll and pitch don't depend on how the body stood at the terminal: the
+  original divided them by its height then (up to 4 times slower prone), as
+  the body's height filter isn't updated in cyberspace; `physics_run()`
+  takes the standing value there.
+  `invert-mousey = yes` flips its pitch, and the gyro's.
+- Deadzones: thrust `CYBER_THRUST_DEADZONE = 6000`, roll
+  `CYBER_ROLL_DEADZONE = 12000` (so pushing up doesn't roll as well), the
+  right stick `CONTROLLER_R_DEADZONE`.
+- A button held from the station into cyberspace, or back, keeps its first
+  meaning until released; a stick key held across is let go.
+
 ## Unused inputs
 
 These Vita3K bindings exist but do nothing in this port:
@@ -59,7 +118,8 @@ These Vita3K bindings exist but do nothing in this port:
 
 During gameplay the Vita input code only emits plain keys — never Shift, Ctrl
 or Alt — and only these: `w` `W` `s` `a` `d` `Space` `t` `g` `b` `Tab` `Esc`
-`o` `u` `f` `q` `e`, plus LMB, RMB, Shift+LMB and mouse motion. (In menus the
+`o` `u` `f` `q` `e`, plus LMB, RMB, Shift+LMB and mouse motion (in
+cyberspace the sticks fly without keys: see [Cyberspace](#cyberspace)). (In menus the
 same buttons send navigation keys instead: see [Menus](#menus).) Any game action bound
 to another key or to a modifier combination therefore has no button. This
 applies to Vita3K too, since keyboard presses there become Vita buttons.
@@ -89,7 +149,7 @@ Default bindings come from `HotKeyLookup[]` and `MoveKeybindsDefault[]` in
 | Lean up | `X` | — |
 | Look up / down | `R` / `V` | Right stick / gyro |
 | Turn / fast turn | `Z` / `C`, `←` / `→` (+ Shift) | Right stick / gyro |
-| Cyberspace dive | `X` | — (climb, thrust, bank and roll still work via left stick and D-pad) |
+| Cyberspace dive | `X` | Right stick down (see [Cyberspace](#cyberspace)) |
 | Cheats: give all / physics / level up / level down | `Ctrl+2` … `Ctrl+5` | — |
 
 ### Rebinding via keybinds.txt
