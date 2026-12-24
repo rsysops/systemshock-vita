@@ -157,9 +157,10 @@ def focused_cell(im):
 
 
 def lit_cell(im):
-    """The focused button's place in the grid (0 to 8), on any page."""
+    """The focused button's place in the grid (0 to 8), on any page; the first
+    one for a button as wide as the row (Input's Controls)."""
     lit = [i for i in range(9) if button(im, i) == "lit"]
-    return lit[0] if len(lit) == 1 else None
+    return lit[0] if len(lit) == 1 or lit in ([0, 1, 2], [3, 4, 5], [6, 7, 8]) else None
 
 
 def question_focus(im):

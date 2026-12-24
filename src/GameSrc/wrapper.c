@@ -2235,6 +2235,7 @@ void input_screen_init(void) {
 
     // row 3: what the buttons do
     standard_button_rect(&r, 6);
+    r.lr.x += 2 * OPANEL_SLOT_W; // spans three slots
     pushbutton_init(6, REF_STR_Controls, controls_pushbutton_func, &r);
 
     opanel_redraw(TRUE);
