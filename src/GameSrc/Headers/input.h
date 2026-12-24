@@ -81,6 +81,7 @@ uchar citadel_check_input(void);
 // for the Vita's controls (vitapad.c)
 void limit_control_fatigue(int bank);
 uchar view3d_pad_in_view(void);
+uchar pad_cursor_over(LGRegion *r, LGPoint *at);
 uchar view3d_pad_use(uchar shifted);
 void view3d_pad_look(void);
 void view3d_pad_fire(int phase);

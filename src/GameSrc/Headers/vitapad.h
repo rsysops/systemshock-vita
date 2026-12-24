@@ -20,7 +20,8 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #ifndef __VITAPAD_H
 #define __VITAPAD_H
 
-// The Vita's buttons and sticks during play, as game actions (vitapad.c)
+// The Vita's buttons and sticks, as game actions during play and as menu actions
+// on the other screens (vitapad.c)
 
 // The game's actions a button can do
 typedef enum {
@@ -101,6 +102,30 @@ typedef enum {
     VPA_COUNT
 } VitaPadAction;
 
+// What a button does on the screens other than play: the main menu, the in-game
+// menu, the help screen, a cutscene, the full map, and the waits (logos, credits,
+// video mails)
+typedef enum {
+    VMA_NONE,
+    VMA_UP, // the D-pad's and the left stick's, to VMA_RIGHT; held, they repeat
+    VMA_DOWN,
+    VMA_LEFT,
+    VMA_RIGHT,
+    VMA_CONFIRM,
+    VMA_BACK,
+    VMA_CLOSE,
+    VMA_PAGE_PREV,
+    VMA_PAGE_NEXT,
+    VMA_HELP,
+    VMA_MUSIC,
+    VMA_INFO,
+    VMA_START,
+    VMA_ZOOM_IN,
+    VMA_ZOOM_OUT,
+    VMA_CLICK, // the left button at the cursor, not queued
+    VMA_OTHER, // a press with nothing to do there, but one all the same (ends a wait)
+} VitaMenuAction;
+
 // set by mainloop() around its pump_events(): a press read then can be the game's
 extern uchar vitapad_main_pump;
 
@@ -113,9 +138,17 @@ int vita_in_cyberspace(void);
 // free look as it was before cyberspace, given back on the way out
 extern int mlook_before_cyber;
 
-// for sdl_events.c: whether a button pressed now is the game's, and the buttons
-// that are (SDL_CONTROLLER_BUTTON_*), pressed and released
-int vitapad_wants_buttons(void);
+// for sdl_events.c: each button (SDL_CONTROLLER_BUTTON_*) pressed or released, and
+// the end of each pump_events()
 void vitapad_button(int button, int down);
+void vitapad_pump_end(void);
+
+// For the screens with a loop of their own (the help screen, the logos, the credits,
+// the video mails), which vitapad_frame() doesn't reach: the next press made on the
+// screen in front (VMA_NONE: no more); whether there was any, all of them taken; and
+// all of them forgotten, where the keys and the mouse are too
+VitaMenuAction vitapad_menu_next(void);
+int vitapad_menu_pressed(void);
+void vitapad_menu_flush(void);
 
 #endif // __VITAPAD_H

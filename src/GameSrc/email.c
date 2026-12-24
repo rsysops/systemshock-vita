@@ -544,8 +544,6 @@ done:
     gr2ss_override = old_over;
 }
 
-//#define BAD_EMAIL_KEYFLAGS (KB_FLAG_SHIFT | KB_FLAG_CTRL | KB_FLAG_ALT | KB_FLAG_SPECIAL)
-
 void email_page_exit(void) {
     uint8_t mid;
 
@@ -558,6 +556,24 @@ void email_page_exit(void) {
         if (mfd_get_func(mid, player_struct.mfd_current_slots[mid]) == MFD_EMAILMUG_FUNC)
             restore_mfd_slot(mid);
     }
+}
+
+// the next page of the e-mail being read, or the end of it
+static void email_next_page(void) {
+    if (next_text_line == EMAIL_DONE) {
+        email_page_exit();
+        inventory_draw_new_page(old_invent_page);
+    } else
+        VPROF_NOTE("email_draw_text", NULL, 0, 0,
+                   email_draw_text(current_email_base + current_email, current_email_base == EMAIL_BASE_ID));
+}
+
+void email_pad_page(void) {
+    LGPoint at;
+
+    if (input_cursor_mode != INPUT_OBJECT_CURSOR && inventory_page == INV_EMAILTEXT_PAGE &&
+        current_email != EMAIL_INACTIVE && pad_cursor_over(inventory_region, &at))
+        email_next_page();
 }
 
 uchar email_invpanel_input_handler(uiEvent *ev, LGRegion *r, intptr_t data) {
@@ -575,16 +591,7 @@ uchar email_invpanel_input_handler(uiEvent *ev, LGRegion *r, intptr_t data) {
         return FALSE;
     if (ev->type == UI_EVENT_MOUSE && !(ev->subtype & (MOUSE_LDOWN | MOUSE_RDOWN | MOUSE_CDOWN)))
         return TRUE;
-    //   if (ev->type == UI_EVENT_KBD_COOKED &&  (ev->subtype & BAD_EMAIL_KEYFLAGS))
-    //      return FALSE;
-    if (ev->type == UI_EVENT_KBD_COOKED && !((ev->subtype & KB_FLAG_DOWN) != 0 && (ev->subtype & 0xFF) == ' '))
-        return FALSE;
-    if (next_text_line == EMAIL_DONE) {
-        email_page_exit();
-        inventory_draw_new_page(old_invent_page);
-    } else
-        VPROF_NOTE("email_draw_text", NULL, 0, 0,
-                   email_draw_text(current_email_base + current_email, current_email_base == EMAIL_BASE_ID));
+    email_next_page();
     return TRUE;
 }
 
@@ -928,8 +935,7 @@ void read_email(Id new_base, int num) {
 
 void add_email_handler(LGRegion *r) {
     int id;
-    uiInstallRegionHandler(r, UI_EVENT_MOUSE_MOVE | UI_EVENT_MOUSE | UI_EVENT_KBD_COOKED, email_invpanel_input_handler,
-                           0, &id);
+    uiInstallRegionHandler(r, UI_EVENT_MOUSE_MOVE | UI_EVENT_MOUSE, email_invpanel_input_handler, 0, &id);
 }
 
 //=====================================================

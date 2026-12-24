@@ -49,12 +49,11 @@ uchar amap_mouse_handler(uiEvent *ev, LGRegion *reg, intptr_t v) {
     return (TRUE);
 }
 
-uchar amap_kb_callback(curAMap *amptr, int code);
-
+// the buttons don't come this way: see amap_menu_action()
 uchar amap_key_handler(uiEvent *ev, LGRegion *r, intptr_t user_data) {
-    if (amap_kb_callback(oAMap(MFD_FULLSCR_MAP), ev->cooked_key_data.code))
-        return FALSE;
-    return (main_kb_callback(ev, r, user_data));
+    if (ev->cooked_key_data.code & KB_FLAG_DOWN)
+        amap_note_key(ev->cooked_key_data.code);
+    return TRUE;
 }
 
 // -------------------------------------------------------------
@@ -69,7 +68,7 @@ errtype amap_init(void) {
     LGRect mac_rect = {{0, 0}, {640, 480}};
 
     generic_reg_init(TRUE, &amap_root_region, &mac_rect, &amap_slab, amap_key_handler, amap_mouse_handler);
-    uiInstallRegionHandler(&amap_root_region, UI_EVENT_KBD_POLL | UI_EVENT_MOUSE, amap_scroll_handler, 0, &id);
+    uiInstallRegionHandler(&amap_root_region, UI_EVENT_MOUSE, amap_scroll_handler, 0, &id);
     return (OK);
 }
 

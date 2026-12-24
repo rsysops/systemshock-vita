@@ -27,8 +27,8 @@ void set_mouse_chaos(short dx, short dy);
 // Opens the on-screen keyboard on `initial`, for a text of `min_length` to
 // `max_length` characters (and at most VITA_TEXT_BUFFER_SIZE - 1)
 void VitaStartTextInput(int emulate_every_frame, const char *initial, int min_length, int max_length);
-// Whether the on-screen keyboard is open, or gave its text less than `ms` ago
-int VitaTextInputRecent(unsigned ms);
+// Whether the on-screen keyboard is on the screen: the buttons are its own
+int VitaKeyboardShown(void);
 // Whether the last keyboard was closed with its Enter, not ○ (none yet: no)
 int VitaKeyboardEntered(void);
 // Whether the on-screen keyboard is open, or its text not yet taken in

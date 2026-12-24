@@ -6,15 +6,16 @@ drives Vita3K's *emulated* Vita pad, which the game then sees exactly as it
 would real hardware. The Vita3K keys below are the emulator's defaults; they
 can be rebound in Vita3K under **Controls**.
 
-Button/stick handling lives in `HandleControllerButtonEvent()`,
-`HandleControllerAxisEvent()`, `HandleTouchEvent()` and
-`ProcessControllerAxisMotion()` in `src/Libraries/INPUT/Source/sdl_events.c`.
-Each input is translated into the original game's keyboard hotkey or mouse
-event, shown in the last column.
+The buttons and the left stick are handled in `src/GameSrc/vitapad.c`: during
+play each button does one of the game's actions, called directly, and on the
+other screens it is a menu action given to that screen. No button is sent as a
+PC key; the last column below shows the original game's key for the same
+action. The right stick, the touch panels, the gyro and the on-screen keyboard
+are in `src/Libraries/INPUT/Source/sdl_events.c`.
 
 ## Gameplay
 
-| Action | Vita input | Vita3K default key | Emulated as (game hotkey/mouse) |
+| Action | Vita input | Vita3K default key | The original's key / mouse |
 |---|---|---|---|
 | Move forward / back | Left stick up / down | `W` / `S` | `w` / `s` |
 | Run (forward only) | Left stick fully up | `W` | `W` (shift+w) |
@@ -39,11 +40,12 @@ Gyro aiming, analog/gyro look speed and the cursor in menus can be changed on
 the **Input** page of the game menu. Inverting the vertical look (Mouselook) is
 not in the menu: set `invert-mousey = yes` in the prefs file.
 
-Tuning values, all in `sdl_events.c`:
+Tuning values:
 
-- Left stick deadzone: `CONTROLLER_L_DEADZONE = 15000`; forward run threshold:
-  `CONTROLLER_L_RUN_DEADZONE = 32500` (of 32767).
-- Right stick deadzone: `CONTROLLER_R_DEADZONE = 4000`.
+- Left stick (`vitapad.c`), analog: no walking up to `MOVE_DEADZONE = 7000`,
+  full speed from `MOVE_FULL = 31000` (of 32767); as the D-pad in menus, past
+  `MENU_STICK_DEADZONE = 15000`.
+- Right stick deadzone (`sdl_events.c`): `CONTROLLER_R_DEADZONE = 4000`.
 - Rear touch swipe must cover more than `MFD_SWIPE_SIZE = 0.3` of the panel
   height.
 
@@ -171,30 +173,29 @@ bind  alt+semicolon           "use_drug"
 ```
 
 "Use selected drug" is then no longer reachable from the pad. Keeping both
-needs a code change (e.g. a SELECT+START combination emitting `Alt+O` in
-`HandleControllerButtonEvent()`).
+needs a code change (`foot_binds[]` in `src/GameSrc/vitapad.c`).
 
 ## Menus
 
 The main menu and the in-game options menu are navigated with a focus
-highlight instead of the cursor. The controller sends navigation keys there,
-handled in `HandleControllerButtonEvent()` / `UpdateMenuStick()`
-(`sdl_events.c`), `intro_key_handler()` (`setup.c`) and `opanel_nav_key()`
-(`wrapper.c`), so a PC keyboard works the same way.
+highlight instead of the cursor. A button pressed there is a menu action
+(`menu_binds[]` in `vitapad.c`), given to `intro_menu_action()` (`setup.c`) or
+`opanel_menu_action()` (`wrapper.c`). Only the on-screen keyboard's text still
+arrives as keys.
 
 | Action | Vita input | Vita3K default key | Main menu | In-game options menu |
 |---|---|---|---|---|
-| Move the focus | D-pad / left stick (holding repeats) | `↑` `↓` `←` `→` / `W` `A` `S` `D` | arrow keys | arrow keys |
-| Select / toggle an option / grab a bar | × | `X` | `Enter` | `Enter` |
-| Back one screen | ○ | `C` | `Esc` | `Home` |
-| Previous / next page | L / R | `Q` / `E` | — | `PgUp` / `PgDn` |
-| Close the whole menu | START | `Enter` | — | `Esc` |
-| Start the game (New Game) | START | `Enter` | `End` | — |
-| Show the help / controls screen | △ | `V` | — | `F1` |
-| Toggle music | □ | `Z` | — | `F2` |
-| Show / hide the focused setting's description | SELECT | `Right Shift` | — | `F3` |
-| Retype the character name (New Game) | × on the Name row | `X` | `Enter` | — |
-| Move the cursor (only with **Input → Menu Curs.** enabled) | Right stick | `I` `J` `K` `L` | mouse | mouse |
+| Move the focus | D-pad / left stick (holding repeats) | `↑` `↓` `←` `→` / `W` `A` `S` `D` | yes | yes |
+| Select / toggle an option / grab a bar | × | `X` | yes | yes |
+| Back one screen | ○ | `C` | yes | yes |
+| Previous / next page | L / R | `Q` / `E` | — | yes |
+| Close the whole menu | START | `Enter` | — | yes |
+| Start the game (New Game) | START | `Enter` | yes | — |
+| Show the help / controls screen | △ | `V` | — | yes |
+| Toggle music | □ | `Z` | — | yes |
+| Show / hide the focused setting's description | SELECT | `Right Shift` | — | yes |
+| Retype the character name (New Game) | × on the Name row | `X` | yes | — |
+| Move the cursor (only with **Input → Menu Curs.** enabled) | Right stick | `I` `J` `K` `L` | yes | yes |
 
 - **Cursor**: hidden by default in menus (main menu, in-game options menu, help
   screen), and the right stick doesn't move it there, so it can't move the
@@ -244,6 +245,30 @@ handled in `HandleControllerButtonEvent()` / `UpdateMenuStick()`
   START closes the whole menu from any screen.
 - The on-screen keyboard also opens automatically when entering the New Game
   screen, and when tapping the name field or a save slot.
+
+## Full map, cutscenes and waits
+
+The full map (the map MFD's FULL button; `amap_menu_action()` and
+`amap_scroll()` in `src/GameSrc/amaploop.c`):
+
+| Action | Vita input |
+|---|---|
+| Scroll | Left stick (analog) / D-pad |
+| Move the cursor | Right stick |
+| Click at the cursor (buttons, notes) | × / L, or tap it |
+| Zoom out / in | □ / △ |
+| Leave | ○ / START, or DONE |
+
+- **Notes**: a click on an empty spot of the map puts a note there and opens
+  the on-screen keyboard. Its Enter keeps the note, up to 31 characters; ○
+  drops it. A click on a note shows it, and one on the message line then opens
+  the keyboard on its text: Enter keeps the change (an empty text deletes the
+  note), ○ leaves it as it was.
+- **Cutscenes**: × or START skips.
+- **Logos and video mails**: any button goes on.
+- **Credits**: START, ○ or × end a pause; START and ○ leave on a whole page.
+- **E-mails**: with the cursor on the text, × turns the page (and jumps), as L
+  or a tap there does.
 
 ## Keyboard trap in Vita3K
 

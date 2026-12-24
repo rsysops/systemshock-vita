@@ -64,9 +64,14 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 // Includes
 
+#include "vitapad.h"
+
 // Prototypes
 
 errtype setup_init(void);
+
+// A button pressed in the main menu (vitapad.c)
+void intro_menu_action(VitaMenuAction a);
 
 // Do appropriate things upon first entering the setup loop
 void setup_start(void);

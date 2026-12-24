@@ -70,7 +70,6 @@ typedef struct {
 } curAMap;
 
 // prototypes
-uchar amap_kb_callback(curAMap *amptr, int code);
 void amap_draw(curAMap *amptr, int expose);
 void amap_version_set(int id, int new_ver);
 void automap_init(int version, int id);

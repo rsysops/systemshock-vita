@@ -43,7 +43,7 @@ bool fullscreenActive = false;
 #include "mfdext.h"
 
 // Mirrors mainloop.h, which INPUT_LIB has no include path to; identifies the
-// main-menu/setup loop so controller buttons aren't emulated as text input there.
+// main-menu/setup loop, whose cursor is hidden (VitaMenuCursorHidden()).
 extern short _current_loop;
 #define SETUP_LOOP 4
 
@@ -52,130 +52,31 @@ extern uchar wrapper_panel_on;
 // set while the help / controls screen is shown (olh.c)
 extern uchar olh_overlay_on;
 
-// During play the buttons are the game's actions, and in cyberspace the sticks fly
-// (vitapad.c): no keys
+// The buttons and the left stick are the game's and the menus' actions (vitapad.c), and
+// in cyberspace the right stick too; no keys
 extern int vita_in_cyberspace(void);
-extern int vitapad_wants_buttons(void);
 extern void vitapad_button(int button, int down);
+extern void vitapad_pump_end(void);
 
-// controller-emulated keys would hit the menus' single-letter keyboard shortcuts
-static bool controller_keys_allowed(void) {
+// Whether neither a menu nor the help screen is in front: the right stick moves the
+// cursor or looks
+static bool no_menu_in_front(void) {
     return _current_loop != SETUP_LOOP && !wrapper_panel_on && !olh_overlay_on;
 }
 
 // Menus are driven by the focus highlight, so unless the Vita option shows it the cursor is
 // neither drawn there (see bitmap_cursor_drawfunc()) nor moved by the right stick; touch still works
 bool VitaMenuCursorHidden(void) {
-    return !gShockPrefs.showCursor && !controller_keys_allowed();
-}
-
-// In menus the controller sends navigation keys instead of gameplay keys
-enum
-{
-    MENU_REPEAT_DELAY = 400, // ms before a held direction starts repeating
-    MENU_REPEAT_RATE = 120   // ms between repeats
-};
-
-static SDL_Keycode menuRepeatKey = 0; // held direction being auto-repeated, 0 = none
-static uint32_t menuRepeatNext = 0;
-static SDL_Keycode menuStickKey = 0;  // arrow key currently held by the left stick in a menu
-
-static void PushKeyEvent(SDL_Keycode sym, bool down)
-{
-    SDL_Event ev;
-    ev.type = down ? SDL_KEYDOWN : SDL_KEYUP;
-    ev.key.state = down ? SDL_PRESSED : SDL_RELEASED;
-    ev.key.repeat = 0;
-    ev.key.keysym.mod = KMOD_NONE;
-    ev.key.keysym.sym = sym;
-    ev.key.keysym.scancode = SDL_GetScancodeFromKey(sym);
-    SDL_PushEvent(&ev);
-}
-
-static void MenuDirectionDown(SDL_Keycode sym)
-{
-    PushKeyEvent(sym, true);
-    menuRepeatKey = sym;
-    menuRepeatNext = SDL_GetTicks() + MENU_REPEAT_DELAY;
-}
-
-static void MenuDirectionUp(SDL_Keycode sym)
-{
-    PushKeyEvent(sym, false);
-    if (menuRepeatKey == sym)
-        menuRepeatKey = 0;
-}
-
-// Key a button sends in a menu; 0 = ignored there.
-// Main menu: Esc is its "back"; START sends End, which starts the game from the New Game
-// screen and does nothing elsewhere (see intro_key_handler()).
-// Options panel: Esc (START) closes the whole panel, so
-// circle sends Home (back one screen), the bumpers send PgUp/PgDn (adjacent page),
-// triangle F1 (help screen), square F2 (toggle music) and select F3 (a setting's description).
-// Help screen: cross, circle and triangle send Enter, which closes it.
-static SDL_Keycode MenuKeyForButton(Uint8 button, bool options_panel)
-{
-    if (olh_overlay_on) {
-        switch (button) {
-        case SDL_CONTROLLER_BUTTON_A:
-        case SDL_CONTROLLER_BUTTON_B:
-        case SDL_CONTROLLER_BUTTON_Y:
-            return SDLK_RETURN;
-        default:
-            return 0;
-        }
-    }
-
-    switch (button) {
-    case SDL_CONTROLLER_BUTTON_DPAD_UP:
-        return SDLK_UP;
-    case SDL_CONTROLLER_BUTTON_DPAD_DOWN:
-        return SDLK_DOWN;
-    case SDL_CONTROLLER_BUTTON_DPAD_LEFT:
-        return SDLK_LEFT;
-    case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:
-        return SDLK_RIGHT;
-    case SDL_CONTROLLER_BUTTON_A:
-        return SDLK_RETURN;
-    case SDL_CONTROLLER_BUTTON_B:
-        return options_panel ? SDLK_HOME : SDLK_ESCAPE;
-    case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:
-        return options_panel ? SDLK_PAGEUP : 0;
-    case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER:
-        return options_panel ? SDLK_PAGEDOWN : 0;
-    case SDL_CONTROLLER_BUTTON_Y:
-        return options_panel ? SDLK_F1 : 0;
-    case SDL_CONTROLLER_BUTTON_X:
-        return options_panel ? SDLK_F2 : 0;
-    case SDL_CONTROLLER_BUTTON_BACK:
-        return options_panel ? SDLK_F3 : 0;
-    case SDL_CONTROLLER_BUTTON_START:
-        return options_panel ? SDLK_ESCAPE : SDLK_END;
-    default:
-        return 0;
-    }
-}
-
-static bool IsMenuDirection(SDL_Keycode sym)
-{
-    return sym == SDLK_UP || sym == SDLK_DOWN || sym == SDLK_LEFT || sym == SDLK_RIGHT;
+    return !gShockPrefs.showCursor && !no_menu_in_front();
 }
 
 #define VITA_TEXT_BUFFER_SIZE 32
 
 enum
 {
-    CONTROLLER_L_DEADZONE = 15000, // the left stick as the D-pad, in menus
     CONTROLLER_R_DEADZONE = 4000,
     VITA_FULLSCREEN_WIDTH = 960,
     VITA_FULLSCREEN_HEIGHT = 544
-};
-
-enum StanceState
-{
-    Stand,
-    Crouch,
-    Prone
 };
 
 // cursor movement speed
@@ -196,12 +97,10 @@ int16_t num_rear_touches = 0;
 float rear_start_pos_y = 0;
 
 // all kind of control related stuff
-int16_t controllerLeftXAxis = 0;
-int16_t controllerLeftYAxis = 0;
 int16_t controllerRightXAxis = 0;
 int16_t controllerRightYAxis = 0;
-static int16_t rawLeftXAxis = 0; // the left stick before its deadzone: walking and flying
-static int16_t rawLeftYAxis = 0;
+static int16_t controllerLeftXAxis = 0; // before any deadzone: vitapad.c has its own
+static int16_t controllerLeftYAxis = 0;
 uint32_t lastControllerTime = 0;
 float emulatedPointerPosX;
 float emulatedPointerPosY;
@@ -211,12 +110,9 @@ int16_t numTouches = 0;
 int relativeRightXAxis = 0;
 int relativeRightYAxis = 0;
 
-enum StanceState next_control_stance = Crouch;
-
 // hacky way of dealing with Vita text input
 char vita_input_text[VITA_TEXT_BUFFER_SIZE];
 int vita_text_input_active;
-static Uint32 vita_text_input_closed_at; // SDL_GetTicks() when the keyboard gave its text; 0: never
 static int vita_ime_entered;             // the keyboard last closed with its Enter (VitaKeyboardEntered)
 int per_frame_keydown_emulation = 0;
 int text_input_active = 0;
@@ -264,47 +160,17 @@ void EmulateTextInput()
     }
 }
 
-// In menus the left stick acts as a D-pad: its dominant direction past the deadzone holds one arrow key
-static void UpdateMenuStick(void)
-{
-    SDL_Keycode dir = 0;
-
-    if (!controller_keys_allowed()) {
-        if (abs(controllerLeftXAxis) > abs(controllerLeftYAxis)) {
-            if (controllerLeftXAxis != 0)
-                dir = controllerLeftXAxis > 0 ? SDLK_RIGHT : SDLK_LEFT;
-        } else if (controllerLeftYAxis != 0) {
-            dir = controllerLeftYAxis > 0 ? SDLK_DOWN : SDLK_UP;
-        }
-    }
-
-    if (dir != menuStickKey) {
-        if (menuStickKey)
-            MenuDirectionUp(menuStickKey);
-        if (dir)
-            MenuDirectionDown(dir);
-        menuStickKey = dir;
-    }
-}
-
-// The left stick for walking and flying (vitapad.c), before any deadzone: -32768 to 32767,
-// left and up < 0. Nothing while a menu or the help screen is open.
+// The left stick (vitapad.c), before any deadzone: -32768 to 32767, left and up < 0
 void VitaPadLeftStick(int *x, int *y)
 {
-    *x = *y = 0;
-    if (!controller_keys_allowed())
-        return;
-    *x = rawLeftXAxis;
-    *y = rawLeftYAxis;
+    *x = controllerLeftXAxis;
+    *y = controllerLeftYAxis;
 }
 
 // The right stick for flying in cyberspace (vitapad.c): 0 within its deadzone, right
-// and down > 0. Nothing while a menu or the help screen is open.
+// and down > 0
 void VitaPadRightStick(int *x, int *y)
 {
-    *x = *y = 0;
-    if (!controller_keys_allowed())
-        return;
     *x = controllerRightXAxis;
     *y = controllerRightYAxis;
 }
@@ -323,22 +189,9 @@ void ProcessControllerAxisMotion()
     const uint32_t deltaTime = currentTime - lastControllerTime;
     lastControllerTime = currentTime;
 
-    // runs every frame, so it also releases the stick's arrow key as soon as a menu closes
-    UpdateMenuStick();
-
-    // auto-repeat a held menu direction (D-pad or left stick)
-    if (menuRepeatKey) {
-        if (controller_keys_allowed()) {
-            menuRepeatKey = 0;
-        } else if ((int32_t)(currentTime - menuRepeatNext) >= 0) {
-            PushKeyEvent(menuRepeatKey, true);
-            menuRepeatNext = currentTime + MENU_REPEAT_RATE;
-        }
-    }
-
     // in cyberspace the right stick turns and pitches (fly(), vitapad.c), the
     // cursor staying at the centre; only the gyro goes through relativeRight*Axis
-    const bool rightStickAims = !vita_in_cyberspace() || !controller_keys_allowed();
+    const bool rightStickAims = !vita_in_cyberspace() || !no_menu_in_front();
     relativeRightXAxis = rightStickAims ? (int)((0.000005f + 0.000001f * gShockPrefs.controllerAimingSpeed) * controllerRightXAxis * deltaTime) : 0;
     relativeRightYAxis = rightStickAims ? (int)((0.000005f + 0.000001f * gShockPrefs.controllerAimingSpeed) * controllerRightYAxis * deltaTime) : 0;
 
@@ -382,21 +235,10 @@ void ProcessControllerAxisMotion()
 
 void HandleControllerAxisEvent(SDL_ControllerAxisEvent motion)
 {
-    if (motion.axis == SDL_CONTROLLER_AXIS_LEFTX)
-        rawLeftXAxis = motion.value;
-    else if (motion.axis == SDL_CONTROLLER_AXIS_LEFTY)
-        rawLeftYAxis = motion.value;
-
     if (motion.axis == SDL_CONTROLLER_AXIS_LEFTX) {
-        if (abs(motion.value) > CONTROLLER_L_DEADZONE)
-            controllerLeftXAxis = motion.value;
-        else
-            controllerLeftXAxis = 0;
+        controllerLeftXAxis = motion.value;
     } else if (motion.axis == SDL_CONTROLLER_AXIS_LEFTY) {
-        if (abs(motion.value) > CONTROLLER_L_DEADZONE)
-            controllerLeftYAxis = motion.value;
-        else
-            controllerLeftYAxis = 0;
+        controllerLeftYAxis = motion.value;
     } else if (motion.axis == SDL_CONTROLLER_AXIS_RIGHTX) {
         if (abs(motion.value) > CONTROLLER_R_DEADZONE)
             controllerRightXAxis = motion.value;
@@ -500,7 +342,6 @@ static void VitaPollKeyboard(void)
         SDL_PushEvent(&ev); // ends the keyboard's wait (see SDL_TEXTINPUT)
     } else {
         vita_text_input_active = 0;
-        vita_text_input_closed_at = SDL_GetTicks();
     }
     if (result.button == SCE_IME_DIALOG_BUTTON_ENTER) {
         memset(&ev, 0, sizeof(ev));
@@ -525,9 +366,9 @@ int VitaKeyboardOpen(void)
     return vita_text_input_active;
 }
 
-int VitaTextInputRecent(unsigned ms)
+int VitaKeyboardShown(void)
 {
-    return vita_text_input_active || (vita_text_input_closed_at != 0 && SDL_GetTicks() - vita_text_input_closed_at < ms);
+    return vita_ime_open;
 }
 
 static void toggleFullScreen() {
@@ -996,204 +837,6 @@ void VitaPadClick(int right, int down, int shifted)
     addMouseEvent(&mouseEvent);
 }
 
-// the buttons that move or treat the body on foot
-static bool ForTheBody(Uint8 button)
-{
-    return button == SDL_CONTROLLER_BUTTON_A || button == SDL_CONTROLLER_BUTTON_B ||
-           button == SDL_CONTROLLER_BUTTON_BACK ||
-           (button >= SDL_CONTROLLER_BUTTON_DPAD_UP && button <= SDL_CONTROLLER_BUTTON_DPAD_RIGHT);
-}
-
-void HandleControllerButtonEvent(SDL_ControllerButtonEvent button)
-{
-    bool keyboardPress = false;
-    bool mousePress = false;
-    Uint8 mouseBtn;
-    SDL_Scancode scancode;
-    SDL_Keycode keycode;
-    SDL_Keymod mod_state = KMOD_NONE;
-    int mouse_mod = 0;
-
-    // A press made in a menu sends a navigation key (see MenuKeyForButton) and its release
-    // sends the key-up of that same key, even if the menu has closed in between; a press made
-    // during play is the game's action (vitapad.c) until released; any other (cutscenes,
-    // the automap, a fade's or an e-mail's wait) keeps its key until released, so nothing
-    // gets stuck either way. In such a wait in cyberspace, the buttons whose keys are for
-    // the body on foot send nothing: a key still queued after the wait would use a drug or
-    // arm a grenade.
-    enum { PRESS_KEYS, PRESS_MENU, PRESS_PAD, PRESS_NOTHING };
-    static Uint8 pressWay[SDL_CONTROLLER_BUTTON_MAX];
-    static SDL_Keycode menuKey[SDL_CONTROLLER_BUTTON_MAX];
-
-    if (button.button >= SDL_CONTROLLER_BUTTON_MAX)
-        return;
-    if (button.type == SDL_CONTROLLERBUTTONDOWN) {
-        pressWay[button.button] = !controller_keys_allowed() ? PRESS_MENU
-                                : vitapad_wants_buttons()    ? PRESS_PAD
-                                : vita_in_cyberspace() && ForTheBody(button.button) ? PRESS_NOTHING
-                                                             : PRESS_KEYS;
-        menuKey[button.button] = pressWay[button.button] == PRESS_MENU ? MenuKeyForButton(button.button, wrapper_panel_on) : 0;
-    }
-    if (pressWay[button.button] == PRESS_NOTHING)
-        return;
-    if (pressWay[button.button] == PRESS_PAD) {
-        vitapad_button(button.button, button.type == SDL_CONTROLLERBUTTONDOWN);
-        return;
-    }
-    if (pressWay[button.button] == PRESS_MENU) {
-        SDL_Keycode key = menuKey[button.button];
-        bool down = (button.type == SDL_CONTROLLERBUTTONDOWN);
-
-        if (key && IsMenuDirection(key)) {
-            if (down)
-                MenuDirectionDown(key);
-            else
-                MenuDirectionUp(key);
-        } else if (key) {
-            PushKeyEvent(key, down);
-        }
-        return;
-    }
-
-    switch (button.button) {
-    case SDL_CONTROLLER_BUTTON_A:
-        // jump
-        keyboardPress = true;
-        scancode = SDL_SCANCODE_SPACE;
-        keycode = SDLK_SPACE;
-        break;
-    case SDL_CONTROLLER_BUTTON_B:
-        // crouch cycle
-        keyboardPress = true;
-
-        switch(next_control_stance)
-        {
-            case Stand:
-                if (button.type == SDL_CONTROLLERBUTTONUP)
-                    next_control_stance = Crouch;
-                scancode = SDL_SCANCODE_T;
-                keycode = SDLK_t;
-                break;
-            case Crouch:
-                if (button.type == SDL_CONTROLLERBUTTONUP)
-                    next_control_stance = Prone;
-                scancode = SDL_SCANCODE_G;
-                keycode = SDLK_g;
-                break;
-            case Prone:
-                if (button.type == SDL_CONTROLLERBUTTONUP)
-                    next_control_stance = Stand;
-                scancode = SDL_SCANCODE_B;
-                keycode = SDLK_b;
-                break;
-            default:
-                break;
-        }
-        break;
-    case SDL_CONTROLLER_BUTTON_X:
-        // LMB w/shift (quick pickup)
-        mousePress = true;
-        mouseBtn = SDL_BUTTON_LEFT;
-        mouse_mod = 1;
-        break;
-    case SDL_CONTROLLER_BUTTON_Y:
-        // next weapon
-        keyboardPress = true;
-        scancode = SDL_SCANCODE_TAB;
-        keycode = SDLK_TAB;
-        break;
-    case SDL_CONTROLLER_BUTTON_BACK:
-        // use drugs
-        keyboardPress = true;
-        scancode = SDL_SCANCODE_O;
-        keycode = SDLK_o;
-        break;
-    case SDL_CONTROLLER_BUTTON_START:
-        // menu
-        keyboardPress = true;
-        scancode = SDL_SCANCODE_ESCAPE;
-        keycode = SDLK_ESCAPE;
-        break;
-    case SDL_CONTROLLER_BUTTON_LEFTSHOULDER:
-        // LMB
-        mousePress = true;
-        mouseBtn = SDL_BUTTON_LEFT;
-        break;
-    case SDL_CONTROLLER_BUTTON_RIGHTSHOULDER:
-        // RMB
-        mousePress = true;
-        mouseBtn = SDL_BUTTON_RIGHT;
-        break;
-    case SDL_CONTROLLER_BUTTON_DPAD_UP:
-        // equip/use grenade
-        keyboardPress = true;
-        scancode = SDL_SCANCODE_U;
-        keycode = SDLK_u;
-        break;
-    case SDL_CONTROLLER_BUTTON_DPAD_DOWN:
-        // toggle cursor
-        keyboardPress = true;
-        scancode = SDL_SCANCODE_F;
-        keycode = SDLK_f;
-        break;
-    case SDL_CONTROLLER_BUTTON_DPAD_LEFT:
-        // lean left
-        keyboardPress = true;
-        scancode = SDL_SCANCODE_Q;
-        keycode = SDLK_q;
-        break;
-    case SDL_CONTROLLER_BUTTON_DPAD_RIGHT:
-        // lean right
-        keyboardPress = true;
-        scancode = SDL_SCANCODE_E;
-        keycode = SDLK_e;
-        break;
-    default:
-        break;
-    }
-
-    if (keyboardPress) {
-        if (button.type == SDL_CONTROLLERBUTTONDOWN)
-        {
-            SDL_Event ev_txt;
-            ev_txt.type = SDL_TEXTINPUT;
-            // check if it's ascii event maybe?
-            ev_txt.text.text[0] = keycode;
-            ev_txt.text.text[1] = '\0';
-            SDL_PushEvent(&ev_txt);
-        }
-
-        SDL_Event ev_kbd;
-        ev_kbd.type = (button.type == SDL_CONTROLLERBUTTONDOWN) ? SDL_KEYDOWN : SDL_KEYUP;
-        ev_kbd.key.state = (button.type == SDL_CONTROLLERBUTTONDOWN) ? SDL_PRESSED : SDL_RELEASED;
-        ev_kbd.key.keysym.mod = mod_state;
-        ev_kbd.key.keysym.scancode = scancode;
-        ev_kbd.key.keysym.sym = keycode;
-        SDL_PushEvent(&ev_kbd);
-    } else if (mousePress) {
-        bool down = (button.type == SDL_CONTROLLERBUTTONDOWN);
-        ss_mouse_event mouseEvent = {0};
-
-        switch (mouseBtn) {
-            case SDL_BUTTON_LEFT:
-                mouseEvent.type = down ? MOUSE_LDOWN : MOUSE_LUP;
-                mouseEvent.buttons |= down ? (1 << MOUSE_LBUTTON) : 0;
-                break;
-
-            case SDL_BUTTON_RIGHT:
-                mouseEvent.type = down ? MOUSE_RDOWN : MOUSE_RUP;
-                mouseEvent.buttons |= down ? (1 << MOUSE_RBUTTON) : 0;
-                break;
-        }
-
-        mouseEvent.x = MouseX;
-        mouseEvent.y = MouseY;
-        mouseEvent.timestamp = mouse_get_time();
-        mouseEvent.modifiers = mouse_mod;
-        addMouseEvent(&mouseEvent);
-    }
-}
-
 // The system keyboard doesn't take the touch panels from the game: a key
 // tapped on it was also a tap on what lies under it (a save slot, which then
 // got the save). So a finger that touches while the keyboard is open is the
@@ -1245,7 +888,7 @@ static void CyberRecentreCursor(void)
     if (!cyberRecentreAt || numTouches > 0 || (int32_t)(mouse_get_time() - cyberRecentreAt) < 0)
         return;
     cyberRecentreAt = 0;
-    if (!vita_in_cyberspace() || !controller_keys_allowed())
+    if (!vita_in_cyberspace() || !no_menu_in_front())
         return;
 
     middleize_mouse();
@@ -1471,20 +1114,6 @@ void pump_events(void) {
                     case SDLK_KP_0:
                         keyEvent.ascii = 128 + 18;
                         break;
-                    // menu navigation keys (options panel back / previous / next page)
-                    case SDLK_HOME:
-                        keyEvent.ascii = KEY_HOME;
-                        break;
-                    case SDLK_PAGEUP:
-                        keyEvent.ascii = KEY_PGUP;
-                        break;
-                    case SDLK_PAGEDOWN:
-                        keyEvent.ascii = KEY_PGDN;
-                        break;
-                    // the pad's START in the main menu (see MenuKeyForButton())
-                    case SDLK_END:
-                        keyEvent.ascii = KEY_END;
-                        break;
                     }
                 }
 
@@ -1535,8 +1164,8 @@ void pump_events(void) {
         } break;
 
         case SDL_TEXTINPUT: {
-            // the on-screen keyboard's text (VitaPollKeyboard), and not a key
-            // the pad holds, which comes this way too
+            // the on-screen keyboard's whole text (VitaPollKeyboard), and not one
+            // of New Game's letters, which come this way too (EmulateTextInput)
             bool from_keyboard = vita_text_input_active;
 
             if (vita_text_input_active) {
@@ -1545,7 +1174,6 @@ void pump_events(void) {
                 text_input_active = per_frame_keydown_emulation;
                 strncpy(vita_input_text, ev.text.text, VITA_TEXT_BUFFER_SIZE);
                 vita_text_input_active = 0;
-                vita_text_input_closed_at = SDL_GetTicks();
 
                 if (per_frame_keydown_emulation) {
                     return;
@@ -1585,8 +1213,7 @@ void pump_events(void) {
                     // Typed, not held: released at once. The keyboard's Enter can
                     // close the menu in this same pass, and a letter still down
                     // would be the game's movement key (a saved name's d, e and
-                    // spaces walked, leaned and jumped the player). The pad's
-                    // keys stay down until it lets them go.
+                    // spaces walked, leaned and jumped the player).
                     keyEvent.state = KBS_UP;
                     addKBevent(&keyEvent);
                 } else {
@@ -1720,11 +1347,12 @@ void pump_events(void) {
                 break;
             case SDL_CONTROLLERBUTTONDOWN:
             case SDL_CONTROLLERBUTTONUP:
-                HandleControllerButtonEvent(ev.cbutton);
+                vitapad_button(ev.cbutton.button, ev.cbutton.state == SDL_PRESSED);
                 break;
         }
     }
     ProcessControllerAxisMotion();
+    vitapad_pump_end();
     CyberRecentreCursor();
     EmulateTextInput();
 }

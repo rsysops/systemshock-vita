@@ -48,6 +48,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "doorparm.h"
 #include "render.h"
 #include "sdl_events.h"
+#include "vitapad.h"
 #include "strwrap.h"
 #include "tools.h"
 #include "trigger.h"
@@ -423,14 +424,6 @@ void olh_init(void)
 
 void olh_closedown(void) { olh_object.obj = OBJ_NULL; }
 
-short _olh_overlay_keys[] = {
-    ' ' | KB_FLAG_DOWN,
-    KEY_ENTER | KB_FLAG_DOWN, // the pad's cross, circle and triangle (see sdl_events.c)
-    '?' | KB_FLAG_DOWN,
-};
-
-#define NUM_OVERLAY_KEYS (sizeof(_olh_overlay_keys) / sizeof(_olh_overlay_keys[0]))
-
 // The help screen (English, French or German image), reworded for the Vita pad and relabelled
 // with the game font. The image is copied and its lettering erased with each box's own fill; the
 // labels are then drawn with ss_string(), which picks the font matching the screen resolution
@@ -716,10 +709,9 @@ void olh_overlay(void) {
     uiShowMouse(NULL);
     gr_pop_canvas();
     uiFlush();
+    vitapad_menu_flush();
 
     while (!done) {
-        ushort key;
-        ss_mouse_event me;
         pump_events(); // DG: apparently this can loop for a long time waiting for input w/o game_loop() being able to
                        // update events
 
@@ -730,21 +722,15 @@ void olh_overlay(void) {
           if (me.type == MOUSE_LDOWN)
                   done = TRUE;
         }*/
-        if (kb_get_cooked(&key)) {
-            int i;
-            for (i = 0; i < NUM_OVERLAY_KEYS; i++)
-                if (_olh_overlay_keys[i] == key) {
-                    done = TRUE;
-                    if (key == ('?' | KB_FLAG_DOWN))
-                        hotkey_dispatch(key);
-                }
-        }
+        if (vitapad_menu_pressed()) // cross, circle or triangle: no other button does anything here
+            done = TRUE;
 
         SDLDraw();
     }
 
     uiPopGlobalCursor();
     uiFlush();
+    vitapad_menu_flush();
     olh_overlay_on = FALSE;
     // in fullscreen, the caller's render_run() repaints it all; screen_draw() is the normal HUD
     if (!full_game_3d) {

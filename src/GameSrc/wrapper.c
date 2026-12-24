@@ -235,8 +235,7 @@ typedef struct {
 
 // PUSHBUTTON WIDGETS:
 // the simplest widgets.  Calls pushfunc, passing in its own button ID,
-// upon mouse left-click upon it, or on a keyboard event corresponding
-// to keyeq.
+// upon mouse left-click upon it. (keyeq, its PC key, is no longer read.)
 //
 typedef struct {
     uchar keyeq;
@@ -315,13 +314,7 @@ typedef struct {
     void (*dealfunc)(uchar butid, uchar index);
 } opt_textlist_state;
 
-// SLORKER WIDGET
-// used to implement default actions in the keyboard interface to options
-// screens, slorker widgets respond to no mouse events, but will respond
-// to any keyboard events which actually reach them by calling their function
-// with their button id as an argument.  Thus, any keypress which is not
-// handled by another gadget is taken by the slorker.
-//
+// What a confirmation's No does, with its button id as an argument
 typedef uchar (*slorker)(uchar butid);
 
 typedef struct {
@@ -332,7 +325,6 @@ typedef struct {
         opt_text_state       text_st;
         opt_multi_state      multi_st;
         opt_textlist_state   textlist_st;
-        slorker              sl;
     } user;
     ulong evmask;
     void (*drawfunc)(uchar butid);
@@ -617,9 +609,7 @@ void pushbutton_draw_func(uchar butid) {
 }
 
 uchar pushbutton_handler(uiEvent *ev, uchar butid) {
-    if (((ev->type == UI_EVENT_MOUSE) && (ev->subtype & MOUSE_DOWN)) ||
-        ((ev->type == UI_EVENT_KBD_COOKED) &&
-         ((ev->cooked_key_data.code & 0xFF) == OButtons[butid].user.pushbutton_st.keyeq))) {
+    if ((ev->type == UI_EVENT_MOUSE) && (ev->subtype & MOUSE_DOWN)) {
         OButtons[butid].user.pushbutton_st.pushfunc(butid);
         return TRUE;
     }
@@ -630,7 +620,7 @@ void pushbutton_init(uchar butid, uchar keyeq, Ref descrip, void (*pushfunc)(uch
     opt_pushbutton_state *st = &OButtons[butid].user.pushbutton_st;
 
     OButtons[butid].rect = *r;
-    OButtons[butid].evmask = UI_EVENT_MOUSE | UI_EVENT_KBD_COOKED;
+    OButtons[butid].evmask = UI_EVENT_MOUSE;
     OButtons[butid].drawfunc = pushbutton_draw_func;
     OButtons[butid].handler = pushbutton_handler;
     st->fcolor = BUTTON_COLOR;
@@ -674,18 +664,6 @@ void textwidget_init(uchar butid, uchar color, Ref descrip, LGRect *r) {
     OButtons[butid].drawfunc = text_draw_func;
     OButtons[butid].handler = NULL;
     OButtons[butid].evmask = 0;
-}
-
-// a keywidget is just like a pushbutton, but invisible.
-//
-void keywidget_init(uchar butid, uchar keyeq, void (*pushfunc)(uchar butid)) {
-    opt_pushbutton_state *st = &OButtons[butid].user.pushbutton_st;
-
-    OButtons[butid].evmask = UI_EVENT_KBD_COOKED;
-    OButtons[butid].drawfunc = NULL;
-    OButtons[butid].handler = pushbutton_handler;
-    st->keyeq = keyeq;
-    st->pushfunc = pushfunc;
 }
 
 // gets the current "value" of a multi-option widget, whatever size
@@ -774,14 +752,6 @@ uchar multi_handler(uiEvent *ev, uchar butid) {
             delta = 1;
         else if (ev->subtype & MOUSE_RDOWN)
             delta = st->num_opts - 1;
-    } else if (ev->type == UI_EVENT_KBD_COOKED) {
-	short code = ev->cooked_key_data.code;
-        if (tolower(code & 0xFF) == st->keyeq) {
-            if (isupper(code & 0xFF))
-                delta = st->num_opts - 1;
-            else
-                delta = 1;
-        }
     }
 
     if (delta) {
@@ -798,7 +768,7 @@ void multi_init(uchar butid, uchar key, Ref descrip, Ref optbase, Ref feedbase, 
     OButtons[butid].rect = *r;
     OButtons[butid].drawfunc = multi_draw_func;
     OButtons[butid].handler = multi_handler;
-    OButtons[butid].evmask = UI_EVENT_MOUSE | UI_EVENT_KBD_COOKED;
+    OButtons[butid].evmask = UI_EVENT_MOUSE;
     st->descrip = descrip;
     st->optbase = optbase;
     st->feedbackbase = feedbase;
@@ -811,22 +781,6 @@ void multi_init(uchar butid, uchar key, Ref descrip, Ref optbase, Ref feedbase, 
     // have to actually dereference these.
     st->dealfunc = dealfunc;
     st->curval = var;
-}
-
-#pragma disable_message(202)
-uchar keyslork_handler(uiEvent *ev, uchar butid) {
-    slorker *slork = &OButtons[butid].user.sl;
-
-    return ((*slork)(butid));
-}
-#pragma enable_message(202)
-
-void slork_init(uchar butid, slorker slork) {
-    LG_memset(&OButtons[butid].rect, 0, sizeof(LGRect));
-    OButtons[butid].user.sl = slork;
-    OButtons[butid].evmask = UI_EVENT_KBD_COOKED;
-    OButtons[butid].drawfunc = NULL;
-    OButtons[butid].handler = keyslork_handler;
 }
 
 char *textlist_string(opt_textlist_state *st, int ind) { return (st->text + ind * (st->blocksiz)); }
@@ -1008,90 +962,48 @@ uchar textlist_handler(uiEvent *ev, uchar butid) {
             textlist_select_line(st, butid, line, TRUE);
         }
         return TRUE;
-    } else if (ev->type == UI_EVENT_KBD_COOKED) {
-	short code = ev->cooked_key_data.code;
-        char k = code & 0xFF;
-        uint keycode = code & ~KB_FLAG_DOWN;
-        uchar special = ((code & KB_FLAG_SPECIAL) != 0);
-        char *s;
-        char upness = 0;
-        char cur = st->currstring;
-
-        // explicitly do not deal with alt-x, but leave
-        // it to more capable hands.
-        if (keycode == (KB_FLAG_ALT | 'x'))
-            return FALSE;
-        if (cur >= 0)
-            s = textlist_string(st, cur);
-        if (st->editable && cur >= 0 && !special && kb_isprint(keycode)) {
-            if (st->index < 0) {
-                strcpy(textlist_string(st, st->numblocks), textlist_string(st, st->currstring));
-                st->index = 0;
-            }
-            if (st->index + 1 < st->blocksiz) {
-                s[st->index] = k;
-                st->index++;
-                s[st->index] = '\0';
-                textlist_draw_line(st, cur, butid);
-            }
-            st->modified = TRUE;
-            return TRUE;
-        }
-        switch (keycode) {
-        case KEY_BS:
-            if (st->editable && cur >= 0) {
-                if (st->index < 0) {
-                    strcpy(textlist_string(st, st->numblocks), textlist_string(st, st->currstring));
-                    st->index = strlen(s);
-                }
-                if (st->index > 0)
-                    st->index--;
-                s[st->index] = '\0';
-                textlist_draw_line(st, cur, butid);
-            }
-            break;
-        case KEY_UP:
-            upness = st->numblocks - 1;
-            break;
-        case KEY_DOWN:
-            upness = 1;
-            break;
-        case KEY_ENTER:
-            if (st->currstring >= 0) {
-                st->dealfunc(butid, cur);
-                return TRUE;
-            }
-            break;
-        case KEY_ESC:
-            // on ESC, clean up but pass the event through.
-            textlist_cleanup(st);
-            wrapper_panel_close(TRUE);
-            return FALSE;
-        }
-        if (upness != 0) {
-            char newstring;
-            uchar safety = 0;
-
-            newstring = cur;
-            if (newstring < 0)
-                newstring = (upness == 1) ? st->numblocks - 1 : 0;
-            do {
-                newstring = (newstring + upness) % st->numblocks;
-                safety++;
-            } while (safety < st->numblocks && !((1 << newstring) & st->selectmask));
-            if (safety >= st->numblocks)
-                newstring = cur;
-            if (newstring != cur) {
-                textlist_cleanup(st);
-                st->currstring = newstring;
-                if (cur >= 0 && cur < st->numblocks)
-                    textlist_draw_line(st, cur, butid);
-                textlist_draw_line(st, newstring, butid);
-            }
-        }
-        return TRUE;
     }
     return TRUE;
+}
+
+// a letter of a slot's name, from the on-screen keyboard
+static void textlist_type(opt_textlist_state *st, uchar butid, char k) {
+    char cur = st->currstring;
+    char *s;
+
+    if (!st->editable || cur < 0)
+        return;
+    s = textlist_string(st, cur);
+    if (st->index < 0) {
+        strcpy(textlist_string(st, st->numblocks), s);
+        st->index = 0;
+    }
+    if (st->index + 1 < st->blocksiz) {
+        s[st->index] = k;
+        st->index++;
+        s[st->index] = '\0';
+        textlist_draw_line(st, cur, butid);
+    }
+    st->modified = TRUE;
+}
+
+// up and down between the slots; dir: -1 up, 1 down
+static void textlist_move(opt_textlist_state *st, uchar butid, int dir) {
+    int cur = st->currstring, line = cur, tried = 0;
+
+    if (line < 0)
+        line = dir > 0 ? st->numblocks - 1 : 0;
+    do {
+        line = (line + dir + st->numblocks) % st->numblocks;
+        tried++;
+    } while (tried < st->numblocks && !((1 << line) & st->selectmask));
+    if (tried >= st->numblocks || line == cur)
+        return;
+    textlist_cleanup(st);
+    st->currstring = line;
+    if (cur >= 0 && cur < st->numblocks)
+        textlist_draw_line(st, cur, butid);
+    textlist_draw_line(st, line, butid);
 }
 
 void textlist_init(uchar butid, char *text, uchar numblocks, uchar blocksiz, uchar editable, ushort editmask,
@@ -1108,7 +1020,7 @@ void textlist_init(uchar butid, char *text, uchar numblocks, uchar blocksiz, uch
         OButtons[butid].rect = *r;
     OButtons[butid].drawfunc = textlist_draw_func;
     OButtons[butid].handler = textlist_handler;
-    OButtons[butid].evmask = UI_EVENT_MOUSE | UI_EVENT_KBD_COOKED;
+    OButtons[butid].evmask = UI_EVENT_MOUSE;
     st->text = text;
     st->numblocks = numblocks;
     st->blocksiz = blocksiz;
@@ -1129,7 +1041,7 @@ void textlist_init(uchar butid, char *text, uchar numblocks, uchar blocksiz, uch
 }
 
 //
-// KEYBOARD / D-PAD NAVIGATION
+// D-PAD NAVIGATION
 //
 
 void wrapper_pushbutton_func(uchar butid);
@@ -1167,7 +1079,7 @@ static uchar opanel_focusable(int b) {
            ob->handler == textlist_handler;
 }
 
-// a slot list needs a current line for Enter to act on
+// a slot list needs a current line for cross to act on
 static void opanel_textlist_preselect(int b) {
     opt_textlist_state *st = &OButtons[b].user.textlist_st;
     int line;
@@ -1233,7 +1145,7 @@ static void opanel_set_focus(int b) {
 // Buttons more in that direction than off to the side (a 45 degree cone) are preferred; the
 // rest of the half-plane is only a fallback, so sparse layouts stay fully reachable.
 // Offsets up to OPANEL_ALIGN_SLACK are ignored, so a bar and a button in the same row count as level.
-static void opanel_move_focus(int key) {
+static void opanel_move_focus(VitaMenuAction dir) {
     int b, best = -1, best_cone = -1;
     long best_score = 0, best_cone_score = 0;
     int cx0, cy0;
@@ -1251,20 +1163,20 @@ static void opanel_move_focus(int key) {
             continue;
         dx = BR(b).ul.x + BR(b).lr.x - cx0;
         dy = BR(b).ul.y + BR(b).lr.y - cy0;
-        switch (key) {
-        case KEY_LEFT:
+        switch (dir) {
+        case VMA_LEFT:
             primary = -dx;
             secondary = abs(dy);
             break;
-        case KEY_RIGHT:
+        case VMA_RIGHT:
             primary = dx;
             secondary = abs(dy);
             break;
-        case KEY_UP:
+        case VMA_UP:
             primary = -dy;
             secondary = abs(dx);
             break;
-        default: // KEY_DOWN
+        default: // VMA_DOWN
             primary = dy;
             secondary = abs(dx);
             break;
@@ -1416,7 +1328,7 @@ static void opanel_switch_page(int dir) {
     opanel_open_page(page);
 }
 
-// the cursor moves the focus too, so Enter (cross) acts on whatever is under it
+// the cursor moves the focus too, so cross acts on whatever is under it
 static void opanel_hover(LGPoint pos) {
     int b;
 
@@ -1550,7 +1462,7 @@ static void opanel_render_view(void);
 // "PAUSED" is drawn by game_loop() when this is set; a render_run() paints over it
 extern uchar redraw_paused;
 
-// "(triangle) Help (square) Music (select) Info": the pad's F1 / F2 / F3 in opanel_nav_key(),
+// "(triangle) Help (square) Music (select) Info": as opanel_menu_action() has them,
 // drawn in the button style, and under them the focused setting's description while F3 has
 // them on. The 3D view doesn't redraw while the panel keeps the game paused, so this only
 // needs drawing again after an explicit render_run() (see opanel_render_view()), when the
@@ -1690,36 +1602,31 @@ static void opanel_show_help(void) {
     redraw_paused = TRUE;
 }
 
-// Arrows, Enter, Home (back), PgUp/PgDn (page), F1 (help), F2 (music) and F3 (the focused
-// setting's description, on or off) are handled here
-// before the widgets see them: the slot list would swallow them, and the verify screen's
-// slorker takes any key as No. So is Esc (START) on the verify screen, which would only
-// go back there; elsewhere it closes the panel further on.
-static uchar opanel_nav_key(uiEvent *ev, int key) {
+void opanel_menu_action(VitaMenuAction a) {
     int b = opanel_focus;
 
-    switch (key) {
-    case KEY_UP:
-    case KEY_DOWN:
-    case KEY_LEFT:
-    case KEY_RIGHT:
+    switch (a) {
+    case VMA_UP:
+    case VMA_DOWN:
+    case VMA_LEFT:
+    case VMA_RIGHT:
         if (b >= 0 && OButtons[b].handler == textlist_handler) {
-            if (key == KEY_UP || key == KEY_DOWN)
-                textlist_handler(ev, b); // moves between slots
+            if (a == VMA_UP || a == VMA_DOWN)
+                textlist_move(&OButtons[b].user.textlist_st, b, a == VMA_UP ? -1 : 1);
         } else if (b >= 0 && opanel_slider_editing) {
-            if (key == KEY_LEFT || key == KEY_RIGHT)
-                opanel_slider_step(b, key == KEY_LEFT ? -1 : 1);
+            if (a == VMA_LEFT || a == VMA_RIGHT)
+                opanel_slider_step(b, a == VMA_LEFT ? -1 : 1);
         } else {
-            opanel_move_focus(key);
+            opanel_move_focus(a);
         }
-        return TRUE;
+        break;
 
-    case KEY_ENTER:
+    case VMA_CONFIRM:
         if (b >= 0)
             opanel_activate(b);
-        return TRUE;
+        break;
 
-    case KEY_HOME:
+    case VMA_BACK:
         if (b >= 0 && opanel_slider_editing) {
             opanel_slider_editing = FALSE;
             draw_button(b);
@@ -1728,36 +1635,39 @@ static uchar opanel_nav_key(uiEvent *ev, int key) {
         } else {
             opanel_go_back();
         }
-        return TRUE;
+        break;
 
-    case KEY_ESC:
-        if (!opanel_verify_no)
-            return FALSE;
-        // No first, which undoes what the confirmation holds, then the whole panel
+    case VMA_CLOSE:
+        // No first, which undoes what a confirmation holds, then the whole panel
         // (unless No closed it already: a confirmation with nothing to go back to)
-        opanel_verify_no(0);
+        if (opanel_verify_no)
+            opanel_verify_no(0);
+        else
+            opanel_leave_textlist();
         wrapper_panel_close(TRUE);
-        return TRUE;
+        break;
 
-    case KEY_PGUP:
-    case KEY_PGDN:
-        opanel_switch_page(key == KEY_PGUP ? -1 : 1);
-        return TRUE;
+    case VMA_PAGE_PREV:
+    case VMA_PAGE_NEXT:
+        opanel_switch_page(a == VMA_PAGE_PREV ? -1 : 1);
+        break;
 
-    case KEY_F1:
+    case VMA_HELP:
         opanel_show_help();
-        return TRUE;
+        break;
 
-    case KEY_F2:
+    case VMA_MUSIC:
         toggle_music_func(0, 0, 0);
-        return TRUE;
+        break;
 
-    case KEY_F3:
+    case VMA_INFO:
         opanel_tip_on = !opanel_tip_on;
         opanel_draw_hints();
-        return TRUE;
+        break;
+
+    default:
+        break;
     }
-    return FALSE;
 }
 
 // One, true mouse handler for all options panel mouse events.
@@ -1797,30 +1707,21 @@ uchar opanel_mouse_handler(uiEvent *ev, LGRegion *r, intptr_t user_data) {
     return TRUE;
 }
 
-// One, true keyboard handler for all options mode events.
-// checks all options panel widgets to see if they want to deal.
-//
+// The on-screen keyboard's text, for a save slot's name, then the Enter it closed with,
+// which saves (the buttons don't come this way: see opanel_menu_action())
 uchar opanel_kb_handler(uiEvent *ev, LGRegion *r, intptr_t user_data) {
-    int b;
     short code = ev->cooked_key_data.code;
+    int b = opanel_focus;
 
-    if (!(code & KB_FLAG_DOWN))
+    if (!(code & KB_FLAG_DOWN) || b < 0 || OButtons[b].handler != textlist_handler)
         return TRUE;
-
-    if (opanel_nav_key(ev, code & ~KB_FLAG_DOWN))
-        return TRUE;
-
-    for (b = 0; b < MAX_OPTION_BUTTONS; b++) {
-        if ((ev->type & OButtons[b].evmask) && OButtons[b].handler && OButtons[b].handler(ev, b))
-            return TRUE;
-    }
-    // if no-one else has hooked KEY_ESC, it defaults to closing
-    // the wrapper panel.
-    //
-    if ((code & 0xFF) == KEY_ESC)
-        wrapper_panel_close(TRUE);
+    if (kb2ascii(code) == KEY_ENTER)
+        opanel_textlist_enter(b);
+    else if (kb_isprint(code))
+        textlist_type(&OButtons[b].user.textlist_st, b, code & 0xFF);
     return TRUE;
 }
+
 #pragma enable_message(202)
 
 void clear_obuttons() {
@@ -2070,7 +1971,6 @@ void verify_screen_init(void (*verify)(uchar butid), slorker slork) {
     standard_button_rect(&r, 4);
     pushbutton_init(0, tolower(get_temp_string(REF_STR_VerifyText)[0]), REF_STR_VerifyText, verify, &r);
 
-    slork_init(2, slork);
     opanel_verify_no = slork;
 
     opanel_redraw(TRUE);
@@ -2196,9 +2096,6 @@ void sound_screen_init(void) {
     slider_init(2, REF_STR_MusicText + 4, sizeof(ushort), FALSE, &player_struct.questvars[ALOG_VOLUME_QVAR], 100,
                 100, recompute_audiolog_level, &r);
 
-    // FIXME: Cannot pass a keycode with modifier flags as uchar
-    keywidget_init(QUIT_BUTTON, /*KB_FLAG_ALT |*/ 'x', wrapper_pushbutton_func);
-
     opanel_redraw(TRUE);
 }
 
@@ -2323,9 +2220,6 @@ void input_screen_init(void) {
     slider_init(5, REF_STR_DoubleClick, sizeof(ushort), FALSE, &gShockPrefs.goDoubleClick, USHRT_MAX, DCLICK_DEFAULT,
                 dclick_dealfunc, &r);
 
-    // FIXME: Cannot pass a keycode with modifier flags as uchar
-    keywidget_init(QUIT_BUTTON, /*KB_FLAG_ALT |*/ 'x', wrapper_pushbutton_func);
-
     opanel_redraw(TRUE);
 }
 
@@ -2385,9 +2279,6 @@ void options_screen_init(void) {
     multi_init(6, tolower(get_temp_string(REF_STR_SaveTemplate)[0]), REF_STR_SaveTemplate, REF_STR_OffonText, ID_NULL,
                sizeof(gShockPrefs.goSaveTemplate), &gShockPrefs.goSaveTemplate, 2, NULL, &r);
 
-    // FIXME: Cannot pass a keycode with modifier flags as uchar
-    keywidget_init(QUIT_BUTTON, /*KB_FLAG_ALT |*/ 'x', wrapper_pushbutton_func);
-
     opanel_redraw(TRUE);
 }
 
@@ -2408,9 +2299,6 @@ void profiler_screen_init(void) {
     standard_button_rect(&r, 1);
     multi_init(1, tolower(get_temp_string(REF_STR_Variants)[0]), REF_STR_Variants, REF_STR_VariantsOne, ID_NULL,
                sizeof(gShockPrefs.profAlternate), &gShockPrefs.profAlternate, 2, NULL, &r);
-
-    // FIXME: Cannot pass a keycode with modifier flags as uchar
-    keywidget_init(QUIT_BUTTON, /*KB_FLAG_ALT |*/ 'x', wrapper_pushbutton_func);
 
     opanel_redraw(TRUE);
 }
@@ -2480,9 +2368,6 @@ void load_screen_init(void) {
         load_verify_slot = -1;
     }
 
-    // FIXME: Cannot pass a keycode with modifier flags as uchar
-    keywidget_init(QUIT_BUTTON, /*KB_FLAG_ALT |*/ 'x', wrapper_pushbutton_func);
-
     opanel_redraw(TRUE);
 }
 
@@ -2544,9 +2429,6 @@ void save_screen_init(void) {
         OButtons[0].user.textlist_st.currstring = save_failed_slot;
         save_failed_slot = -1;
     }
-
-    // FIXME: Cannot pass a keycode with modifier flags as uchar
-    keywidget_init(QUIT_BUTTON, /*KB_FLAG_ALT |*/ 'x', wrapper_pushbutton_func);
 
     opanel_redraw(TRUE);
 }

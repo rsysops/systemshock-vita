@@ -107,26 +107,14 @@ void cutscene_callback(void *userdata, Uint8 *stream, int len) {
         SDL_memset(stream + gotten, 0, len - gotten);
 }
 
-uchar cutscene_key_handler(uiEvent *ev, LGRegion *r, intptr_t user_data)
+void cutscene_menu_action(VitaMenuAction a)
 {
-  uiCookedKeyData *kd = &ev->cooked_key_data;
-  int code = kd->code & ~(KB_FLAG_DOWN | KB_FLAG_2ND);
-
-  if (kd->code & KB_FLAG_DOWN)
+  if (a == VMA_CONFIRM || a == VMA_START)
   {
-    switch (code)
-    {
-      case KEY_ESC:
-      case KEY_ENTER:
-      case KEY_SPACE:
-        // Go back to the main menu
-        _new_mode = SETUP_LOOP;
-        chg_set_flg(GL_CHG_LOOP);
-      break;
-    }
+    // Go back to the main menu
+    _new_mode = SETUP_LOOP;
+    chg_set_flg(GL_CHG_LOOP);
   }
-
-  return TRUE;
 }
 
 
@@ -144,7 +132,7 @@ void cutscene_start(void)
 
   change_svga_screen_mode();
 
-  generic_reg_init(TRUE, &cutscene_root_region, NULL, &cutscene_slab, cutscene_key_handler, cutscene_mouse_handler);
+  generic_reg_init(TRUE, &cutscene_root_region, NULL, &cutscene_slab, NULL, cutscene_mouse_handler);
 
   _current_view = &cutscene_root_region;
   uiSetCurrentSlab(&cutscene_slab);

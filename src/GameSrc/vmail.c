@@ -41,6 +41,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "musicai.h"
 #include "player.h"
 #include "sdl_events.h"
+#include "vitapad.h"
 #include "statics.h"
 #include "fullscrn.h"
 #include "render.h"
@@ -345,6 +346,7 @@ errtype play_vmail(byte vmail_no)
 
       AnimSetNotify(main_anim, NULL, ANCODE_KILL, vmail_anim_end);
       uiFlush();
+      vitapad_menu_flush();
       while (current_vmail != -1)
       {
          AnimRecur();
@@ -369,6 +371,7 @@ errtype play_vmail(byte vmail_no)
    ResCloseFile(vmail_animfile_num);
 
    uiFlush();
+   vitapad_menu_flush();
 
    if (use_texture_buffer)
    {

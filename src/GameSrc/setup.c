@@ -195,12 +195,6 @@ errtype draw_username(int color, char *string);
 char curr_diff = 0;
 uchar start_selected = FALSE;
 uchar name_selected = FALSE;
-// The on-screen keyboard was opened for the name, and the Enter it can send as
-// it closes (SDL's Vita keyboard does, on its own Enter key) hasn't come yet.
-// With the focus on Name, that Enter would open the keyboard again.
-static uchar name_enter_pending = FALSE;
-// how long after the keyboard closes an Enter on Name is taken for its own
-#define NAME_ENTER_WAIT_MS 1000
 // the last name typed this session, which the keyboard opens on
 static char last_name[sizeof(player_struct.name)];
 // letters a player name takes: about what the Name box holds (player_struct.name, in the
@@ -236,7 +230,6 @@ errtype difficulty_draw(uchar full) {
 
         // game start text input
         VitaStartTextInput(1, last_name, 1, PLAYER_NAME_MAX);
-        name_enter_pending = TRUE;
     }
 
     uiHideMouse(NULL);
@@ -315,10 +308,8 @@ static void difficulty_rename(void) {
     player_struct.name[0] = 0;
     draw_username(NORMAL_ENTRY_COLOR, player_struct.name);
     VitaStartTextInput(1, last_name, 1, PLAYER_NAME_MAX);
-    name_enter_pending = TRUE;
 
-    // the focus stays on Name (see name_enter_pending for the Enter the keyboard
-    // can send when it closes)
+    // the focus stays on Name
     name_selected = TRUE;
     start_selected = FALSE;
     difficulty_draw(FALSE);
@@ -553,15 +544,22 @@ int WaitForKey(ulong ticks) {
         pump_events();
         SDLDraw();
 
-        kbs_event ev = kb_next();
-        ch = ev.ascii;
-        // the pad's START sends End in the main menu loop (see MenuKeyForButton() in
-        // sdl_events.c); on the win stats and credits it's still Esc
-        if (ch == KEY_END)
+        // one press a frame; START and circle leave, cross goes on
+        switch (vitapad_menu_next()) {
+        case VMA_START:
+        case VMA_BACK:
             ch = KEY_ESC;
+            break;
+        case VMA_CONFIRM:
+            ch = KEY_ENTER;
+            break;
+        default:
+            ch = 0;
+            break;
+        }
         ticks = (ulong)TickCount();
 
-        if ((ch == 27 || ch == ' ' || ch == '\r') && ticks >= key_ticks)
+        if (ch != 0 && ticks >= key_ticks)
             break;
         if (end_ticks && ticks >= end_ticks)
             break;
@@ -699,7 +697,7 @@ void PrintCredits(void) {
                     WaitForKey(200);
                     break;
                 case 'G':
-                    if (WaitForKey(2000) == 27)
+                    if (WaitForKey(2000) == KEY_ESC)
                         end = 1;
                     gr_clear(0);
                     y = 15;
@@ -821,6 +819,7 @@ errtype journey_credits_func(uchar draw_stuff) {
 
 void journey_credits_done(void) {
     kb_flush();
+    vitapad_menu_flush();
     mouse_flush();
 
     credits_inp = 0;
@@ -1157,7 +1156,6 @@ uchar intro_mouse_handler(uiEvent *ev, LGRegion *r, intptr_t user_data) {
             break;
 
         case SETUP_DIFFICULTY:
-            name_enter_pending = FALSE;
             diff_changed = FALSE;
             // given that these are all rectangles, i bet you could just get mouse pos and divide, eh?
             for (i = 0; i < 16; i++) {
@@ -1191,163 +1189,147 @@ uchar intro_mouse_handler(uiEvent *ev, LGRegion *r, intptr_t user_data) {
     return TRUE;
 }
 
-uchar intro_key_handler(uiEvent *ev, LGRegion *r, intptr_t user_data) {
-    int code = ev->cooked_key_data.code & ~(KB_FLAG_DOWN | KB_FLAG_2ND);
+void intro_menu_action(VitaMenuAction a) {
     char old_diff, old_setup_line = curr_setup_line, n = 0;
 
     // see intro_mouse_handler()
-    if (direct_into_cutscene)
-        return TRUE;
+    if (direct_into_cutscene || splash_on)
+        return;
 
-    if (splash_on) {
-        if (ev->cooked_key_data.code & KB_FLAG_DOWN)
-            waiting_for_key = false;
-        return TRUE;
+    // START starts the game from the New Game screen, whatever has the focus, and does
+    // nothing on the other screens
+    if (a == VMA_START) {
+        if (setup_mode == SETUP_DIFFICULTY)
+            go_and_start_the_game_already();
+        return;
     }
 
-    if (ev->cooked_key_data.code & KB_FLAG_DOWN) {
-        // the pad's START (see MenuKeyForButton() in sdl_events.c): starts the game from the
-        // New Game screen, whatever has the focus, and does nothing on the other screens
-        if (code == KEY_END) {
-            if (setup_mode == SETUP_DIFFICULTY)
+    switch (setup_mode) {
+    case SETUP_JOURNEY:
+        switch (a) {
+        case VMA_UP:
+            n = NUM_SETUP_LINES - 2; // sneaky fallthrough action
+        case VMA_DOWN:
+            n++;
+            curr_setup_line = (curr_setup_line + n) % NUM_SETUP_LINES;
+            if (curr_setup_line == NUM_SETUP_LINES - 1) // why is NUM_SETUP_LINES-1 necessarily continue?
+                if (!save_game_exists)
+                    curr_setup_line = (curr_setup_line + n) % NUM_SETUP_LINES;
+            journey_draw(old_setup_line + 1);
+            journey_draw(curr_setup_line + 1);
+            break;
+
+        case VMA_CONFIRM:
+            if (!journey_lock) {
+                uiHideMouse(NULL);
+                gr_set_fcolor(SELECTED_COLOR);
+                journey_lock = TRUE;
+                journey_funcs[curr_setup_line](TRUE);
+                journey_lock = FALSE;
+            }
+            break;
+
+        default:
+            break;
+        }
+        break;
+
+    case SETUP_CREDITS:
+        if (a != VMA_OTHER)
+            credits_inp = a;
+        break;
+
+    case SETUP_CONTINUE:
+        switch (a) {
+        case VMA_UP:
+        case VMA_LEFT:
+            n = NUM_SAVE_SLOTS - 2;
+        case VMA_DOWN:
+        case VMA_RIGHT:
+            n++;
+            old_diff = curr_sg;
+            curr_sg = (curr_sg + n) % NUM_SAVE_SLOTS;
+            draw_sg_slot(old_diff);
+            draw_sg_slot(curr_sg);
+            break;
+
+        case VMA_CONFIRM:
+            load_that_thar_game(curr_sg);
+            break;
+
+        case VMA_BACK:
+            journey_draw(0);
+            break;
+
+        default:
+            break;
+        }
+        break;
+
+    case SETUP_DIFFICULTY:
+        switch (a) {
+        case VMA_LEFT:
+            n = NUM_DIFF_CATEGORIES - 2; // note sneaky -2 for fallthrough
+        case VMA_RIGHT:
+            n++; // n now NDC-1 or 1
+            if (!start_selected && !name_selected) {
+                old_diff = player_struct.difficulty[curr_diff];
+                draw_difficulty_description(curr_diff, 0);
+                player_struct.difficulty[curr_diff] = (player_struct.difficulty[curr_diff] + n) % NUM_DIFF_CATEGORIES;
+                draw_difficulty_char(curr_diff * NUM_DIFF_CATEGORIES + player_struct.difficulty[curr_diff]);
+                draw_difficulty_char(curr_diff * NUM_DIFF_CATEGORIES + old_diff);
+                draw_difficulty_description(curr_diff, NORMAL_ENTRY_COLOR);
+                compute_new_diff();
+            }
+            break;
+
+        case VMA_UP:
+            difficulty_focus_set((difficulty_focus_get() + DIFF_FOCUS_COUNT - 1) % DIFF_FOCUS_COUNT);
+            break;
+        case VMA_DOWN:
+            difficulty_focus_set((difficulty_focus_get() + 1) % DIFF_FOCUS_COUNT);
+            break;
+
+        case VMA_CONFIRM:
+            if (name_selected)
+                difficulty_rename();
+            else if (start_selected)
                 go_and_start_the_game_already();
-            return TRUE;
-        }
-
-        switch (setup_mode) {
-        case SETUP_JOURNEY:
-            switch (code) {
-            case KEY_UP:
-                n = NUM_SETUP_LINES - 2; // sneaky fallthrough action
-            case KEY_DOWN:
-                n++;
-                curr_setup_line = (curr_setup_line + n) % NUM_SETUP_LINES;
-                if (curr_setup_line == NUM_SETUP_LINES - 1) // why is NUM_SETUP_LINES-1 necessarily continue?
-                    if (!save_game_exists)
-                        curr_setup_line = (curr_setup_line + n) % NUM_SETUP_LINES;
-                journey_draw(old_setup_line + 1);
-                journey_draw(curr_setup_line + 1);
-                break;
-
-            case KEY_ENTER:
-                if (!journey_lock) {
-                    uiHideMouse(NULL);
-                    gr_set_fcolor(SELECTED_COLOR);
-                    journey_lock = TRUE;
-                    journey_funcs[curr_setup_line](TRUE);
-                    journey_lock = FALSE;
-                }
-                break;
-            }
             break;
 
-        case SETUP_CREDITS:
-            credits_inp = code;
+        case VMA_BACK:
+            journey_draw(0);
             break;
 
-        case SETUP_CONTINUE:
-            switch (code) {
-            case KEY_UP:
-            case KEY_LEFT:
-                n = NUM_SAVE_SLOTS - 2;
-            case KEY_DOWN:
-            case KEY_RIGHT:
-                n++;
-                old_diff = curr_sg;
-                curr_sg = (curr_sg + n) % NUM_SAVE_SLOTS;
-                draw_sg_slot(old_diff);
-                draw_sg_slot(curr_sg);
-                break;
-
-            case KEY_ENTER:
-                load_that_thar_game(curr_sg);
-                break;
-
-            case KEY_ESC:
-                journey_draw(0);
-                break;
-            }
-            break;
-
-        case SETUP_DIFFICULTY:
-            switch (code) {
-            case ALT('X'): // Don't print the X when user ALT-X's out of the game
-            case ALT('x'):
-                break;
-
-            case '-':
-            case KEY_LEFT:
-                n = NUM_DIFF_CATEGORIES - 2; // note sneaky -2 for fallthrough
-            case '+':
-            case KEY_RIGHT:
-                name_enter_pending = FALSE;
-                n++; // n now NDC-1 or 1
-                if (!start_selected && !name_selected) {
-                    old_diff = player_struct.difficulty[curr_diff];
-                    draw_difficulty_description(curr_diff, 0);
-                    player_struct.difficulty[curr_diff] =
-                        (player_struct.difficulty[curr_diff] + n) % NUM_DIFF_CATEGORIES;
-                    draw_difficulty_char(curr_diff * NUM_DIFF_CATEGORIES + player_struct.difficulty[curr_diff]);
-                    draw_difficulty_char(curr_diff * NUM_DIFF_CATEGORIES + old_diff);
-                    draw_difficulty_description(curr_diff, NORMAL_ENTRY_COLOR);
-                    compute_new_diff();
-                }
-                break;
-
-            case KEY_UP:
-            case (KEY_TAB | KB_FLAG_SHIFT):
-                name_enter_pending = FALSE;
-                difficulty_focus_set((difficulty_focus_get() + DIFF_FOCUS_COUNT - 1) % DIFF_FOCUS_COUNT);
-                break;
-            case KEY_DOWN:
-            case KEY_TAB:
-                name_enter_pending = FALSE;
-                difficulty_focus_set((difficulty_focus_get() + 1) % DIFF_FOCUS_COUNT);
-                break;
-
-            case KEY_ENTER:
-                if (name_selected) {
-                    // the keyboard's own Enter, as it closes: taken once, and not as a
-                    // request to open it again
-                    if (name_enter_pending && VitaTextInputRecent(NAME_ENTER_WAIT_MS)) {
-                        name_enter_pending = FALSE;
-                        break;
-                    }
-                    difficulty_rename();
-                    break;
-                }
-                // On Vita, closing the on-screen keyboard after naming the character can deliver
-                // its own Enter event; only treat Enter as "launch" if Start is actually focused.
-                if (start_selected)
-                    go_and_start_the_game_already();
-                break;
-
-            case KEY_ESC:
-                name_enter_pending = FALSE;
-                journey_draw(0);
-                break;
-
-            default: {
-                draw_username(0, player_struct.name);
-                n = strlen(player_struct.name);
-                short c = ev->cooked_key_data.code;
-                if (kb_isprint(c) && (n < PLAYER_NAME_MAX) &&
-                    (((c & 0xff) >= 128 && (c & 0xff) <= 155) || ((c & 0xff) >= 160 && (c & 0xff) <= 165) ||
-                     strchr(valid_char_string, c & 0xFF) != NULL)) {
-                    player_struct.name[n] = (c & 0xFF);
-                    player_struct.name[n + 1] = '\0';
-                }
-                if (((c & 0xFF) == KEY_BS) && (n > 0))
-                    player_struct.name[n - 1] = '\0';
-                strcpy(last_name, player_struct.name);
-                draw_username(NORMAL_ENTRY_COLOR, player_struct.name);
-            } break;
-            }
+        default:
             break;
         }
+        break;
+
+    default:
+        break;
     }
+}
 
-    return (main_kb_callback(ev, r, user_data));
+// The on-screen keyboard's text, for New Game's name, a letter at a time; the Enter it
+// closes with has nothing to do here (the buttons don't come this way: see
+// intro_menu_action())
+uchar intro_key_handler(uiEvent *ev, LGRegion *r, intptr_t user_data) {
+    short c = ev->cooked_key_data.code;
+    int n;
+
+    if (direct_into_cutscene || splash_on || setup_mode != SETUP_DIFFICULTY || !(c & KB_FLAG_DOWN))
+        return TRUE;
+
+    n = strlen(player_struct.name);
+    if (kb_isprint(c) && n < PLAYER_NAME_MAX && strchr(valid_char_string, c & 0xFF) != NULL) {
+        draw_username(0, player_struct.name);
+        player_struct.name[n] = (c & 0xFF);
+        player_struct.name[n + 1] = '\0';
+        strcpy(last_name, player_struct.name);
+        draw_username(NORMAL_ENTRY_COLOR, player_struct.name);
+    }
+    return TRUE;
 }
 
 errtype load_savegame_names(void) {
@@ -1426,7 +1408,9 @@ void pause_for_key(ulong wait_time) {
     ulong wait_until = TickCount() + wait_time;
 
     while (waiting_for_key && ((ulong)TickCount() < wait_until)) {
-        input_chk();
+        input_chk(); // a touch ends it too (intro_mouse_handler())
+        if (vitapad_menu_pressed())
+            waiting_for_key = false;
         pump_events();
         SDLDraw();
     }
@@ -1648,6 +1632,7 @@ void setup_start(void) {
 
     // flush the keyboard and mouse - so we don't read old events
     kb_flush();
+    vitapad_menu_flush();
     mouse_flush();
 
     intro_num = ResOpenFile("res/data/intro.res");

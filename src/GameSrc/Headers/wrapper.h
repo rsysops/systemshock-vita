@@ -51,6 +51,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
 // Includes
+#include "vitapad.h"
 
 // Defines
 #define MAIN_PANEL 0
@@ -74,6 +75,9 @@ void volumes_to_qvars(void);
 void language_change(uchar lang);
 
 void wrapper_start(void (*init)(void));
+
+// A button pressed in the in-game menu (vitapad.c)
+void opanel_menu_action(VitaMenuAction a);
 
 // Each paused frame: what the save slots' keyboard left once it closed
 void wrapper_keyboard_check(void);

@@ -22,12 +22,15 @@
 #define WIN_CUTSCENE 2
 #define ENDGAME_CUTSCENE 3
 
+#include "vitapad.h"
+
 // Prototypes
 
 void cutscene_loop(void);
 void cutscene_start(void);
 void cutscene_exit(void);
 short play_cutscene(int id, bool show_credits);
+void cutscene_menu_action(VitaMenuAction a); // a button pressed during one (vitapad.c)
 
 // Globals
 

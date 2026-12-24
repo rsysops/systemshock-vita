@@ -30,6 +30,7 @@ void select_email(int num, uchar scr);
 void set_email_flags(int n);
 void update_email_ware();
 void email_page_exit(void);
+void email_pad_page(void); // the next page of the e-mail under the cursor, if any (vitapad.c)
 void mfd_emailmug_expose(MFD *mfd, ubyte control);
 uchar mfd_emailmug_handler(MFD *m, uiEvent *ev);
 errtype mfd_emailware_init(MFD_Func *f);

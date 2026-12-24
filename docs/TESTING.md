@@ -481,6 +481,24 @@ Commit: a76d4865.
     save (`double-click` in `prefs.txt`).
 - **Record:** whether the double touch was taken at each setting.
 
+### I6. The full map (by hand)
+
+- **Do:** load `TEST hallway`, open the map MFD and its FULL button.
+  - Scroll with the left stick, then the D-pad; zoom with △ and □; move the
+    cursor with the right stick, and click a side button with × and with L.
+  - Tap an empty spot of the map, type a note, Enter. Tap it, then the
+    message line: change it with Enter, then again but closed with ○. Tap
+    another empty spot and close the keyboard with ○.
+  - Leave with ○; go back in, and leave with START.
+- **Pass:**
+  - the map scrolls the way pushed, the stick faster the further it is
+    pushed, and nothing scrolls once let go;
+  - the note shows what was typed; ○ leaves it as it was, and leaves no note
+    on the other spot;
+  - no button types a letter, and none acts on the player: same weapon,
+    drugs and grenades after leaving.
+- **Record:** a shot of the map with its note.
+
 ## N: main menu and New Game
 
 ### N1. Moving in the main menu (auto)
@@ -1332,7 +1350,7 @@ Commits: cfab535a, 3e7221ee, 7f61c08a.
 | The HUD, `hudkeep.c`, the fonts | R2, R3, R7, O11, P5 |
 | `src/GameSrc/wrapper.c`, the in-game menu | O1 to O10, O13, S1, S2, S5, I4 |
 | `src/GameSrc/setup.c`, the main menu, New Game | U1, U2, N1 to N7, O9 |
-| `src/Libraries/INPUT/Source/sdl_events.c`, `src/GameSrc/vitapad.c`, the controls | I1 to I5, N1, N3, O1, O2, P6 |
+| `src/Libraries/INPUT/Source/sdl_events.c`, `src/GameSrc/vitapad.c`, the controls | I1 to I6, N1, N3, O1, O2, P6 |
 | Saving, `filecopy.c`, the resource files | S1 to S8, F1, P6 |
 | `src/MacSrc/Prefs.c` | O3, O8, O10, I5, R8, P8 |
 | Sound, music, audio logs | A1 to A5, N7, O5, P5 |

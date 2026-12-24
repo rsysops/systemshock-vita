@@ -17,17 +17,19 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 */
 
-// The Vita's buttons and sticks during play: each button does one of the game's
-// actions, called directly, from one of two sets of bindings, on foot and in
-// cyberspace. On foot the left stick walks; in cyberspace both sticks fly. All of
-// it is analog, through the joystick control bank. Nothing here is sent as a PC key.
+// The Vita's buttons and sticks. Nothing here is sent as a PC key.
 //
-// sdl_events.c reads the pad: it gives the buttons pressed during play (see
-// vitapad_wants_buttons()) to vitapad_button(), which queues them for
-// vitapad_frame(), run by mainloop() right after pump_events(). Presses made in
-// the menus, cutscenes, the automap and the waits of the e-mails still go its old
-// way, as keys (sdl_events.c, HandleControllerButtonEvent()). On foot the right
-// stick and the gyro still move the cursor or look, in sdl_events.c and mouselook.c.
+// During play each button does one of the game's actions, called directly, from
+// one of two sets of bindings, on foot and in cyberspace. On foot the left stick
+// walks; in cyberspace both sticks fly. All of it is analog, through the joystick
+// control bank. On the other screens (menus, help, cutscenes, full map) and in the
+// waits, a button is a menu action, given to that screen's own function.
+//
+// sdl_events.c reads the pad and gives every button to vitapad_button(), which
+// queues it for vitapad_frame(), run by mainloop() right after pump_events(). The
+// screens with a loop of their own take theirs with vitapad_menu_next(). On foot,
+// in menus and on the map the right stick moves the cursor, or looks with the gyro,
+// in sdl_events.c and mouselook.c.
 
 #include <stdlib.h>
 #include <string.h>
@@ -36,13 +38,18 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "vitapad.h"
 #include "input.h"
 #include "mainloop.h"
+#include "amaploop.h"
+#include "cutsloop.h"
+#include "email.h"
 #include "mfdext.h"
 #include "mouselook.h"
 #include "physics.h"
 #include "player.h"
 #include "Prefs.h"
+#include "setup.h"
 #include "softdef.h"
 #include "wares.h"
+#include "wrapper.h"
 
 extern uchar game_paused;
 extern uchar wrapper_panel_on; // the in-game menu (wrapper.c)
@@ -74,6 +81,7 @@ extern void VitaPadClick(int right, int down, int shifted);
 extern void VitaPadLeftStick(int *x, int *y);
 extern void VitaPadRightStick(int *x, int *y);
 extern void VitaPadGyro(int *vx, int *vy);
+extern int VitaKeyboardShown(void);
 
 // mouselook.c
 extern void middleize_mouse(void);
@@ -268,17 +276,261 @@ static int playing(void) {
            !wrapper_panel_on && !olh_overlay_on;
 }
 
-int vitapad_wants_buttons(void) { return vitapad_main_pump && playing(); }
+//
+// THE OTHER SCREENS
+//
 
+// the screen a button is pressed on
+enum {
+    SCREEN_NONE, // the on-screen keyboard is open: its buttons aren't the game's
+    SCREEN_PLAY,
+    SCREEN_HELP,
+    SCREEN_PANEL, // the in-game menu
+    SCREEN_SETUP, // the main menu, with the logos and the credits
+    SCREEN_CUTSCENE,
+    SCREEN_MAP,
+    SCREEN_WAIT, // a fade, a video mail
+    SCREEN_COUNT
+};
+
+static int screen_in_front(void) {
+    if (VitaKeyboardShown())
+        return SCREEN_NONE;
+    if (olh_overlay_on)
+        return SCREEN_HELP;
+    if (wrapper_panel_on)
+        return SCREEN_PANEL;
+    if (_current_loop == SETUP_LOOP)
+        return SCREEN_SETUP;
+    if (_current_loop == CUTSCENE_LOOP)
+        return SCREEN_CUTSCENE;
+    if (_current_loop == AUTOMAP_LOOP)
+        return SCREEN_MAP;
+    return vitapad_main_pump && playing() ? SCREEN_PLAY : SCREEN_WAIT;
+}
+
+static const uchar menu_binds[SCREEN_COUNT][SDL_CONTROLLER_BUTTON_MAX] = {
+    [SCREEN_HELP] =
+        {
+            [SDL_CONTROLLER_BUTTON_A] = VMA_CONFIRM,
+            [SDL_CONTROLLER_BUTTON_B] = VMA_CONFIRM,
+            [SDL_CONTROLLER_BUTTON_Y] = VMA_CONFIRM,
+        },
+    [SCREEN_PANEL] =
+        {
+            [SDL_CONTROLLER_BUTTON_A] = VMA_CONFIRM,
+            [SDL_CONTROLLER_BUTTON_B] = VMA_BACK,
+            [SDL_CONTROLLER_BUTTON_X] = VMA_MUSIC,
+            [SDL_CONTROLLER_BUTTON_Y] = VMA_HELP,
+            [SDL_CONTROLLER_BUTTON_BACK] = VMA_INFO,
+            [SDL_CONTROLLER_BUTTON_START] = VMA_CLOSE,
+            [SDL_CONTROLLER_BUTTON_LEFTSHOULDER] = VMA_PAGE_PREV,
+            [SDL_CONTROLLER_BUTTON_RIGHTSHOULDER] = VMA_PAGE_NEXT,
+            [SDL_CONTROLLER_BUTTON_DPAD_UP] = VMA_UP,
+            [SDL_CONTROLLER_BUTTON_DPAD_DOWN] = VMA_DOWN,
+            [SDL_CONTROLLER_BUTTON_DPAD_LEFT] = VMA_LEFT,
+            [SDL_CONTROLLER_BUTTON_DPAD_RIGHT] = VMA_RIGHT,
+        },
+    [SCREEN_SETUP] =
+        {
+            [SDL_CONTROLLER_BUTTON_A] = VMA_CONFIRM,
+            [SDL_CONTROLLER_BUTTON_B] = VMA_BACK,
+            [SDL_CONTROLLER_BUTTON_X] = VMA_OTHER,
+            [SDL_CONTROLLER_BUTTON_Y] = VMA_OTHER,
+            [SDL_CONTROLLER_BUTTON_BACK] = VMA_OTHER,
+            [SDL_CONTROLLER_BUTTON_START] = VMA_START,
+            [SDL_CONTROLLER_BUTTON_LEFTSHOULDER] = VMA_OTHER,
+            [SDL_CONTROLLER_BUTTON_RIGHTSHOULDER] = VMA_OTHER,
+            [SDL_CONTROLLER_BUTTON_DPAD_UP] = VMA_UP,
+            [SDL_CONTROLLER_BUTTON_DPAD_DOWN] = VMA_DOWN,
+            [SDL_CONTROLLER_BUTTON_DPAD_LEFT] = VMA_LEFT,
+            [SDL_CONTROLLER_BUTTON_DPAD_RIGHT] = VMA_RIGHT,
+        },
+    [SCREEN_CUTSCENE] =
+        {
+            [SDL_CONTROLLER_BUTTON_A] = VMA_CONFIRM,
+            [SDL_CONTROLLER_BUTTON_START] = VMA_START,
+        },
+    // (the D-pad scrolls while held: scroll_map())
+    [SCREEN_MAP] =
+        {
+            [SDL_CONTROLLER_BUTTON_A] = VMA_CLICK,
+            [SDL_CONTROLLER_BUTTON_B] = VMA_BACK,
+            [SDL_CONTROLLER_BUTTON_X] = VMA_ZOOM_OUT,
+            [SDL_CONTROLLER_BUTTON_Y] = VMA_ZOOM_IN,
+            [SDL_CONTROLLER_BUTTON_START] = VMA_BACK,
+            [SDL_CONTROLLER_BUTTON_LEFTSHOULDER] = VMA_CLICK,
+        },
+    [SCREEN_WAIT] =
+        {
+            [SDL_CONTROLLER_BUTTON_A] = VMA_OTHER,
+            [SDL_CONTROLLER_BUTTON_B] = VMA_OTHER,
+            [SDL_CONTROLLER_BUTTON_X] = VMA_OTHER,
+            [SDL_CONTROLLER_BUTTON_Y] = VMA_OTHER,
+            [SDL_CONTROLLER_BUTTON_BACK] = VMA_OTHER,
+            [SDL_CONTROLLER_BUTTON_START] = VMA_OTHER,
+            [SDL_CONTROLLER_BUTTON_LEFTSHOULDER] = VMA_OTHER,
+            [SDL_CONTROLLER_BUTTON_RIGHTSHOULDER] = VMA_OTHER,
+            [SDL_CONTROLLER_BUTTON_DPAD_UP] = VMA_OTHER,
+            [SDL_CONTROLLER_BUTTON_DPAD_DOWN] = VMA_OTHER,
+            [SDL_CONTROLLER_BUTTON_DPAD_LEFT] = VMA_OTHER,
+            [SDL_CONTROLLER_BUTTON_DPAD_RIGHT] = VMA_OTHER,
+        },
+};
+
+enum {
+    MENU_STICK_DEADZONE = 15000, // the left stick as the D-pad, in menus
+    MENU_REPEAT_DELAY = 400,     // ms before a held direction starts repeating
+    MENU_REPEAT_RATE = 120       // ms between repeats
+};
+
+// where each button was pressed, kept to its release
+static uchar pressed_on[SDL_CONTROLLER_BUTTON_MAX];
+
+static struct {
+    uchar screen, action;
+} menu_queue[QUEUE_SIZE];
+static int menu_queued;
+
+static VitaMenuAction repeated; // held direction being repeated, VMA_NONE: none
+static uchar repeated_on;       // the screen it's held on
+static Uint32 repeat_next;
+
+static void menu_push(int screen, VitaMenuAction a) {
+    if (a == VMA_NONE || menu_queued >= QUEUE_SIZE)
+        return;
+    menu_queue[menu_queued].screen = screen;
+    menu_queue[menu_queued].action = a;
+    menu_queued++;
+}
+
+static int is_direction(VitaMenuAction a) { return a >= VMA_UP && a <= VMA_RIGHT; }
+
+static void menu_press(int screen, VitaMenuAction a) {
+    menu_push(screen, a);
+    if (is_direction(a)) {
+        repeated = a;
+        repeated_on = screen;
+        repeat_next = SDL_GetTicks() + MENU_REPEAT_DELAY;
+    }
+}
+
+static void menu_release(VitaMenuAction a) {
+    if (repeated == a)
+        repeated = VMA_NONE;
+}
+
+VitaMenuAction vitapad_menu_next(void) {
+    // One whose screen has gone is forgotten: a press during a fade or a video mail
+    // does nothing later on. It leaves the queue before it's acted on, as what it
+    // does can pump events (the help screen, a cutscene's start).
+    while (menu_queued > 0) {
+        int screen = menu_queue[0].screen;
+        VitaMenuAction a = menu_queue[0].action;
+
+        menu_queued--;
+        memmove(&menu_queue[0], &menu_queue[1], menu_queued * sizeof(menu_queue[0]));
+        if (screen == screen_in_front())
+            return a;
+    }
+    return VMA_NONE;
+}
+
+int vitapad_menu_pressed(void) {
+    int any = FALSE;
+    while (vitapad_menu_next() != VMA_NONE)
+        any = TRUE;
+    return any;
+}
+
+void vitapad_menu_flush(void) { menu_queued = 0; }
+
+// The left stick as the D-pad in the two menus: its main direction past the deadzone;
+// and the held direction's repeats. Also in the loops that pump their own events.
+void vitapad_pump_end(void) {
+    static VitaMenuAction stick; // the direction it holds
+    VitaMenuAction a = VMA_NONE;
+    int x, y, screen = screen_in_front();
+
+    if (screen == SCREEN_SETUP || screen == SCREEN_PANEL) {
+        VitaPadLeftStick(&x, &y);
+        if (abs(x) > abs(y)) {
+            if (abs(x) > MENU_STICK_DEADZONE)
+                a = x > 0 ? VMA_RIGHT : VMA_LEFT;
+        } else if (abs(y) > MENU_STICK_DEADZONE) {
+            a = y > 0 ? VMA_DOWN : VMA_UP;
+        }
+    }
+    if (a != stick) {
+        menu_release(stick);
+        stick = a;
+        if (a != VMA_NONE)
+            menu_press(screen, a);
+    }
+
+    if (repeated == VMA_NONE)
+        return;
+    if (repeated_on != screen) {
+        repeated = VMA_NONE;
+    } else if ((Sint32)(SDL_GetTicks() - repeat_next) >= 0) {
+        menu_push(screen, repeated);
+        repeat_next = SDL_GetTicks() + MENU_REPEAT_RATE;
+    }
+}
+
+// the presses made on the screens the main loop runs, each to its screen
+static void menu_frame(void) {
+    VitaMenuAction a;
+
+    while ((a = vitapad_menu_next()) != VMA_NONE) {
+        switch (screen_in_front()) {
+        case SCREEN_PANEL:
+            opanel_menu_action(a);
+            break;
+        case SCREEN_SETUP:
+            intro_menu_action(a);
+            break;
+        case SCREEN_CUTSCENE:
+            cutscene_menu_action(a);
+            break;
+        case SCREEN_MAP:
+            amap_menu_action(a);
+            break;
+        default: // the help screen and the waits take theirs themselves
+            break;
+        }
+    }
+}
+
+// A button keeps what it was pressed for until it's released, whatever the screen
+// has become, so nothing stays held.
 void vitapad_button(int button, int down) {
+    int screen;
+    VitaMenuAction a;
+
     if (button < 0 || button >= SDL_CONTROLLER_BUTTON_MAX)
         return;
+    if (down)
+        pressed_on[button] = screen_in_front();
+    screen = pressed_on[button];
     held[button] = down != 0;
-    if (queued < QUEUE_SIZE) {
-        queue[queued].button = button;
-        queue[queued].down = down != 0;
-        queued++;
+
+    if (screen == SCREEN_PLAY) {
+        if (queued < QUEUE_SIZE) {
+            queue[queued].button = button;
+            queue[queued].down = down != 0;
+            queued++;
+        }
+        return;
     }
+
+    a = menu_binds[screen][button];
+    if (a == VMA_CLICK)
+        VitaPadClick(FALSE, down, FALSE);
+    else if (down)
+        menu_press(screen, a);
+    else
+        menu_release(a);
 }
 
 static void press(int b) {
@@ -292,6 +544,12 @@ static void press(int b) {
     active[b] = TRUE;
     tapped[b] = TRUE;
     switch (actions[a].kind) {
+    case KIND_HOLD:
+        // jumping also turns the page of the e-mail under the cursor, as the
+        // game's Space key does both
+        if (a == VPA_JUMP)
+            email_pad_page();
+        break;
     case KIND_PRESS:
         actions[a].func(0, 0, actions[a].data);
         break;
@@ -455,9 +713,40 @@ static void hold_buttons(int *controls, int set) {
     }
 }
 
+// The full map: the D-pad and the left stick scroll it
+static void scroll_map(void) {
+    static const struct {
+        uchar button;
+        signed char x, y;
+    } dpad[] = {
+        {SDL_CONTROLLER_BUTTON_DPAD_UP, 0, -100},
+        {SDL_CONTROLLER_BUTTON_DPAD_DOWN, 0, 100},
+        {SDL_CONTROLLER_BUTTON_DPAD_LEFT, -100, 0},
+        {SDL_CONTROLLER_BUTTON_DPAD_RIGHT, 100, 0},
+    };
+    int i, x, y;
+
+    VitaPadLeftStick(&x, &y);
+    x = stick_percent(x, MOVE_DEADZONE, MOVE_FULL);
+    y = stick_percent(y, MOVE_DEADZONE, MOVE_FULL);
+    for (i = 0; i < 4; i++) {
+        if (held[dpad[i].button] && pressed_on[dpad[i].button] == SCREEN_MAP) {
+            if (dpad[i].x)
+                x = dpad[i].x;
+            if (dpad[i].y)
+                y = dpad[i].y;
+        }
+    }
+    amap_scroll(x, y);
+}
+
 void vitapad_frame(void) {
     int i, b, set;
     int controls[DEGREES_OF_FREEDOM] = {0};
+
+    menu_frame();
+    if (screen_in_front() == SCREEN_MAP)
+        scroll_map();
 
     vitapad_check_set();
     for (i = 0; i < queued; i++) {

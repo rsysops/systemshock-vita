@@ -47,6 +47,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "otrip.h"
 #include "player.h"
 #include "rcolors.h"
+#include "sdl_events.h"
 #include "wares.h"
 #include "vprof.h"
 
@@ -72,22 +73,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 #define MOUSE_UPS   (MOUSE_LUP | MOUSE_RUP | MOUSE_CUP)
 #define MOUSE_DOWNS (MOUSE_LDOWN | MOUSE_RDOWN | MOUSE_CDOWN)
-
-// spoofs for calling kb callback to do stuff
-#define DO_ZOOMOUT KEY_PGUP
-#define DO_ZOOMIN  KEY_PGDN
-#define DO_RIGHT   KEY_RIGHT
-#define DO_LEFT    KEY_LEFT
-#define DO_UP      KEY_UP
-#define DO_DOWN    KEY_DOWN
-#define DO_QUIT    KEY_ESC
-//#define DO_MSG     KEY_ENTER
-#define DO_CHEAT    'f'
-#define DO_SCAN     'r'
-#define DO_CRITTER  'c'
-#define DO_SECUR    's'
-#define DO_RECENTER KEY_HOME
-#define DO_FULLMSG  'm'
 
 #define BTN_RECENTER 2
 #define BTN_FULLMSG  3
@@ -133,7 +118,6 @@ static uchar last_msg_ok = TRUE;
 static ulong map_scrolltime = 0L;
 static int map_scroll_d = 0;
 static char map_scroll_code = 0;
-static bool map_scroll_clicked = 0;
 
 uchar pend_check(void);
 
@@ -155,6 +139,7 @@ void fsmap_draw_screen(uint chng);
 int s_bf(int btn_id, int todo);
 void fsmap_new_msg(curAMap *amptr);
 void edit_mapnote(curAMap *amptr);
+static void note_keyboard_check(void);
 uchar zoom_deal(curAMap *amptr, int btn);
 uchar flags_deal(curAMap *amptr, int btn, int todo);
 
@@ -404,7 +389,10 @@ void fsmap_draw_screen(uint chng) {
 }
 
 void automap_loop(void) {
-    uint cf = _change_flag;
+    uint cf;
+
+    note_keyboard_check();
+    cf = _change_flag;
 
     // KLC - does nothing      loopLine(GL|0x1D,synchronous_update());
     if (music_on)
@@ -477,47 +465,15 @@ uchar pend_check(void) {
     return FALSE;
 }
 
-#define hack_kb_callback(am, k) amap_kb_callback(am, k | KB_FLAG_DOWN)
+static void amap_quit(void) {
+    _new_mode = _last_mode;
+    chg_set_flg(GL_CHG_LOOP);
+}
 
-#define UP_ARROW_CODE    0x7E
-#define DOWN_ARROW_CODE  0x7D
-#define LEFT_ARROW_CODE  0x7B
-#define RIGHT_ARROW_CODE 0x7C
-
-// map scroll with analogs on Vita
-#define KP_UP_CODE       13
-#define KP_DOWN_CODE     1
-#define KP_LEFT_CODE     0
-#define KP_RIGHT_CODE    2
-
+// The PAN button clicked on: it scrolls at the next mouse event, the click's release
 uchar amap_scroll_handler(uiEvent *ev, LGRegion *reg, intptr_t v) {
     int elapsed, now;
-    short code;
     curAMap *amptr = oAMap(MFD_FULLSCR_MAP);
-
-    if (!map_scroll_code || !map_scroll_clicked) {
-        if (ev->type == UI_EVENT_KBD_POLL) {
-            code = ev->raw_key_data.scancode;
-            switch (code) {
-            case UP_ARROW_CODE:
-            case KP_UP_CODE:
-                map_scroll_code = AMAP_PAN_N;
-                break;
-            case DOWN_ARROW_CODE:
-            case KP_DOWN_CODE:
-                map_scroll_code = AMAP_PAN_S;
-                break;
-            case LEFT_ARROW_CODE:
-            case KP_LEFT_CODE:
-                map_scroll_code = AMAP_PAN_W;
-                break;
-            case RIGHT_ARROW_CODE:
-            case KP_RIGHT_CODE:
-                map_scroll_code = AMAP_PAN_E;
-                break;
-            }
-        }
-    }
 
     if (map_scroll_code == 0)
         return FALSE;
@@ -528,7 +484,7 @@ uchar amap_scroll_handler(uiEvent *ev, LGRegion *reg, intptr_t v) {
         return TRUE;
     if (elapsed > 10) elapsed = 10; //prevent jumping of map
     map_scrolltime = now;
-    if (map_scroll_clicked) elapsed *= 10; //clicking nswe acts like a longer elapsed time
+    elapsed *= 10; //clicking nswe acts like a longer elapsed time
     map_scroll_d += (elapsed * MAP_SCROLL_SPEED * AMAP_DEF_DST) / CIT_CYCLE;
     amap_pan(amptr, map_scroll_code, &map_scroll_d);
     s_bf(BTN_RECENTER, AMAP_SET);
@@ -536,9 +492,115 @@ uchar amap_scroll_handler(uiEvent *ev, LGRegion *reg, intptr_t v) {
     chg_set_flg(AMAP_MAP_EV);
 
     map_scroll_code = 0;
-    map_scroll_clicked = FALSE;
 
     return TRUE;
+}
+
+// The left stick and the D-pad (vitapad.c), at the arrow keys' speed fully pushed
+void amap_scroll(int x, int y) {
+    static int left_x, left_y; // what each pan had left over
+    curAMap *amptr = oAMap(MFD_FULLSCR_MAP);
+    int elapsed, dist, now;
+
+    if (x == 0 && y == 0)
+        return;
+    now = *tmd_ticks;
+    elapsed = now - map_scrolltime;
+    if (elapsed < (CIT_CYCLE / SCROLL_FRATE))
+        return;
+    if (elapsed > 10) elapsed = 10; //prevent jumping of map
+    map_scrolltime = now;
+    dist = (elapsed * MAP_SCROLL_SPEED * AMAP_DEF_DST) / CIT_CYCLE / 100;
+    if (x != 0) {
+        left_x += dist * abs(x);
+        amap_pan(amptr, x > 0 ? AMAP_PAN_E : AMAP_PAN_W, &left_x);
+    }
+    if (y != 0) {
+        left_y += dist * abs(y);
+        amap_pan(amptr, y > 0 ? AMAP_PAN_S : AMAP_PAN_N, &left_y);
+    }
+    s_bf(BTN_RECENTER, AMAP_SET);
+    pend_check();
+    chg_set_flg(AMAP_MAP_EV);
+}
+
+void amap_menu_action(VitaMenuAction a) {
+    curAMap *amptr = oAMap(MFD_FULLSCR_MAP);
+
+    switch (a) {
+    case VMA_BACK:
+        amap_quit();
+        break;
+    case VMA_ZOOM_IN:
+    case VMA_ZOOM_OUT:
+        if (zoom_deal(amptr, a == VMA_ZOOM_IN ? BTN_ZOOMIN : BTN_ZOOMOUT))
+            chg_set_flg(AMAP_MAP_EV);
+        pend_check();
+        break;
+    default:
+        break;
+    }
+}
+
+// The on-screen keyboard for the note being edited (cur_mapnote_base): it opens on the
+// text the note has, which stays on the message line until the keyboard's Enter.
+static uchar note_keyboard_up = FALSE;
+static char note_before[FSMAP_MAX_MSG]; // what a keyboard closed with circle leaves
+
+static void note_keyboard(void) {
+    strcpy(note_before, cur_mapnote_base);
+    VitaStartTextInput(0, note_before, 0, FSMAP_MAX_MSG - 1);
+    note_keyboard_up = TRUE;
+}
+
+// the note as it is now is kept; an empty one is deleted
+static void note_done(curAMap *amptr) {
+    trail_sp_punt(); // clear out any trailing spaces
+    if (*cur_mapnote_base == '\0') {
+        obj_destroy(amptr->note_obj);
+        amptr->note_obj = OBJ_NULL;
+    } else
+        amap_str_grab(cur_mapnote_base);
+    clear_cur_mapnote();
+    chg_set_flg(AMAP_MESSAGE_EV | AMAP_MAP_EV);
+}
+
+// Each frame: the keyboard closed. With its Enter, its text comes next, as keys, then
+// that Enter (amap_note_key()): it is typed over the note's. With circle nothing comes,
+// and the note stays as it was: a new one, empty, goes.
+static void note_keyboard_check(void) {
+    if (!note_keyboard_up || VitaKeyboardOpen())
+        return;
+    note_keyboard_up = FALSE;
+    if (cur_mapnote_base == NULL)
+        return;
+    if (VitaKeyboardEntered()) {
+        cur_mapnote_ptr = cur_mapnote_base;
+        *cur_mapnote_ptr = '\0';
+    } else {
+        note_done(oAMap(MFD_FULLSCR_MAP));
+    }
+}
+
+void amap_note_key(int code) {
+    curAMap *amptr = oAMap(MFD_FULLSCR_MAP);
+
+    if (cur_mapnote_ptr == NULL)
+        return;
+    code = kb2ascii(code);
+    if (code == KEY_ENTER) {
+        note_done(amptr);
+    } else if (isprint(code)) { // make sure it isnt too long
+        int clen = strlen(cur_mapnote_base) + 1;
+
+        if (amap_str_deref(cur_mapnote_base) + clen < AMAP_STRING_SIZE && clen < FSMAP_MAX_MSG) {
+            *cur_mapnote_ptr++ = (char)code;
+            *cur_mapnote_ptr = '\0';
+        }
+        chg_set_flg(AMAP_MESSAGE_EV);
+        if (amptr->flags & AMAP_FULL_MSG)
+            chg_set_flg(AMAP_MAP_EV);
+    }
 }
 
 void edit_mapnote(curAMap *amptr) {
@@ -550,6 +612,7 @@ void edit_mapnote(curAMap *amptr) {
         strcpy(cur_mapnote_base, buf);
         cur_mapnote_ptr = cur_mapnote_base + strlen(cur_mapnote_base);
         chg_set_flg(AMAP_MESSAGE_EV);
+        note_keyboard();
     }
 }
 
@@ -587,7 +650,7 @@ uchar amap_ms_callback(curAMap *amptr, int x, int y, short action, ubyte b) {
         if (y < GET_BTN_TOP(7) - AMAP_BORDER) // If in one of the upper buttons (above pan)
         {
             // KLC - changed to treat clicks and keyboard equivalents a little differently
-            // 		  in the Mac version.  Doesn't call the hack_kb_callback anymore.
+            // 		  in the Mac version.
 
             int btn = y / BTN_HGT_MUL;
             char todo = AMAP_TOGGLE;
@@ -606,7 +669,7 @@ uchar amap_ms_callback(curAMap *amptr, int x, int y, short action, ubyte b) {
         else if (y > AMAP_HGT(grd_bm.h) - BTN_HGT_MUL) // If in the "Done" button
         {
             if (y < AMAP_HGT(grd_bm.h)) // quit automap... that was the done button kids.
-                hack_kb_callback(amptr, DO_QUIT);
+                amap_quit();
         }
 
         else // Else we must be in the pan region
@@ -629,7 +692,6 @@ uchar amap_ms_callback(curAMap *amptr, int x, int y, short action, ubyte b) {
                 map_scroll_code = AMAP_PAN_S;
             else
                 map_scroll_code = AMAP_PAN_N;
-            map_scroll_clicked = TRUE;
         }
     } else {
         void *deal_data;
@@ -656,9 +718,10 @@ uchar amap_ms_callback(curAMap *amptr, int x, int y, short action, ubyte b) {
             chg_set_flg(AMAP_MESSAGE_EV | AMAP_MAP_EV);
             if (amptr->note_obj == OBJ_NULL) {
                 trail_sp_punt();
-                if ((amptr->note_obj = object_place(MAPNOTE_TRIPLE, MakePoint(x, y))) != OBJ_NULL)
+                if ((amptr->note_obj = object_place(MAPNOTE_TRIPLE, MakePoint(x, y))) != OBJ_NULL) {
                     fsmap_new_msg(amptr);
-                else {
+                    note_keyboard();
+                } else {
                     last_msg_ok = FALSE;
                     clear_cur_mapnote();
                     WARN("%s: No more mapnote space", __FUNCTION__);
@@ -736,117 +799,4 @@ uchar flags_deal(curAMap *amptr, int btn, int todo) {
     if (res)
         s_bf(btn, todo);
     return res;
-}
-
-uchar amap_kb_callback(curAMap *amptr, int code) {
-    //   char codewas;
-    int exp = 0xff; // will get zeroed in case default for codes we ignore
-
-    /*KLC - we're just forgetting most of the key equivalents for now
-
-       if (code & KB_FLAG_DOWN)					//KLC - we'll process on key down.
-       {
-          codewas=map_scroll_code;
-          map_scroll_code=0;
-          if(pend_check()) return TRUE;
-          if(!(codewas==0)) return TRUE;
-       }
-    */
-
-    // If we're currently editing a message...
-
-    if (cur_mapnote_ptr != NULL) {
-        if (!(code & KB_FLAG_DOWN))
-            return TRUE;
-        code = kb2ascii(code);
-        // KLC      if ((code==KEY_ENTER)||(code==KEY_DEL))
-        if (code == KEY_ENTER) // If we've pressed Enter
-        {
-            if (code == KEY_ENTER) {
-                trail_sp_punt();                  // clear out any trailing spaces
-                if (amptr->flags & AMAP_FULL_MSG) // switch out of editing loop
-                    chg_set_flg(AMAP_MAP_EV);
-            }
-
-            // KLC         if ((code==KEY_DEL)||(cur_mapnote_ptr==cur_mapnote_base))
-            if (cur_mapnote_ptr == cur_mapnote_base) // If the map note string is empty
-            {                                        // then delete the map note
-                obj_destroy(amptr->note_obj);
-                amptr->note_obj = 0;
-                chg_set_flg(AMAP_MAP_EV);
-            } else
-                amap_str_grab(cur_mapnote_base);
-            clear_cur_mapnote();
-        } else if (isprint(code)) { // make sure it isnt too long
-            int clen = strlen(cur_mapnote_base) + 1;
-
-            if (amap_str_deref(cur_mapnote_base) + clen < AMAP_STRING_SIZE)
-                if (clen < FSMAP_MAX_MSG) {
-                    if (*cur_mapnote_ptr != '\0')
-                        memcpy(cur_mapnote_ptr + 1, cur_mapnote_ptr, strlen(cur_mapnote_ptr));
-                    else
-                        *(cur_mapnote_ptr + 1) = '\0';
-                    *cur_mapnote_ptr++ = (char)code;
-                }
-        } else if (code == KEY_BS) {
-            if (cur_mapnote_ptr > cur_mapnote_base)
-                *--cur_mapnote_ptr = '\0';
-        } else
-            return FALSE;
-        chg_set_flg(AMAP_MESSAGE_EV);
-        if (amptr->flags & AMAP_FULL_MSG)
-            chg_set_flg(AMAP_MAP_EV);
-        return TRUE;
-    }
-
-    // We're not editing.  Keyboard equivalents for buttons.
-
-    else {
-        char btn = -1, todo = AMAP_TOGGLE;
-        map_scroll_code = 0;
-        map_scroll_clicked = FALSE;
-        switch (code & (~KB_FLAG_DOWN)) {
-            // KLC      case KEY_PGUP:   case '[': if (!zoom_deal(amptr,BTN_ZOOMOUT)) exp=0; break;
-            // KLC      case KEY_PGDN:   case ']': if (!zoom_deal(amptr,BTN_ZOOMIN))  exp=0; break;
-            // KLC maybe put keyboard scrolling in later
-            // KLC      case KEY_RIGHT:  case 'l': map_scroll_code=AMAP_PAN_E; break;
-            // KLC      case KEY_LEFT:   case 'j': map_scroll_code=AMAP_PAN_W; break;
-            // KLC      case KEY_UP:     case 'i': map_scroll_code=AMAP_PAN_N; break;
-            // KLC      case KEY_DOWN:   case 'k': map_scroll_code=AMAP_PAN_S; break;
-        case KEY_ESC:
-        case 'q':
-            _new_mode = _last_mode;
-            chg_set_flg(GL_CHG_LOOP);
-            break;
-            // KLC      case KEY_BS:      edit_mapnote(amptr); break;
-        case KEY_BS:
-            obj_destroy(amptr->note_obj); // Delete the map note
-            amptr->note_obj = 0;
-            clear_cur_mapnote();
-            last_msg_ok = TRUE;
-            chg_set_flg(AMAP_MESSAGE_EV | AMAP_MAP_EV);
-            break;
-            // KLC      case DO_FULLMSG:           btn=BTN_FULLMSG; break;
-            // KLC      case DO_RECENTER:          btn=BTN_RECENTER; todo=AMAP_UNSET; break;
-            // KLC      case DO_SCAN:              btn=BTN_SCAN; break;
-            // KLC      case DO_CRITTER:           btn=BTN_CRITTER; break;
-            // KLC      case DO_SECUR:             btn=BTN_SECURE; break;
-        default:
-            exp = 0;
-            break;
-        }
-        /* KLC - not used any more
-              if (btn!=-1)
-                 if (!flags_deal(amptr,btn,todo)) exp=0;
-              if(map_scroll_code!=0) {
-                 map_scrolltime=*tmd_ticks;
-                 s_bf(BTN_RECENTER,AMAP_SET);
-              }
-        */
-        if (exp) {
-            chg_set_flg(AMAP_MAP_EV);
-            return TRUE;
-        }
-        return FALSE;
-    }
 }

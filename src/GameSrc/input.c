@@ -34,6 +34,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "InitMac.h"
 #include "Prefs.h"
 #include "input.h"
+#include "vitapad.h"
 #include "ai.h"
 #include "aiflags.h"
 #include "citres.h"
@@ -218,6 +219,8 @@ uchar checking_mouse_button_emulation = FALSE;
 uchar mouse_button_emulated = FALSE;
 
 uchar citadel_check_input(void) {
+    if (vitapad_menu_pressed()) // any button
+        return (TRUE);
     if (uiCheckInput())
         return (TRUE);
 
@@ -1591,23 +1594,24 @@ static view3d_data *view3d_data_of(LGRegion *r) {
     return NULL;
 }
 
+// The cursor over a region of the screen: whether it is, and where
+uchar pad_cursor_over(LGRegion *r, LGPoint *at) {
+    LGPoint pt;
+
+    ui_mouse_get_xy(&at->x, &at->y);
+    pt = *at;
+    pt.x += r->r->ul.x - r->abs_x;
+    pt.y += r->r->ul.y - r->abs_y;
+    return RECT_TEST_PT(r->r, pt);
+}
+
 // The cursor in the current 3D view, as view3d_mouse_handler converts it; FALSE
 // if it's over another part of the screen
 static uchar view3d_cursor(LGRegion **reg, LGPoint *evp) {
-    LGRegion *r = _current_view;
-    LGPoint pos, pt;
-
-    if (view3d_data_of(r) == NULL)
+    if (view3d_data_of(_current_view) == NULL || !pad_cursor_over(_current_view, evp))
         return FALSE;
-    ui_mouse_get_xy(&pos.x, &pos.y);
-    pt = pos;
-    pt.x += r->r->ul.x - r->abs_x;
-    pt.y += r->r->ul.y - r->abs_y;
-    if (!RECT_TEST_PT(r->r, pt))
-        return FALSE;
-    ss_point_convert(&(pos.x), &(pos.y), FALSE);
-    *reg = r;
-    *evp = pos;
+    ss_point_convert(&(evp->x), &(evp->y), FALSE);
+    *reg = _current_view;
     return TRUE;
 }
 

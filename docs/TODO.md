@@ -8,7 +8,6 @@ Controls:
 * Refactor keybinds.txt to have the Vita inputs instead of PC keyboard
 * Running
 * Option: Enable touchscreen = None, Front, Rear, Both
-* The game should use the vita code directly, not translating to a virtual keyboard first
 * Optional: SELECT's first press after a load only switches the inventory to its actives page, the second uses the drug (use_drug_hotkey, as the original's "o" key): use it at the first press?
 
 Documentation:

@@ -24,6 +24,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
  */
 
 #include "amap.h"
+#include "vitapad.h"
 
 #define AMAP_FULLEXPOSE (LL_CHG_BASE << 1)
 #define AMAP_MAP_EV     (LL_CHG_BASE << 2)
@@ -32,6 +33,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 
 uchar amap_ms_callback(curAMap *amptr, int x, int y, short action, ubyte but);
 uchar amap_scroll_handler(uiEvent *ev, LGRegion *r, intptr_t user_data);
+void amap_menu_action(VitaMenuAction a); // a button pressed on the full map (vitapad.c)
+void amap_scroll(int x, int y);          // and its scrolling, each frame: -100 to 100, right and down > 0
+void amap_note_key(int code);            // a map note's text, from the on-screen keyboard
 void automap_loop(void);
 char *fsmap_get_lev_str(char *buf, int siz);
 void fsmap_startup(void);
