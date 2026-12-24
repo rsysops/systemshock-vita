@@ -378,6 +378,7 @@ static struct {
     // with the font: it isn't wrapped, and a wider one reaches the button's border
     {REF_STR_AutoplayLogs, {"Log Auto", "Lect. journ.", "Auto-Logs"}},
     {REF_STR_SaveTemplate, {"Save Templ.", "Mod\x8a" "le Sauv", "Sp.-Vorlage"}},
+    {REF_STR_Controls, {"Controls", "Commandes", "Steuerung"}},
     {REF_STR_Profiler, {"Profiler", "Profileur", "Profiler"}},
     {REF_STR_Profile, {"Profile", "Profil", "Profil"}},
     {REF_STR_ProfileTimings, {"Timings", "Temps", "Zeiten"}},
@@ -1551,6 +1552,8 @@ static void opanel_render_view(void) {
     redraw_paused = TRUE;
 }
 
+static void opanel_after_overlay(void);
+
 // the help / controls screen, over the whole screen; returns once it's closed
 static void opanel_show_help(void) {
     short page = inv_last_page; // page shown before the panel opened
@@ -1577,7 +1580,12 @@ static void opanel_show_help(void) {
 
     olh_overlay_on = TRUE;
     olh_overlay();
-    // it redraws the normal HUD, but not the 3D view, the panel or "Pause"
+    opanel_after_overlay();
+}
+
+// The picture again after a screen drawn over all of it (the help, the controls editor).
+// Theirs is the normal HUD, but not the 3D view, the panel or "Pause".
+static void opanel_after_overlay(void) {
     render_run();
     if (full_game_3d) {
         // the panel's background is the view under it (see wrapper_start())
@@ -2176,6 +2184,16 @@ static void cursor_dealfunc(uchar unused) {
     (void)unused;
 }
 
+// the controls editor, over the whole screen; returns once it's closed
+static void controls_pushbutton_func(uchar butid) {
+    uchar close = vitapad_edit();
+
+    (void)butid;
+    opanel_after_overlay();
+    if (close)
+        wrapper_panel_close(TRUE);
+}
+
 void input_screen_init(void) {
     LGRect r;
 
@@ -2210,6 +2228,10 @@ void input_screen_init(void) {
     standard_slider_rect(&r, 5);
     slider_init(5, REF_STR_DoubleClick, sizeof(ushort), FALSE, &gShockPrefs.goDoubleClick, USHRT_MAX, DCLICK_DEFAULT,
                 dclick_dealfunc, &r);
+
+    // row 3: what the buttons do
+    standard_button_rect(&r, 6);
+    pushbutton_init(6, REF_STR_Controls, controls_pushbutton_func, &r);
 
     opanel_redraw(TRUE);
 }

@@ -48,7 +48,7 @@ make
 - Rear touchpad - Next/previous MFD (you can switch them by swiping up or down on the left/right side of the touchpad)
 - Front touchpad - Mouse emulation
 
-What the buttons and sticks do can be changed in `ux0:data/systemshock/controls.txt`, written at the first start. See [docs/KEYMAPS.md](docs/KEYMAPS.md) for how it works and all the actions.
+What the buttons and sticks do can be changed in the game (`Controls`, on the `Input` page of the game menu), or in `ux0:data/systemshock/controls.txt`. See [docs/KEYMAPS.md](docs/KEYMAPS.md) for how it works and all the actions.
 
 Gyro aiming is active by default. You can turn it off or adjust analog/gyro look speed on the `Input` page of the game menu.
 

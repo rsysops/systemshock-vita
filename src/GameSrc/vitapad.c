@@ -222,11 +222,6 @@ static const struct {
 // THE BINDINGS
 //
 
-enum { SET_FOOT, SET_CYBER, SET_COUNT };       // of binds[]
-enum { LAYER_PLAIN, LAYER_MODIFIER, LAYER_COUNT }; // the modifier not held, held
-
-#define NO_BUTTON (-1)
-
 typedef VitaPadAction Binds[SET_COUNT][LAYER_COUNT][SDL_CONTROLLER_BUTTON_MAX];
 
 static const Binds default_binds = {
@@ -350,6 +345,7 @@ enum {
     SCREEN_PLAY,
     SCREEN_HELP,
     SCREEN_PANEL, // the in-game menu
+    SCREEN_EDITOR, // its controls editor
     SCREEN_SETUP, // the main menu, with the logos and the credits
     SCREEN_CUTSCENE,
     SCREEN_MAP,
@@ -362,6 +358,8 @@ static int screen_in_front(void) {
         return SCREEN_NONE;
     if (olh_overlay_on)
         return SCREEN_HELP;
+    if (vitapad_editor_on)
+        return SCREEN_EDITOR;
     if (wrapper_panel_on)
         return SCREEN_PANEL;
     if (_current_loop == SETUP_LOOP)
@@ -387,6 +385,19 @@ static const uchar menu_binds[SCREEN_COUNT][SDL_CONTROLLER_BUTTON_MAX] = {
             [SDL_CONTROLLER_BUTTON_X] = VMA_MUSIC,
             [SDL_CONTROLLER_BUTTON_Y] = VMA_HELP,
             [SDL_CONTROLLER_BUTTON_BACK] = VMA_INFO,
+            [SDL_CONTROLLER_BUTTON_START] = VMA_CLOSE,
+            [SDL_CONTROLLER_BUTTON_LEFTSHOULDER] = VMA_PAGE_PREV,
+            [SDL_CONTROLLER_BUTTON_RIGHTSHOULDER] = VMA_PAGE_NEXT,
+            [SDL_CONTROLLER_BUTTON_DPAD_UP] = VMA_UP,
+            [SDL_CONTROLLER_BUTTON_DPAD_DOWN] = VMA_DOWN,
+            [SDL_CONTROLLER_BUTTON_DPAD_LEFT] = VMA_LEFT,
+            [SDL_CONTROLLER_BUTTON_DPAD_RIGHT] = VMA_RIGHT,
+        },
+    [SCREEN_EDITOR] =
+        {
+            [SDL_CONTROLLER_BUTTON_A] = VMA_CONFIRM,
+            [SDL_CONTROLLER_BUTTON_B] = VMA_BACK,
+            [SDL_CONTROLLER_BUTTON_X] = VMA_CLEAR,
             [SDL_CONTROLLER_BUTTON_START] = VMA_CLOSE,
             [SDL_CONTROLLER_BUTTON_LEFTSHOULDER] = VMA_PAGE_PREV,
             [SDL_CONTROLLER_BUTTON_RIGHTSHOULDER] = VMA_PAGE_NEXT,
@@ -509,14 +520,14 @@ int vitapad_menu_pressed(void) {
 
 void vitapad_menu_flush(void) { menu_queued = 0; }
 
-// The left stick as the D-pad in the two menus: its main direction past the deadzone;
+// The left stick as the D-pad in the menus: its main direction past the deadzone;
 // and the held direction's repeats. Also in the loops that pump their own events.
 void vitapad_pump_end(void) {
     static VitaMenuAction stick; // the direction it holds
     VitaMenuAction a = VMA_NONE;
     int x, y, screen = screen_in_front();
 
-    if (screen == SCREEN_SETUP || screen == SCREEN_PANEL) {
+    if (screen == SCREEN_SETUP || screen == SCREEN_PANEL || screen == SCREEN_EDITOR) {
         VitaPadMoveStick(&x, &y);
         if (abs(x) > abs(y)) {
             if (abs(x) > MENU_STICK_DEADZONE)
@@ -560,7 +571,7 @@ static void menu_frame(void) {
         case SCREEN_MAP:
             amap_menu_action(a);
             break;
-        default: // the help screen and the waits take theirs themselves
+        default: // the help screen, the editor and the waits take theirs themselves
             break;
         }
     }
@@ -889,11 +900,11 @@ void vitapad_frame(void) {
 static const char *const set_names[SET_COUNT] = {"foot", "cyber"};
 #define MODIFIER_PREFIX "modifier+"
 
-// the Vita's buttons, in the file's order
+// the Vita's buttons, in the file's order and the editor's
 static const struct {
     const char *name;
     int button;
-} buttons[] = {
+} buttons[VITA_BUTTONS] = {
     {"cross", SDL_CONTROLLER_BUTTON_A},
     {"circle", SDL_CONTROLLER_BUTTON_B},
     {"square", SDL_CONTROLLER_BUTTON_X},
@@ -907,15 +918,35 @@ static const struct {
     {"left", SDL_CONTROLLER_BUTTON_DPAD_LEFT},
     {"right", SDL_CONTROLLER_BUTTON_DPAD_RIGHT},
 };
-enum { NUM_BUTTONS = sizeof(buttons) / sizeof(buttons[0]) };
 
 // what a stick does, in the file
 enum { STICK_UNSET = -1, STICK_MOVE, STICK_LOOK };
 static const char *const stick_names[] = {"move", "look"};
 
+int vitapad_action_in(VitaPadAction action, int set) {
+    return (actions[action].sets & (set == SET_CYBER ? IN_CYBER : IN_FOOT)) != 0;
+}
+
+// Whether the layer's action of the button can be done: not the modifier's with the
+// modifier held, nor any second action without a modifier
+static int reachable(int layer, int button) {
+    return layer == LAYER_PLAIN || (modifier != NO_BUTTON && button != modifier);
+}
+
+// Whether a button of the set opens the menu
+static int has_options(int set) {
+    int layer, i;
+
+    for (layer = 0; layer < LAYER_COUNT; layer++)
+        for (i = 0; i < VITA_BUTTONS; i++)
+            if (binds[set][layer][buttons[i].button] == VPA_OPTIONS && reachable(layer, buttons[i].button))
+                return TRUE;
+    return FALSE;
+}
+
 static int button_named(const char *name) {
     int i;
-    for (i = 0; i < NUM_BUTTONS; i++)
+    for (i = 0; i < VITA_BUTTONS; i++)
         if (strcasecmp(name, buttons[i].name) == 0)
             return buttons[i].button;
     return NO_BUTTON;
@@ -970,7 +1001,7 @@ static int read_bind(const char *input, const char *value, int stick[SET_COUNT][
         if (strcmp(value, actions[a].name) == 0)
             break;
     // an action of the other set would do nothing: as good as unknown
-    if (a == VPA_COUNT || (a != VPA_NONE && !(actions[a].sets & (set == SET_CYBER ? IN_CYBER : IN_FOOT))))
+    if (a == VPA_COUNT || (a != VPA_NONE && !vitapad_action_in(a, set)))
         return FALSE;
     binds[set][layer][b] = a;
     return TRUE;
@@ -978,18 +1009,16 @@ static int read_bind(const char *input, const char *value, int stick[SET_COUNT][
 
 // The menu can always be opened: a set with no button for it gets START back
 static void keep_options(int set) {
-    int layer, i;
-
-    for (layer = 0; layer < LAYER_COUNT; layer++) {
-        if (layer == LAYER_MODIFIER && modifier == NO_BUTTON)
-            continue;
-        for (i = 0; i < NUM_BUTTONS; i++)
-            if (binds[set][layer][buttons[i].button] == VPA_OPTIONS &&
-                !(layer == LAYER_MODIFIER && buttons[i].button == modifier))
-                return;
-    }
+    if (has_options(set))
+        return;
     WARN("%s: no button opens the menu (%s), START does", CONTROLS_FILENAME, set_names[set]);
     binds[set][LAYER_PLAIN][SDL_CONTROLLER_BUTTON_START] = VPA_OPTIONS;
+}
+
+static void default_controls(void) {
+    memcpy(binds, default_binds, sizeof(binds));
+    modifier = SDL_CONTROLLER_BUTTON_BACK;
+    memset(sticks_swapped, 0, sizeof(sticks_swapped));
 }
 
 void vitapad_load_binds(void) {
@@ -998,9 +1027,7 @@ void vitapad_load_binds(void) {
     int number = 0, set;
     FILE *f;
 
-    memcpy(binds, default_binds, sizeof(binds));
-    modifier = SDL_CONTROLLER_BUTTON_BACK;
-    memset(sticks_swapped, 0, sizeof(sticks_swapped));
+    default_controls();
 
     snprintf(path, sizeof(path), "%s%s", VITA_PATH, CONTROLS_FILENAME);
     f = fopen(path, "r");
@@ -1033,6 +1060,10 @@ void vitapad_load_binds(void) {
             WARN("%s: both sticks %s (%s), left at their default", CONTROLS_FILENAME, stick_names[left], set_names[set]);
         else
             sticks_swapped[set] = left == STICK_LOOK || right == STICK_MOVE;
+        // the modifier has no second action: one here (a default) would only come up
+        // once the editor changes the modifier
+        if (modifier != NO_BUTTON)
+            binds[set][LAYER_MODIFIER][modifier] = VPA_NONE;
         keep_options(set);
     }
 }
@@ -1067,7 +1098,7 @@ void vitapad_save_binds(void) {
         fprintf(f, "#\n# Actions, %s:", set == SET_FOOT ? "on foot" : "in cyberspace");
         column = 100;
         for (i = 0; i < VPA_COUNT; i++) {
-            if (i != VPA_NONE && !(actions[i].sets & (set == SET_CYBER ? IN_CYBER : IN_FOOT)))
+            if (i != VPA_NONE && !vitapad_action_in(i, set))
                 continue;
             if (column + strlen(actions[i].name) > 78) {
                 fputs("\n#  ", f);
@@ -1079,16 +1110,16 @@ void vitapad_save_binds(void) {
     }
 
     fputs("\nmodifier = ", f);
-    for (i = 0; i < NUM_BUTTONS && buttons[i].button != modifier; i++)
+    for (i = 0; i < VITA_BUTTONS && buttons[i].button != modifier; i++)
         ;
-    fprintf(f, "%s\n", i < NUM_BUTTONS ? buttons[i].name : "none");
+    fprintf(f, "%s\n", i < VITA_BUTTONS ? buttons[i].name : "none");
 
     for (set = 0; set < SET_COUNT; set++) {
         fputs("\n", f);
         write_bind(f, set, "", "left_stick", stick_names[sticks_swapped[set] ? STICK_LOOK : STICK_MOVE]);
         write_bind(f, set, "", "right_stick", stick_names[sticks_swapped[set] ? STICK_MOVE : STICK_LOOK]);
         for (layer = 0; layer < LAYER_COUNT; layer++) {
-            for (i = 0; i < NUM_BUTTONS; i++) {
+            for (i = 0; i < VITA_BUTTONS; i++) {
                 if (layer == LAYER_MODIFIER && buttons[i].button == modifier)
                     continue;
                 write_bind(f, set, layer == LAYER_MODIFIER ? MODIFIER_PREFIX : "", buttons[i].name,
@@ -1098,4 +1129,112 @@ void vitapad_save_binds(void) {
     }
     if (fclose(f) != 0)
         WARN("%s wasn't written whole", CONTROLS_FILENAME);
+}
+
+//
+// THE EDITOR'S CHANGES (vitapad_edit.c)
+//
+
+// as they were when the editor opened
+static Binds binds_before;
+static int modifier_before;
+static uchar swapped_before[SET_COUNT];
+
+// As they were before the modifier's first change in a row: each press on it starts
+// again from there, so going through the buttons and back changes nothing else
+static Binds modifier_base;
+static int modifier_base_button;
+static uchar modifier_changing;
+
+int vitapad_row_button(int row) { return buttons[row].button; }
+VitaPadAction vitapad_bind(int set, int layer, int button) { return binds[set][layer][button]; }
+int vitapad_modifier(void) { return modifier; }
+int vitapad_set_swapped(int set) { return sticks_swapped[set]; }
+
+int vitapad_assign(int set, int layer, int button, VitaPadAction action) {
+    VitaPadAction had = binds[set][layer][button];
+    int l, i, pass, other_layer = 0, other = NO_BUTTON;
+
+    if (!reachable(layer, button) || (action != VPA_NONE && !vitapad_action_in(action, set)))
+        return FALSE;
+    if (action == had)
+        return TRUE;
+
+    // the button that does it: the first of the table, and one that can't be pressed
+    // for it now (a second action without a modifier) only if there's no other
+    for (pass = 0; pass < 2 && other == NO_BUTTON && action != VPA_NONE; pass++)
+        for (i = 0; i < VITA_BUTTONS && other == NO_BUTTON; i++)
+            for (l = 0; l < LAYER_COUNT && other == NO_BUTTON; l++)
+                if (binds[set][l][buttons[i].button] == action && reachable(l, buttons[i].button) == (pass == 0)) {
+                    other = buttons[i].button;
+                    other_layer = l;
+                }
+
+    binds[set][layer][button] = action;
+    if (other != NO_BUTTON)
+        binds[set][other_layer][other] = had;
+    if (!has_options(set)) {
+        binds[set][layer][button] = had;
+        if (other != NO_BUTTON)
+            binds[set][other_layer][other] = action;
+        return FALSE;
+    }
+    modifier_changing = FALSE;
+    return TRUE;
+}
+
+// The second action of the new modifier goes to the old one, which has none; or coming
+// from none, to the first button without one
+static void move_modifier(int set, int to) {
+    VitaPadAction a = binds[set][LAYER_MODIFIER][to];
+    int free = modifier_base_button, i;
+
+    if (to == modifier_base_button || a == VPA_NONE)
+        return;
+    for (i = 0; i < VITA_BUTTONS && free == NO_BUTTON; i++)
+        if (binds[set][LAYER_MODIFIER][buttons[i].button] == VPA_NONE)
+            free = buttons[i].button;
+    binds[set][LAYER_MODIFIER][to] = VPA_NONE;
+    if (free != NO_BUTTON)
+        binds[set][LAYER_MODIFIER][free] = a;
+}
+
+void vitapad_next_modifier(void) {
+    int i, set;
+
+    if (!modifier_changing) {
+        memcpy(modifier_base, binds, sizeof(binds));
+        modifier_base_button = modifier;
+        modifier_changing = TRUE;
+    }
+    for (i = 0; i < VITA_BUTTONS && buttons[i].button != modifier; i++)
+        ;
+    // one that leaves no button for the menu is passed over; the one it was is never
+    do {
+        i = (i + 1) % (VITA_BUTTONS + 1); // the last one: none
+        modifier = i < VITA_BUTTONS ? buttons[i].button : NO_BUTTON;
+        memcpy(binds, modifier_base, sizeof(binds));
+        for (set = 0; set < SET_COUNT && modifier != NO_BUTTON; set++)
+            move_modifier(set, modifier);
+    } while (!has_options(SET_FOOT) || !has_options(SET_CYBER));
+}
+
+void vitapad_swap_sticks(int set) { sticks_swapped[set] = !sticks_swapped[set]; }
+
+void vitapad_reset_binds(void) {
+    default_controls();
+    modifier_changing = FALSE;
+}
+
+void vitapad_edit_begin(void) {
+    memcpy(binds_before, binds, sizeof(binds));
+    memcpy(swapped_before, sticks_swapped, sizeof(sticks_swapped));
+    modifier_before = modifier;
+    modifier_changing = FALSE;
+}
+
+void vitapad_edit_end(void) {
+    if (memcmp(binds_before, binds, sizeof(binds)) != 0 || modifier_before != modifier ||
+        memcmp(swapped_before, sticks_swapped, sizeof(sticks_swapped)) != 0)
+        vitapad_save_binds();
 }

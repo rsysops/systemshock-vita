@@ -149,10 +149,23 @@ These Vita3K bindings exist but do nothing in this port:
 
 ## Changing the controls: controls.txt
 
-`ux0:data/systemshock/controls.txt` says what the buttons and the sticks do
-while playing. The game writes it with the defaults when it isn't there, and
-reads it when it starts (`vitapad_load_binds()`, `vitapad.c`); its first lines
-explain it and name every action. For example:
+In the game: START, **Input**, **Controls** (`vitapad_edit.c`). It shows what each
+button does, alone and with the modifier held, on foot or in cyberspace (L / R).
+
+- × on a button opens the list of the actions, with the button each one is on.
+  The button that did the action chosen takes the one this button had: they swap.
+  An action no button did replaces the old one, which is then on no button.
+- □ leaves the button with nothing to do. × on the sticks' line swaps them, on
+  the modifier's takes the next button (the last choice is none), and on "Reset
+  to defaults" twice puts everything back, on foot and in cyberspace.
+- When the modifier changes, the second action of the new one goes to the old one.
+- A change that would leave no button for the menu is refused.
+- ○ goes back to the Input page and START leaves the menu. The changes are in use
+  at once, and written to the file when the editor closes.
+
+`ux0:data/systemshock/controls.txt` holds all of it. The game writes it with the
+defaults when it isn't there, and reads it when it starts (`vitapad_load_binds()`,
+`vitapad.c`); its first lines explain it and name every action. For example:
 
 ```
 modifier = select
@@ -174,8 +187,9 @@ cyber modifier+triangle = turbo
 - A line missing or wrong leaves that button at its default. So does an action
   of the other set (`jump` in cyberspace).
 - If no button opens the menu (`options`), START does.
-- The file is only written when it's missing: delete it to get the defaults
-  back.
+- The file is written when it's missing (delete it to get the defaults back), and
+  by the editor when something was changed there: comments added by hand are lost
+  then.
 
 The actions (`actions[]`, `vitapad.c`), with the original's keys:
 

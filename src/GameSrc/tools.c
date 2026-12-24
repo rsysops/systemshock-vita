@@ -348,7 +348,8 @@ static void pad_glyph_pill(short x, short y, short w, short h) {
 
 // outline of a pad button in the current colour, size x size at x,y: 'x' cross, 'o' circle,
 // 't' triangle, 's' square; 'e' select, a pill twice as wide and two thirds as high, in the
-// middle of the row. Lines are one logical pixel thick, so they scale like the rest.
+// middle of the row; '^' 'v' '<' '>' the D-pad's arrows. Lines are one
+// logical pixel thick, so they scale like the rest.
 void draw_pad_glyph(char button, short x, short y, short size) {
     short r = x + size - 1, b = y + size - 1;
 
@@ -375,6 +376,24 @@ void draw_pad_glyph(char button, short x, short y, short size) {
         short h = (2 * size / 3 > 3) ? 2 * size / 3 : 3;
 
         pad_glyph_pill(x, y + (size - h) / 2, 2 * size, h);
+        break;
+    }
+    case '^':
+    case 'v': {
+        short mx = x + size / 2, my = y + size / 2, tip = button == '^' ? y : b;
+
+        ss_thick_int_line(mx, y, mx, b);
+        ss_thick_int_line(mx, tip, x, my);
+        ss_thick_int_line(mx, tip, r, my);
+        break;
+    }
+    case '<':
+    case '>': {
+        short mx = x + size / 2, my = y + size / 2, tip = button == '<' ? x : r;
+
+        ss_thick_int_line(x, my, r, my);
+        ss_thick_int_line(tip, my, mx, y);
+        ss_thick_int_line(tip, my, mx, b);
         break;
     }
     }

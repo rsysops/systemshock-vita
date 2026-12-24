@@ -811,6 +811,33 @@ speeds move one value a press. PC side: `tests/sliderbar/run.sh`.
 - **Record:** the shots of each bar at its default, and the `prefs.txt`
   reads.
 
+### O14. The controls editor (by hand)
+
+START, Input, Controls: KEYMAPS.md, "Changing the controls". Keep a copy of
+`ux0:data/systemshock/controls.txt` first, and put it back at the end.
+
+- **Do:**
+  - Open it from the paneled view, in full screen and in cyberspace; L / R, and
+    the list of the actions on foot and in cyberspace; in French and German too.
+    Close it with ○, then with START.
+  - Give a button the action of another; a second action (the right column); □
+    on one; swap the sticks; take another modifier; reset (×, then × again).
+    Play a little after each. Then change two buttons, quit and launch.
+  - In the list, ○ after moving. On START: □, and the choice of an action no
+    button does.
+  - Tap a button's action, then an action in the list.
+  - Open the editor and close it with nothing changed.
+- **Pass:**
+  - it opens on the set being played; every text whole, none over another;
+    after it the view, the MFDs and the menu are whole, and the button that
+    closed it does nothing in the game;
+  - the buttons do what the table says, at once and after a launch; the two
+    buttons swapped; nothing lost but by □;
+  - ○ in the list changes nothing; START keeps the menu, with a message;
+  - a tap does as × on what it touches;
+  - with nothing changed, `controls.txt` keeps its date.
+- **Record:** the shots; that the file is as it was.
+
 ## S: saving and loading
 
 Every save goes to slot 8. Overwriting it needs no question each time:
@@ -1374,9 +1401,9 @@ Commits: cfab535a, 3e7221ee, 7f61c08a.
 | `src/MacSrc/VitaGpu.c`, the shaders, the 3D renderer, the multicore rasterizer | U3, R1 to R7, P1 to P4, P7, F2 |
 | The smooth shadows, `shadows` | U3, R1, R2, R7, R8, P1, P2 |
 | The HUD, `hudkeep.c`, the fonts | R2, R3, R7, O11, P5 |
-| `src/GameSrc/wrapper.c`, the in-game menu | O1 to O10, O13, S1, S2, S5, I4 |
+| `src/GameSrc/wrapper.c`, the in-game menu | O1 to O10, O13, O14, S1, S2, S5, I4 |
 | `src/GameSrc/setup.c`, the main menu, New Game | U1, U2, N1 to N7, O9 |
-| `src/Libraries/INPUT/Source/sdl_events.c`, `src/GameSrc/vitapad.c`, the controls | I1 to I7, N1, N3, O1, O2, P6 |
+| `src/Libraries/INPUT/Source/sdl_events.c`, `src/GameSrc/vitapad.c`, `vitapad_edit.c`, the controls | I1 to I7, N1, N3, O1, O2, O14, P6 |
 | Saving, `filecopy.c`, the resource files | S1 to S8, F1, P6 |
 | `src/MacSrc/Prefs.c` | O3, O8, O10, I5, R8, P8 |
 | Sound, music, audio logs | A1 to A5, N7, O5, P5 |
@@ -1384,7 +1411,7 @@ Commits: cfab535a, 3e7221ee, 7f61c08a.
 | The profile build, `vprof.c` | U3, U4, R7, P1, P8 |
 | Code removed or tidied, with nothing meant to change | the quick pass, then the tests of each area it touched |
 | The help screen, `olh.c` | O5, O6 |
-| Any language string | O6 |
+| Any language string | O6 (O14 for the controls editor's) |
 
 ## Not covered here
 

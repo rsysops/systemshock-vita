@@ -143,7 +143,7 @@ The repository holds about 203,000 lines of C and C++ (175,000 without blank lin
 - [ ] The HUD: [hud.c](../src/GameSrc/hud.c) and [hudkeep.c](../src/GameSrc/hudkeep.c); run [tests/hudkeep/run.sh](../tests/hudkeep/run.sh)
 - [ ] The MFDs: [newmfd.c](../src/GameSrc/newmfd.c) (`mfd_update()`) first, then [mfdfunc.c](../src/GameSrc/mfdfunc.c) and [mfdpanel.c](../src/GameSrc/mfdpanel.c); one or two of the small ones (`ammomfd.c`, `cardmfd.c`); skim [mfdgames.c](../src/GameSrc/mfdgames.c)
 - [ ] [invent.c](../src/GameSrc/invent.c) (`inventory_draw()`) and [status.c](../src/GameSrc/status.c) (the vitals bars)
-- [ ] The in-game menu, [wrapper.c](../src/GameSrc/wrapper.c), and the settings it writes, [src/MacSrc/Prefs.c](../src/MacSrc/Prefs.c)
+- [ ] The in-game menu, [wrapper.c](../src/GameSrc/wrapper.c), and the settings it writes, [src/MacSrc/Prefs.c](../src/MacSrc/Prefs.c); its controls editor, [vitapad_edit.c](../src/GameSrc/vitapad_edit.c)
 - [ ] [olh.c](../src/GameSrc/olh.c) and [olhscan.c](../src/GameSrc/olhscan.c): the on-line help shown over the objects the cursor points at
 - [ ] **Exercise:** follow a press of △ (next weapon) from `sdl_events.c` to the weapon MFD being redrawn
 

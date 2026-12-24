@@ -104,9 +104,16 @@ typedef enum {
     VPA_COUNT
 } VitaPadAction;
 
+// The bindings: a set for each place, and in it a layer for each state of the
+// modifier button
+enum { SET_FOOT, SET_CYBER, SET_COUNT };
+enum { LAYER_PLAIN, LAYER_MODIFIER, LAYER_COUNT }; // the modifier not held, held
+#define NO_BUTTON (-1)
+enum { VITA_BUTTONS = 12 };
+
 // What a button does on the screens other than play: the main menu, the in-game
-// menu, the help screen, a cutscene, the full map, and the waits (logos, credits,
-// video mails)
+// menu, the controls editor, the help screen, a cutscene, the full map, and the
+// waits (logos, credits, video mails)
 typedef enum {
     VMA_NONE,
     VMA_UP, // the D-pad's and the left stick's, to VMA_RIGHT; held, they repeat
@@ -121,6 +128,7 @@ typedef enum {
     VMA_HELP,
     VMA_MUSIC,
     VMA_INFO,
+    VMA_CLEAR, // the controls editor's
     VMA_START,
     VMA_ZOOM_IN,
     VMA_ZOOM_OUT,
@@ -145,6 +153,30 @@ extern int mlook_before_cyber;
 void vitapad_load_binds(void);
 void vitapad_save_binds(void);
 
+// For the controls editor (vitapad_edit.c), which works on the bindings in use. The
+// button of a row, in the order of controls.txt; what a button does; whether an
+// action is one of the set; the modifier (NO_BUTTON: none); and whether the set's
+// sticks are the other way round.
+int vitapad_row_button(int row);
+VitaPadAction vitapad_bind(int set, int layer, int button);
+int vitapad_action_in(VitaPadAction action, int set);
+int vitapad_modifier(void);
+int vitapad_set_swapped(int set);
+// The changes. FALSE, and nothing done, if no button of the set would open the menu.
+// The button that did the action takes the one this button had.
+int vitapad_assign(int set, int layer, int button, VitaPadAction action);
+void vitapad_next_modifier(void); // the next button, or none
+void vitapad_swap_sticks(int set);
+void vitapad_reset_binds(void);
+// Around them: the file is written at the end if anything has changed
+void vitapad_edit_begin(void);
+void vitapad_edit_end(void);
+
+// The controls editor's screen (vitapad_edit.c), until it's left. TRUE if the whole
+// menu is to close too.
+extern uchar vitapad_editor_on;
+int vitapad_edit(void);
+
 // for sdl_events.c: whether the right stick moves and the left one looks, now
 int vitapad_sticks_swapped(void);
 
@@ -153,10 +185,10 @@ int vitapad_sticks_swapped(void);
 void vitapad_button(int button, int down);
 void vitapad_pump_end(void);
 
-// For the screens with a loop of their own (the help screen, the logos, the credits,
-// the video mails), which vitapad_frame() doesn't reach: the next press made on the
-// screen in front (VMA_NONE: no more); whether there was any, all of them taken; and
-// all of them forgotten, where the keys and the mouse are too
+// For the screens with a loop of their own (the help screen, the controls editor, the
+// logos, the credits, the video mails), which vitapad_frame() doesn't reach: the next
+// press made on the screen in front (VMA_NONE: no more); whether there was any, all of
+// them taken; and all of them forgotten, where the keys and the mouse are too
 VitaMenuAction vitapad_menu_next(void);
 int vitapad_menu_pressed(void);
 void vitapad_menu_flush(void);
