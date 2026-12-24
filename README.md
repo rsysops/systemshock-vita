@@ -44,9 +44,11 @@ make
 - L1 - LMB (Use)
 - R1 - RMB (Attack)
 - START - Esc
-- SELECT - Use _selected_ drug
+- SELECT - Tap: use _selected_ drug. Hold: second actions for the other buttons (△ infrared, □ reload, ○ bio scan, × jump jets, L1 previous weapon, R1 booster, D-Pad lantern / full screen / shield / 360 view, START full map; in cyberspace △ Turbo, □ Decoy, ○ Recall, × Fake ID)
 - Rear touchpad - Next/previous MFD (you can switch them by swiping up or down on the left/right side of the touchpad)
 - Front touchpad - Mouse emulation
+
+What the buttons and sticks do can be changed in `ux0:data/systemshock/controls.txt`, written at the first start. See [docs/KEYMAPS.md](docs/KEYMAPS.md) for how it works and all the actions.
 
 Gyro aiming is active by default. You can turn it off or adjust analog/gyro look speed on the `Input` page of the game menu.
 

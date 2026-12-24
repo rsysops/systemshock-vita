@@ -5,10 +5,9 @@ Controls:
 * Cyberspace: the view on arrival isn't always the same. Seen on 2026-12-06 (R5): the first four trips of the session faced the tunnel (the yellow block with a red cross up ahead); after trips that pitched and rolled a lot, every arrival came tilted, even after loading `TEST cyber` again (the station view the same). Something of the last trip's orientation outlives a load: check whether the original game does the same
 * Gyro controls 2 axes sensitivity options
 * Pass on the prefs.txt (all options)
-* Refactor keybinds.txt to have the Vita inputs instead of PC keyboard
 * Running
 * Option: Enable touchscreen = None, Front, Rear, Both
-* Optional: SELECT's first press after a load only switches the inventory to its actives page, the second uses the drug (use_drug_hotkey, as the original's "o" key): use it at the first press?
+* Optional: SELECT's first press after a load only switches the inventory to its actives page, the second uses the drug (`use_drug_hotkey()`, as the original's "o" key): use it at the first press?
 
 Documentation:
 * Bump to 1.0

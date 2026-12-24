@@ -166,7 +166,6 @@ set(GAME_SRC
 	src/GameSrc/mfdpanel.c
 	src/GameSrc/minimax.c
 	src/GameSrc/mlimbs.c
-	src/GameSrc/movekeys.c
 	src/GameSrc/musicai.c
 	src/GameSrc/newai.c
 	src/GameSrc/newmfd.c

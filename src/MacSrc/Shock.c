@@ -44,6 +44,7 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "setup.h"
 #include "status.h"
 #include "version.h"
+#include "vitapad.h"
 #include "vprof.h"
 
 #include <psp2/kernel/clib.h>
@@ -117,11 +118,6 @@ extern frc *svga_render_context;
 extern void init_all(void);
 extern void inv_change_fullscreen(uchar on);
 extern errtype load_da_palette(void);
-
-// see Prefs.c
-extern void CreateDefaultKeybindsFile(void);
-extern void LoadHotkeyKeybinds(void);
-extern void LoadMoveKeybinds(void);
 
 void OpenController()
 {
@@ -315,11 +311,7 @@ int main(int argc, char **argv) {
     rastq_set_min_rows(RASTQ_SMALL_VIEW_ROWS);
     rastq_use_gpu(1);
 
-    // see Prefs.c
-    CreateDefaultKeybindsFile(); // only if it doesn't already exist
-    // even if keybinds file still doesn't exist, defaults will be set here
-    LoadHotkeyKeybinds();
-    LoadMoveKeybinds();
+    vitapad_load_binds(); // controls.txt
 
     // Process some startup arguments
 

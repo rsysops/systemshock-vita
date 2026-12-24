@@ -83,7 +83,6 @@ void amap_start() {
     static_change_copy();
     message_info("");
 
-    HotkeyContext = AMAP_CONTEXT;
     uiSetCurrentSlab(&amap_slab);
 
     gr_set_screen(svga_screen);

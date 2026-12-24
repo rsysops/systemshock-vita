@@ -39,8 +39,8 @@ extern "C" {
 
 #include "lgsndx.h"
 
+#include "kbcook.h"
 #include "event.h"
-#include "hotkey.h"
 #include "region.h"
 #include "slab.h"
 #include "vmouse.h"

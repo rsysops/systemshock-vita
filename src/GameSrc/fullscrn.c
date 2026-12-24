@@ -91,7 +91,7 @@ short base_mouse_xr, base_mouse_yr, base_mouse_thresh;
 errtype fullscreen_init(void) {
     extern LGRect fscrn_rect;
 
-    generic_reg_init(TRUE, fullroot_region, NULL, &fullscreen_slab, main_kb_callback, NULL);
+    generic_reg_init(TRUE, fullroot_region, NULL, &fullscreen_slab, NULL, NULL);
 
     // Full-screen 3d view region
     fullview_region = &fullview_region_data;
@@ -99,7 +99,6 @@ errtype fullscreen_init(void) {
                   NULL, NULL, NULL);
 
     install_motion_mouse_handler(fullview_region, NULL);
-    install_motion_keyboard_handler(fullroot_region);
 
     wrapper_create_mouse_region(fullview_region);
     create_invent_region(fullview_region, &pagebutton_region_full, &inventory_region_full);
@@ -327,7 +326,6 @@ void fullscreen_start() {
 
     // Hey, we don't need to hide here because the mouse already gets hidden by fooscreen_exit
     //   uiHideMouse(NULL);
-    HotkeyContext = DEMO_CONTEXT;
     full_game_3d = TRUE;
     uiSetCurrentSlab(&fullscreen_slab);
 

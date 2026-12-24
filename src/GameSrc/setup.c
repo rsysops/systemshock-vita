@@ -1454,7 +1454,6 @@ void splash_draw(bool show_splash) {
     // clear the screen
     gr_clear(0);
 
-    HotkeyContext = SETUP_CONTEXT;
     uiSetCurrentSlab(&setup_slab);
 
     // Draw Origin Logo
@@ -1627,7 +1626,6 @@ void setup_start(void) {
     // clear the screen
     gr_clear(0);
 
-    HotkeyContext = SETUP_CONTEXT;
     uiSetCurrentSlab(&setup_slab);
 
     // flush the keyboard and mouse - so we don't read old events

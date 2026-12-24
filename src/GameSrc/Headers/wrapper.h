@@ -61,7 +61,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #define TERSENESS_QBIT 0x180
 
 // Prototypes
-uchar demo_quit_func(ushort keycode, uint32_t context, intptr_t data);
 
 errtype make_options_cursor(void);
 

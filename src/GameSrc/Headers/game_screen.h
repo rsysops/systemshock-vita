@@ -66,7 +66,6 @@ errtype screen_draw(void);
 // Stop doing graphics things
 
 // Handle keyboard input anywhere on the main screen
-uchar main_kb_callback(uiEvent *h, LGRegion *r, intptr_t udata);
 
 // rct NULL means fullscreen, slb NULL is no slabinit, key and maus are callbacks, NULL is no install
 void generic_reg_init(uchar create_reg, LGRegion *reg, LGRect *rct, uiSlab *slb, uiHandlerProc key_h, uiHandlerProc maus_h);

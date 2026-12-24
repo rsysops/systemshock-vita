@@ -2268,8 +2268,6 @@ void mfd_elevator_expose(MFD *mfd, ubyte control) {
 #define KEYPAD_STATUS_FONT RES_mediumLEDFont
 #define KEYPAD_STATUS_COLOR (GOOD_RED)
 
-bool gKeypadOverride = false; // When this is true, don't move the player.
-
 typedef struct _keypad_data {
     uchar curr_digit;
     uchar last_digit;
@@ -2281,8 +2279,6 @@ uchar keypad_num(int b);
 char *keypad_name(int b, char *buf);
 char *mfd_keypad_assemble(keypad_data_type *keypad_data, char *buf);
 errtype mfd_keypad_input(MFD *m, char b_num);
-uchar keypad_hotkey_func(ushort keycode, uint32_t context, intptr_t data);
-uchar mfd_keypad_handler(MFD *m, uiEvent *ev);
 uchar mfd_keypad_button_handler(MFD *mfd, LGPoint bttn, uiEvent *ev, void *data);
 errtype mfd_keypad_init(MFD_Func *f);
 void mfd_keypad_expose(MFD *mfd, ubyte control);
@@ -2344,32 +2340,6 @@ errtype mfd_keypad_input(MFD *mfd, char b_num) {
     return (OK);
 }
 
-uchar keypad_hotkey_func(ushort keycode, uint32_t context, intptr_t data) {
-    extern MFD mfd[];
-    uchar digit = kb2ascii(keycode) - '0';
-    int m = NUM_MFDS;
-    while (mfd_yield_func(MFD_KEYPAD_FUNC, &m)) {
-        mfd_keypad_input(&mfd[m], digit);
-        return TRUE;
-    }
-    return FALSE;
-}
-
-uchar mfd_keypad_handler(MFD *m, uiEvent *ev) {
-    uchar retval = FALSE;
-    char n;
-
-    if (ev->type != UI_EVENT_KBD_COOKED)
-        return (FALSE);
-    if (!(ev->cooked_key_data.code & KB_FLAG_DOWN))
-        return (FALSE);
-    n = (ev->cooked_key_data.code & 0xFF) - '0';
-    if ((n < 0) || (n > 9))
-        return (FALSE);
-    mfd_keypad_input(m, n);
-    return (FALSE);
-}
-
 uchar mfd_keypad_button_handler(MFD *mfd, LGPoint bttn, uiEvent *ev, void *data) {
     int b = bttn.x * KEYPAD_BTTN_ROWS + bttn.y;
 
@@ -2413,7 +2383,6 @@ void mfd_keypad_expose(MFD *mfd, ubyte control) {
         pr = panel_ref_unexpose(mfd->id, MFD_KEYPAD_FUNC);
         if (pr)
             objs[pr].info.current_frame = 0;
-        gKeypadOverride = FALSE;
         return;
     }
     mfd_clear_rects();
@@ -2873,7 +2842,7 @@ MFD_Func mfd_funcs[MFD_NUM_FUNCS] = {
     // MFD_FIXTURE_FUNC 12
     {mfd_fixture_expose, mfd_fixture_handler, NULL, 32, MFD_NOSAVEREST},
     // MFD_KEYPAD_FUNC  13
-    {mfd_keypad_expose, mfd_keypad_handler, mfd_keypad_init, PANEL_PRIORITY, MFD_NOSAVEREST},
+    {mfd_keypad_expose, NULL, mfd_keypad_init, PANEL_PRIORITY, MFD_NOSAVEREST},
     // MFD_EMAILMUG_FUNC 14
     {mfd_emailmug_expose, mfd_emailmug_handler, NULL, 60, MFD_NOSAVEREST},
     // MFD_EMAILWARE_FUNC 15

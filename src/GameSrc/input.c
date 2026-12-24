@@ -56,7 +56,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "leanmetr.h"
 #include "MacTune.h"
 #include "mainloop.h"
-#include "movekeys.h"
 #include "objbit.h"
 #include "objects.h"
 #include "objload.h"
@@ -161,7 +160,6 @@ uchar change_gamma(ushort keycode, uint32_t context, intptr_t data);
 // -------------
 //  PROTOTYPES
 // -------------
-void handle_keyboard_fatigue(void);
 void poll_mouse(void);
 
 
@@ -170,7 +168,6 @@ void view3d_dclick(LGPoint pos, frc *fr, bool shifted);
 void look_at_object(ObjID id);
 uchar view3d_mouse_handler(uiEvent *ev, LGRegion *r, intptr_t data);
 void view3d_rightbutton_handler(uiEvent *ev, LGRegion *r, view3d_data *data);
-uchar view3d_key_handler(uiEvent *ev, LGRegion *r, intptr_t data);
 void use_object_in_3d(ObjID obj, bool shifted);
 
 //EXTERN FUNCTIONS
@@ -180,8 +177,7 @@ void use_object_in_3d(ObjID obj, bool shifted);
 // INPUT POLLING
 // -------------
 
-// Fatigue slows the running and the jumps a control bank asks for: the keyboard's
-// here, the Vita's sticks and buttons' in vitapad.c
+// Fatigue slows the running and the jumps a control bank asks for (vitapad.c)
 void limit_control_fatigue(int bank) {
     byte cval;
     physics_get_one_control(bank, CONTROL_YVEL, &cval);
@@ -197,8 +193,6 @@ void limit_control_fatigue(int bank) {
             physics_set_one_control(bank, CONTROL_ZVEL, f);
     }
 }
-
-void handle_keyboard_fatigue(void) { limit_control_fatigue(KEYBD_CONTROL_BANK); }
 
 // Sends a motion event to the 3d view.
 
@@ -262,7 +256,6 @@ uchar citadel_check_input(void) {
 }
 
 void input_chk(void) {
-    setup_motion_polling();
     view3d_got_event = FALSE;
     VPROF_NOTE("uiPoll", NULL, 0, 0, uiPoll());
     if (!view3d_got_event)
@@ -298,22 +291,6 @@ void input_chk(void) {
        if (joystick_count)
           joystick_chk();
     */
-    VPROF_NOTE("process_motion_keys", NULL, 0, 0, process_motion_keys());
-    handle_keyboard_fatigue();
-}
-
-uchar main_kb_callback(uiEvent *h, LGRegion *r, intptr_t udata) {
-
-    LGRegion *dummy2;
-    intptr_t dummy3;
-    dummy2 = r;
-    dummy3 = udata;
-
-    kb_flush_bios();
-
-    if (h->type == UI_EVENT_KBD_COOKED)
-        return hotkey_dispatch(h->subtype) == OK;
-    return FALSE;
 }
 
 uchar posture_hotkey_func(ushort keycode, uint32_t context, intptr_t data) {
@@ -429,8 +406,6 @@ uchar MacHelpFunc(ushort keycode, uint32_t context, intptr_t data) {
 }
 */
 
-//most of original init_input() is now either commented out or done elsewhere, so do what's left here
-//and comment out original function below
 void init_input(void) {
     extern void dclick_dealfunc(ushort bar);
 
@@ -441,265 +416,6 @@ void init_input(void) {
     alloc_cursor_bitmaps();
     reload_motion_cursors(FALSE);
 }
-
-/*
-void init_input(void) {
-    extern void init_motion_polling();
-    int i = 0;
-    // KLC      int kbdt, joy_type;
-    int dvec[2];
-
-    // init keyboard
-    // KLC      for (i = 0; i < 0x80; i++)
-    // KLC      kb_clear_state(i,KBA_REPEAT);
-    hotkey_init(NUM_HOTKEYS);
-
-    // KLC
-    // kbdt=dt_keyboard();
-    // if (kbdt!=kb_get_country())
-    // {
-    //         kb_set_country(kbdt);
-    //    Warning(("Setting kb country to %d\n",kbdt));
-    // }
-    //
-    init_motion_polling();
-
-    // init mouse
-    // KLC   mouse_set_timestamp_register((ulong*)tmd_ticks);
-    dvec[0] = 8;  // KLC 30;            // default double click deleay;
-    dvec[1] = 45; // 175;       // default double click time
-    i = 2;
-    // KLC   config_get_value(CFG_DCLICK_RATE_VAR,CONFIG_INT_TYPE,dvec,&i);
-    uiDoubleClickDelay = dvec[0];
-    uiDoubleClickTime = dvec[1];
-    uiDoubleClicksOn[MOUSE_LBUTTON] = TRUE; // turn on left double clicks
-    uiAltDoubleClick = TRUE;
-    i = 1;
-    //uiSetMouseMotionPolling(TRUE);
-
-    // Load cursors
-
-    alloc_cursor_bitmaps();
-    reload_motion_cursors(FALSE);
-
-    // GAME HOTKEYS
-
-    // MFDs
-    keyboard_init_mfd();
-
-    // Game wrapper hotkeys
-    // these are in all versions, playtest and not
-    hotkey_add(CONTROL('f'), DEMO_CONTEXT, change_mode_func, FULLSCREEN_LOOP);
-#ifdef AUDIOLOGS
-    hotkey_add(CONTROL('.'), DEMO_CONTEXT, audiolog_cancel_func, 0);
-#endif
-    hotkey_add(CONTROL('s'), DEMO_CONTEXT, save_hotkey_func, 0);
-    hotkey_add(CONTROL('S'), DEMO_CONTEXT, save_hotkey_func, 0);
-    hotkey_add(CONTROL('l'), DEMO_CONTEXT, saveload_hotkey_func, TRUE);
-    hotkey_add(CONTROL('L'), DEMO_CONTEXT, saveload_hotkey_func, TRUE);
-
-    //KLC - not in Mac version
-    // hotkey_add('?', DEMO_CONTEXT, keyhelp_hotkey_func, 0);
-    //
-    // hotkey_add('/',DEMO_CONTEXT,toggle_bool_func,&joystick_mouse_emul);
-    //
-    hotkey_add(ALT(KEY_BS), DEMO_CONTEXT, reload_weapon_hotkey, 0);
-    hotkey_add(CONTROL(KEY_BS), DEMO_CONTEXT, reload_weapon_hotkey, 1);
-    hotkey_add(ALT('\''), DEMO_CONTEXT, arm_grenade_hotkey, 0);
-    hotkey_add(CONTROL('\''), DEMO_CONTEXT, select_grenade_hotkey, 0);
-    hotkey_add(ALT(';'), DEMO_CONTEXT, use_drug_hotkey, 0);
-    hotkey_add(CONTROL(';'), DEMO_CONTEXT, select_drug_hotkey, 0);
-
-    //#ifndef PLAYTEST
-    //   hotkey_add(DOWN(KEY_PRNTSCRN), EVERY_CONTEXT, gifdump_func, 0);
-
-    hotkey_add(DOWN(KEY_BS), DEMO_CONTEXT, clear_fullscreen_func, 0);
-    hotkey_add(ALT('h'), DEMO_CONTEXT, hud_color_bank_cycle, 0);
-    hotkey_add(ALT('H'), DEMO_CONTEXT, hud_color_bank_cycle, 0);
-    hotkey_add(CONTROL('m'), DEMO_CONTEXT, toggle_music_func, 0);
-    hotkey_add(CONTROL('M'), DEMO_CONTEXT, toggle_music_func, 0);
-    //   hotkey_add(DOWN(KEY_SPACE),DEMO_CONTEXT,unpause_game_func,TRUE);
-
-    hotkey_add(DOWN('f'), DEMO_CONTEXT, toggle_mouse_look, TRUE);
-
-    hotkey_add(DOWN('p'), DEMO_CONTEXT, pause_game_func, TRUE);
-
-    // Cheats!
-    hotkey_add(CONTROL('2'), DEMO_CONTEXT, toggle_giveall_func, TRUE);
-    hotkey_add(CONTROL('3'), DEMO_CONTEXT, toggle_physics_func, TRUE);
-    hotkey_add(CONTROL('4'), DEMO_CONTEXT, toggle_up_level_func, TRUE);
-    hotkey_add(CONTROL('5'), DEMO_CONTEXT, toggle_down_level_func, TRUE);
-
-    hotkey_add(DOWN(KEY_ESC), DEMO_CONTEXT, wrapper_options_func, TRUE);
-    for (i = 0; i < NUM_POSTURES; i++) {
-        hotkey_add(DOWN(posture_keys[i]), DEMO_CONTEXT, posture_hotkey_func, i);
-        hotkey_add(DOWN(toupper(posture_keys[i])), DEMO_CONTEXT, posture_hotkey_func, i);
-    }
-    hotkey_add(CONTROL('q'), DEMO_CONTEXT, MacQuitFunc, 0);
-    hotkey_add(CONTROL('/'), DEMO_CONTEXT, MacHelpFunc, 0);
-    hotkey_add(CONTROL('?'), DEMO_CONTEXT, MacHelpFunc, 0);
-
-    //
-    // hotkey_add(ALT('x'),DEMO_CONTEXT,demo_quit_func,0);
-    // hotkey_add(ALT('x'),SETUP_CONTEXT,really_quit_key_func,0);
-    // hotkey_add(ALT('v'),DEMO_CONTEXT,toggle_view_func,0);
-    // hotkey_add(ALT('V'),DEMO_CONTEXT,toggle_view_func,0);
-    // hotkey_add(ALT(KEY_F7),DEMO_CONTEXT,version_spew_func,0);
-    //
-    //   hotkey_add(CONTROL('8'),DEMO_CONTEXT,location_spew_func,0);  //testing
-    //   hotkey_add(CONTROL('0'),DEMO_CONTEXT,temp_FrameCounter_func, 0); //testing
-
-    hotkey_add(CONTROL('d'), DEMO_CONTEXT, change_mode_func, GAME_LOOP);
-    hotkey_add(CONTROL('D'), DEMO_CONTEXT, change_mode_func, FULLSCREEN_LOOP);
-    hotkey_add(CONTROL('a'), DEMO_CONTEXT, change_mode_func, AUTOMAP_LOOP);
-    hotkey_add(CONTROL('A'), DEMO_CONTEXT, change_mode_func, AUTOMAP_LOOP);
-    //
-    //#else
-    //   hotkey_add(DOWN(KEY_SPACE),DEMO_CONTEXT,unpause_game_func,TRUE);
-    //   hotkey_add(CONTROL('a'), DEMO_CONTEXT, change_mode_func,  AUTOMAP_LOOP);
-    //   hotkey_add(CONTROL('A'), DEMO_CONTEXT, change_mode_func,  AUTOMAP_LOOP);
-    //
-    //   hotkey_add_help(DOWN(KEY_BS), DEMO_CONTEXT,clear_fullscreen_func, 0,
-    //      "Clears all overlays from the fullscreen view.");
-    //   hotkey_add_help(DOWN(KEY_PAUSE),DEMO_CONTEXT,pause_game_func,TRUE, "pause the game, gee.");
-    //   hotkey_add_help(DOWN('p'),DEMO_CONTEXT,pause_game_func,TRUE, "pause the game, gee.");
-    //   hotkey_add_help(DOWN(KEY_ESC),DEMO_CONTEXT,wrapper_options_func,TRUE,
-    //      "Opens up the options menu on the main game screen.");
-    //   hotkey_add_help(CONTROL('h'), DEMO_CONTEXT, hud_color_bank_cycle, 0, "cycle hud colors");
-    //   hotkey_add_help(CONTROL('H'), DEMO_CONTEXT, hud_color_bank_cycle, 0, "cycle hud colors");
-    //   hotkey_add_help(CONTROL(ALT('~')),EVERY_CONTEXT,toggle_profile,TRUE, "toggle profile");
-    //
-    //   for (i = 0; i < NUM_POSTURES; i++)
-    //   {
-    //      hotkey_add_help(DOWN(posture_keys[i]),DEMO_CONTEXT,posture_hotkey_func,i,"change posture");
-    //      hotkey_add_help(DOWN(toupper(posture_keys[i])),DEMO_CONTEXT,posture_hotkey_func,i,"change posture");
-    //   }
-    //   hotkey_add_help(ALT('x'),EDIT_CONTEXT|SETUP_CONTEXT,quit_key_func,0,"quit, but ask for confirm.");
-    //   hotkey_add_help(ALT('x'),DEMO_CONTEXT,demo_quit_func,0,"quit, but ask for confirm on options panel.");
-    //   hotkey_add_help(ALT('X'),EVERY_CONTEXT,really_quit_key_func,0, "quit, no questions asked.");
-    //   hotkey_add_help(ALT('v'),EVERY_CONTEXT,toggle_view_func,0, "toggles between game mode and fullscreen mode.");
-    //   hotkey_add_help(ALT('V'),EVERY_CONTEXT,toggle_view_func,0, "toggles between game mode and fullscreen mode.");
-    //   hotkey_add(ALT('d'),EVERY_CONTEXT,mono_config_func,0
-    //
-    //   // these are some random hotkeys - debugging
-    //   hotkey_add(CONTROL('q'),EVERY_CONTEXT,maim_player,"maim player");
-    //   hotkey_add(CONTROL('z'),EVERY_CONTEXT,change_clipper,"maim player");
-    //   hotkey_add(ALT(KEY_F2),EVERY_CONTEXT,salt_the_player, "Salt the Player");
-    //   hotkey_add(ALT(KEY_F3),EVERY_CONTEXT,give_player_hotkey, "Give Player Loot");
-    //
-    //   // Meta-slewing
-    //   hotkey_add(DOWN('r'), EDIT_CONTEXT, stupid_slew_func, 13);
-    //   hotkey_add(DOWN('>'), DEMO_CONTEXT|EDIT_CONTEXT, stupid_slew_func, 14);
-    //   hotkey_add(DOWN('<'), DEMO_CONTEXT|EDIT_CONTEXT, stupid_slew_func, 15);
-    //
-    //   // 3d zoomin
-    //   hotkey_add(CONTROL('['), DEMO_CONTEXT|EDIT_CONTEXT, zoom_3d_func, TRUE);
-    //   hotkey_add(CONTROL(']'), DEMO_CONTEXT|EDIT_CONTEXT, zoom_3d_func, FALSE);
-    //
-    //   ckpoint_input("hotkeys in");
-    //
-    //   hotkey_add(DOWN('['),EDIT_CONTEXT,zoom_func,ZOOM_IN);
-    //   hotkey_add(DOWN(']'),EDIT_CONTEXT,zoom_func,ZOOM_OUT);
-    //   hotkey_add(CONTROL('d'),EDIT_CONTEXT,to_demo_mode_func,0);
-    //
-    //#endif
-    //   hotkey_add(KEY_F11,DEMO_CONTEXT|EDIT_CONTEXT,change_gamma, 1);
-    //   hotkey_add(KEY_F12,DEMO_CONTEXT|EDIT_CONTEXT,change_gamma,-1);
-    //
-    hotkey_add(CONTROL('h'), DEMO_CONTEXT, toggle_olh_func, 0);
-    hotkey_add(CONTROL('H'), DEMO_CONTEXT, toggle_olh_func, 0);
-    hotkey_add(ALT('o'), DEMO_CONTEXT, olh_overlay_func, &olh_overlay_on);
-    hotkey_add(ALT('O'), DEMO_CONTEXT, olh_overlay_func, &olh_overlay_on);
-    //
-    //   // take these ifdefs out if memory bashing on shippable
-    ////   hotkey_add(ALT(CONTROL(KEY_F4)),EVERY_CONTEXT,texture_annihilate_func,0);
-    //#ifdef RCACHE_TEST
-    //   hotkey_add(ALT(KEY_F4),EVERY_CONTEXT,res_cache_usage_func,TRUE);
-    //   hotkey_add(CONTROL(KEY_F4),EVERY_CONTEXT,res_cache_usage_func,FALSE);
-    //#endif
-    //   init_side_icon_hotkeys();
-    //
-    init_invent_hotkeys();
-
-    //for (i = 0; i < NUM_EYE_LVL_KEYS; i++)
-    //{
-    //   hotkey_add(DOWN(eye_lvl_keys[i]),DEMO_CONTEXT,eye_hotkey_func,0);
-    //}
-
-    // KLC - stuff for VR headsets
-    //   if (config_get_raw(CFG_INP6D_GO,NULL,0))
-    //   {
-    //           ckpoint_input("inp6d start");
-    //
-    //      // hack for these config variables, not sure where else to put them
-    //      inp6d_hdouble = config_get_raw("inp6d_hdouble",NULL,0);
-    //      inp6d_pdouble = config_get_raw("inp6d_pdouble",NULL,0);
-    //      inp6d_bdouble = config_get_raw("inp6d_bdouble",NULL,0);
-    //
-    //#if defined(VFX1_SUPPORT)||defined(CTM_SUPPORT)||defined(SPACEBALL_SUPPORT)
-    //           inp6d_exists=(i6_probe()==0 && i6_startup()==0);
-    //      if ((config_get_raw("inp6d_force",NULL,0)))
-    //        inp6d_exists=(i6_force(I6D_VFX1) == 0);
-    //#else
-    //           inp6d_exists=(i6_probe_small()==0 && i6_startup()==0);
-    //#endif
-    //#if defined(VFX1_SUPPORT)||defined(CTM_SUPPORT)
-    //      if ((i6d_device==I6D_VFX1)||(i6d_device==I6D_CTM)||(i6d_device==I6D_ALLPRO))
-    //      {
-    //         extern uchar fullscrn_vitals, fullscrn_icons;
-    //         i6s_event *inp6d_geth;
-    //         do {
-    //            inp6d_geth=i6_poll();
-    //         } while (inp6d_geth==NULL);
-    //
-    //         {
-    //            hotkey_add(ALT('g'),DEMO_CONTEXT|EDIT_CONTEXT,recenter_headset,0);
-    //            inp6d_headset=TRUE;
-    //                 tracker_initial_pos[0]= inp6d_geth->ry;
-    //                 tracker_initial_pos[1]= inp6d_geth->rx;
-    //                 tracker_initial_pos[2]=-inp6d_geth->rz;
-    //                 fullscrn_vitals=fullscrn_icons=FALSE;
-    //            if (i6_video(I6VID_STARTUP,NULL))
-    //               Warning(("Headset video startup failed\n"));
-    //              if ((config_get_raw("inp6d_stereo",NULL,0))&&(i6d_device!=I6D_ALLPRO))
-    //            {
-    //               int cnt=1, rval[1];
-    //                    if (i6_video(I6VID_STR_START,NULL))
-    //                       Warning(("Headset stereo startup failed\n"));
-    //               else
-    //                { inp6d_stereo=TRUE; inp6d_stereo_active=FALSE; }
-    //               config_get_value("inp6d_stereo",CONFIG_INT_TYPE,rval,&cnt);
-    //               if (cnt>0) inp6d_stereo_div=rval[0];
-    //            }
-    //              if (config_get_raw("inp6d_doom",NULL,0))
-    //               inp6d_doom=TRUE;
-    //         }
-    //      }     // end of is it a tracker....
-    //#endif
-    //           ckpoint_input("inp6d end");
-    //   } else inp6d_exists=FALSE;
-    //   {
-    //      int cnt=1, rval[1];
-    //      config_get_value("joystick",CONFIG_INT_TYPE,rval,&cnt);
-    //      if (cnt>0)
-    //      {
-    //         extern ushort wrap_joy_type;
-    //         extern ushort high_joy_flags;
-    //         joy_type=rval[0];
-    //         wrap_joy_type  = joy_type & ~JOY_NO_NGP;
-    //         high_joy_flags = joy_type & JOY_NO_NGP;
-    //      }
-    //   }
-    //   if (joystick_count=joy_init(joy_type))
-    //   {
-    //#ifdef PLAYTEST
-    //      mprintf("Got %d joystick pots\n",joystick_count);
-    //#endif
-    //      hotkey_add(ALT('j'),DEMO_CONTEXT|EDIT_CONTEXT,recenter_joystick,0);
-    //   }
-    //
-}
-*/
 
     // ------------------------
     // 3D VIEW/MOTION INTERFACE
@@ -1532,46 +1248,6 @@ uchar view3d_mouse_handler(uiEvent *ev, LGRegion *r, intptr_t v) {
     return (retval);
 }
 
-typedef struct _view3d_kdata {
-    int maxctrl; // max control as affected by fatigue
-} view3d_kdata;
-
-extern int FireKeys[]; //see MacSrc/Prefs.c
-
-uchar view3d_key_handler(uiEvent *ev, LGRegion *r, intptr_t data)
-{
-    uiCookedKeyData *kd = &ev->cooked_key_data;
-  int i, detect = 0, fire_pressed = 0;
-
-  i = 0;
-  while (FireKeys[i] != 0)
-  {
-    if (kd->code == FireKeys[i]) detect = 1;
-    if (kd->code == (FireKeys[i] | KB_FLAG_DOWN)) {detect = 1; fire_pressed = 1; break;}
-    i++;
-  }
-  if (!detect) return FALSE;
-
-  if (fire_pressed)
-  {
-    if (weapon_button_up) // if we haven't fired already
-    {
-      LGPoint evp = ev->pos;
-      ss_point_convert(&(evp.x), &(evp.y), FALSE);
-      fire_player_weapon(&evp, r, !fire_slam);
-      fire_slam = TRUE;
-      weapon_button_up = FALSE;
-    }
-  }
-  else
-  {
-    weapon_button_up = TRUE;
-    fire_slam = FALSE;
-  }
-
-  return FALSE;
-}
-
 // ---------
 // EXTERNALS
 // ---------
@@ -1697,15 +1373,7 @@ void install_motion_mouse_handler(LGRegion *r, frc *fr) {
     data->fr = fr;
     uiInstallRegionHandler(r, UI_EVENT_MOUSE | UI_EVENT_MOUSE_MOVE | UI_EVENT_USER_DEFINED,
                            view3d_mouse_handler, (intptr_t)data, &cid);
-
-    // Yeah, yeah, I know, it's not a mouse handler...
-    uiInstallRegionHandler(r, UI_EVENT_KBD_COOKED, view3d_key_handler, 0, &cid);
     uiSetRegionDefaultCursor(r, NULL);
-}
-
-void install_motion_keyboard_handler(LGRegion *r) {
-    int cid;
-    uiInstallRegionHandler(r, UI_EVENT_KBD_POLL, motion_keycheck_handler, 0, &cid);
 }
 
 void pop_cursor_object(void) {

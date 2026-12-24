@@ -26,18 +26,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 // DEFINES
 // -------
 
-#define NUM_HOTKEYS 50 // an arbitrary constant
-
-// Hotkey contexts
-#define DEMO_CONTEXT  0x01
-#define EDIT_CONTEXT  0x02
-#define CYBER_CONTEXT 0x04
-#define SETUP_CONTEXT 0x08
-#define MWORK_CONTEXT 0x10
-#define SVGA_CONTEXT  0x20
-#define AMAP_CONTEXT  0x40
-#define EVERY_CONTEXT 0xFFFFFFFF
-
 // input modes
 #define INPUT_NORMAL_CURSOR 0
 #define INPUT_OBJECT_CURSOR 1
@@ -61,10 +49,8 @@ void alloc_cursor_bitmaps(void);
 void free_cursor_bitmaps();
 
 void input_chk(void);
-// uchar main_kb_callback(uiEvent *h, LGRegion *r, intptr_t udata);
 void init_input(void);
 void install_motion_mouse_handler(LGRegion *r, frc *fr);
-void install_motion_keyboard_handler(LGRegion *r);
 void pop_cursor_object(void);
 void push_cursor_object(short id);
 void reload_motion_cursors(uchar cyber);

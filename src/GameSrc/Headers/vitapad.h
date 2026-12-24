@@ -65,6 +65,8 @@ typedef enum {
     VPA_SELECT_DRUG,
     VPA_FREE_LOOK,
     VPA_OPTIONS,
+    VPA_SAVE_SCREEN,
+    VPA_LOAD_SCREEN,
     VPA_FULL_VIEW,
     VPA_NORMAL_VIEW,
     VPA_MAP_VIEW,
@@ -137,6 +139,14 @@ void vitapad_check_set(void);
 int vita_in_cyberspace(void);
 // free look as it was before cyberspace, given back on the way out
 extern int mlook_before_cyber;
+
+// What the buttons and the sticks do, from controls.txt (written with the defaults if
+// it isn't there), and into it
+void vitapad_load_binds(void);
+void vitapad_save_binds(void);
+
+// for sdl_events.c: whether the right stick moves and the left one looks, now
+int vitapad_sticks_swapped(void);
 
 // for sdl_events.c: each button (SDL_CONTROLLER_BUTTON_*) pressed or released, and
 // the end of each pump_events()

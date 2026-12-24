@@ -176,11 +176,6 @@ errtype screen_init(void) {
     // option LGCursor LGRegion
     wrapper_create_mouse_region(root_region);
 
-    // Install basic input handlers
-    uiInstallRegionHandler(root_region, UI_EVENT_KBD_COOKED, &main_kb_callback, 0, &callid);
-
-    install_motion_keyboard_handler(root_region);
-
     // we already do this in generic_reg_init
     // Grab all input!
     uiGrabSlabFocus(&main_slab, root_region, ALL_EVENTS);
@@ -198,7 +193,6 @@ void screen_start() {
        if (config_get_raw(CFG_TIME_VAR, NULL, 0)) time_passes = TRUE;
     */
 
-    HotkeyContext = DEMO_CONTEXT;
     uiSetCurrentSlab(&main_slab);
     inventory_region = inventory_region_game;
     pagebutton_region = pagebutton_region_game;

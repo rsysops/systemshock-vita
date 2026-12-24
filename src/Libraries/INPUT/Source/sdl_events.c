@@ -34,7 +34,6 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 extern SDL_Window *window;
 extern SDL_Renderer *renderer;
 
-bool fullscreenActive = false;
 
 #include <math.h>
 #include "Shock.h"
@@ -57,6 +56,7 @@ extern uchar olh_overlay_on;
 extern int vita_in_cyberspace(void);
 extern void vitapad_button(int button, int down);
 extern void vitapad_pump_end(void);
+extern int vitapad_sticks_swapped(void);
 
 // Whether neither a menu nor the help screen is in front: the right stick moves the
 // cursor or looks
@@ -97,10 +97,7 @@ int16_t num_rear_touches = 0;
 float rear_start_pos_y = 0;
 
 // all kind of control related stuff
-int16_t controllerRightXAxis = 0;
-int16_t controllerRightYAxis = 0;
-static int16_t controllerLeftXAxis = 0; // before any deadzone: vitapad.c has its own
-static int16_t controllerLeftYAxis = 0;
+static int stickX[2], stickY[2]; // left and right, before any deadzone; right and down > 0
 uint32_t lastControllerTime = 0;
 float emulatedPointerPosX;
 float emulatedPointerPosY;
@@ -160,19 +157,22 @@ void EmulateTextInput()
     }
 }
 
-// The left stick (vitapad.c), before any deadzone: -32768 to 32767, left and up < 0
-void VitaPadLeftStick(int *x, int *y)
+// The stick that moves (the left one, unless controls.txt swaps them), before any
+// deadzone, vitapad.c having its own: -32768 to 32767, left and up < 0
+void VitaPadMoveStick(int *x, int *y)
 {
-    *x = controllerLeftXAxis;
-    *y = controllerLeftYAxis;
+    const int stick = vitapad_sticks_swapped() ? 1 : 0;
+    *x = stickX[stick];
+    *y = stickY[stick];
 }
 
-// The right stick for flying in cyberspace (vitapad.c): 0 within its deadzone, right
-// and down > 0
-void VitaPadRightStick(int *x, int *y)
+// The stick that looks, or moves the cursor (the right one, unless they're swapped):
+// 0 within its deadzone
+void VitaPadLookStick(int *x, int *y)
 {
-    *x = controllerRightXAxis;
-    *y = controllerRightYAxis;
+    const int stick = vitapad_sticks_swapped() ? 0 : 1;
+    *x = abs(stickX[stick]) > CONTROLLER_R_DEADZONE ? stickX[stick] : 0;
+    *y = abs(stickY[stick]) > CONTROLLER_R_DEADZONE ? stickY[stick] : 0;
 }
 
 // The gyro's turn and pitch for this frame in cyberspace, as get_mouselook_vel() gives
@@ -188,23 +188,25 @@ void ProcessControllerAxisMotion()
     const uint32_t currentTime = SDL_GetTicks();
     const uint32_t deltaTime = currentTime - lastControllerTime;
     lastControllerTime = currentTime;
+    int lookX, lookY;
+    VitaPadLookStick(&lookX, &lookY);
 
     // in cyberspace the right stick turns and pitches (fly(), vitapad.c), the
     // cursor staying at the centre; only the gyro goes through relativeRight*Axis
     const bool rightStickAims = !vita_in_cyberspace() || !no_menu_in_front();
-    relativeRightXAxis = rightStickAims ? (int)((0.000005f + 0.000001f * gShockPrefs.controllerAimingSpeed) * controllerRightXAxis * deltaTime) : 0;
-    relativeRightYAxis = rightStickAims ? (int)((0.000005f + 0.000001f * gShockPrefs.controllerAimingSpeed) * controllerRightYAxis * deltaTime) : 0;
+    relativeRightXAxis = rightStickAims ? (int)((0.000005f + 0.000001f * gShockPrefs.controllerAimingSpeed) * lookX * deltaTime) : 0;
+    relativeRightYAxis = rightStickAims ? (int)((0.000005f + 0.000001f * gShockPrefs.controllerAimingSpeed) * lookY * deltaTime) : 0;
 
-    if ((controllerRightXAxis != 0 || controllerRightYAxis != 0) && !VitaMenuCursorHidden() && rightStickAims) {
+    if ((lookX != 0 || lookY != 0) && !VitaMenuCursorHidden() && rightStickAims) {
         int physical_width, physical_height;
         SDL_GetWindowSize(window, &physical_width, &physical_height);
 
-        const int16_t xSign = (controllerRightXAxis > 0) - (controllerRightXAxis < 0);
-        const int16_t ySign = (controllerRightYAxis > 0) - (controllerRightYAxis < 0);
+        const int16_t xSign = (lookX > 0) - (lookX < 0);
+        const int16_t ySign = (lookY > 0) - (lookY < 0);
 
-        emulatedPointerPosX += pow(abs(controllerRightXAxis), CONTROLLER_AXIS_SPEEDUP) * xSign * deltaTime
+        emulatedPointerPosX += pow(abs(lookX), CONTROLLER_AXIS_SPEEDUP) * xSign * deltaTime
                             * CURSOR_SPEED * ((float)physical_width / VITA_FULLSCREEN_WIDTH);
-        emulatedPointerPosY += pow(abs(controllerRightYAxis), CONTROLLER_AXIS_SPEEDUP) * ySign * deltaTime
+        emulatedPointerPosY += pow(abs(lookY), CONTROLLER_AXIS_SPEEDUP) * ySign * deltaTime
                             * CURSOR_SPEED * ((float)physical_height / VITA_FULLSCREEN_HEIGHT);
 
         if (emulatedPointerPosX < 0)
@@ -235,21 +237,14 @@ void ProcessControllerAxisMotion()
 
 void HandleControllerAxisEvent(SDL_ControllerAxisEvent motion)
 {
-    if (motion.axis == SDL_CONTROLLER_AXIS_LEFTX) {
-        controllerLeftXAxis = motion.value;
-    } else if (motion.axis == SDL_CONTROLLER_AXIS_LEFTY) {
-        controllerLeftYAxis = motion.value;
-    } else if (motion.axis == SDL_CONTROLLER_AXIS_RIGHTX) {
-        if (abs(motion.value) > CONTROLLER_R_DEADZONE)
-            controllerRightXAxis = motion.value;
-        else
-            controllerRightXAxis = 0;
-    } else if (motion.axis == SDL_CONTROLLER_AXIS_RIGHTY) {
-        if (abs(motion.value) > CONTROLLER_R_DEADZONE)
-            controllerRightYAxis = motion.value;
-        else
-            controllerRightYAxis = 0;
-    }
+    if (motion.axis == SDL_CONTROLLER_AXIS_LEFTX)
+        stickX[0] = motion.value;
+    else if (motion.axis == SDL_CONTROLLER_AXIS_LEFTY)
+        stickY[0] = motion.value;
+    else if (motion.axis == SDL_CONTROLLER_AXIS_RIGHTX)
+        stickX[1] = motion.value;
+    else if (motion.axis == SDL_CONTROLLER_AXIS_RIGHTY)
+        stickY[1] = motion.value;
 }
 
 // The Vita's keyboard, opened here and not by SDL, whose keyboard can't start
@@ -371,18 +366,6 @@ int VitaKeyboardShown(void)
     return vita_ime_open;
 }
 
-static void toggleFullScreen() {
-    fullscreenActive = !fullscreenActive;
-    SDL_SetWindowFullscreen(window, fullscreenActive ? SDL_WINDOW_FULLSCREEN_DESKTOP : 0);
-
-    if (!(SDL_GetWindowFlags(window) & SDL_WINDOW_MAXIMIZED))
-        SDL_SetWindowPosition(window, SDL_WINDOWPOS_CENTERED, SDL_WINDOWPOS_CENTERED);
-}
-
-// current state of the keys, based on the SystemShock/Mac Keycodes (sshockKeyStates[keyCode] has the state for that
-// key) set at the beginning of each frame in pump_events()
-uchar sshockKeyStates[256];
-
 enum { kNumKBevents = 128, kNumMouseEvents = 128 };
 
 // queue keyboard events, created in pump_events(), consumed by kb_next()
@@ -419,244 +402,6 @@ static void addMouseEvent(const ss_mouse_event *ev) {
         // drop the oldest event
         memmove(&mouseEvents[0], &mouseEvents[1], sizeof(ss_mouse_event) * (kNumMouseEvents - 1));
         mouseEvents[kNumMouseEvents - 1] = latestMouseEvent;
-    }
-}
-
-static uchar sdlKeyCodeToSSHOCKkeyCode(SDL_Keycode kc) {
-    // apparently System Shock uses the same keycodes as Mac
-    // which are luckily documented, see
-    // see http://snipplr.com/view/42797/
-    // and https://stackoverflow.com/a/16125341
-    // see also GameSrc/movekeys.c for a very short list
-
-    // printf("sdlKeyCodeToSSHOCKkeyCode: %x\n", kc);
-
-    switch (kc) {
-    case SDLK_a:
-        return 0x00; //  kVK_ANSI_A = 0x00,
-    case SDLK_s:
-        return 0x01; //  kVK_ANSI_S = 0x01,
-    case SDLK_d:
-        return 0x02; //  kVK_ANSI_D = 0x02,
-    case SDLK_f:
-        return 0x03; //  kVK_ANSI_F = 0x03,
-    case SDLK_h:
-        return 0x04; //  kVK_ANSI_H = 0x04,
-    case SDLK_g:
-        return 0x05; //  kVK_ANSI_G = 0x05,
-    case SDLK_z:
-        return 0x06; //  kVK_ANSI_Z = 0x06,
-    case SDLK_x:
-        return 0x07; //  kVK_ANSI_X = 0x07,
-    case SDLK_c:
-        return 0x08; //  kVK_ANSI_C = 0x08,
-    case SDLK_v:
-        return 0x09; //  kVK_ANSI_V = 0x09,
-    case SDLK_b:
-        return 0x0B; //  kVK_ANSI_B = 0x0B,
-    case SDLK_q:
-        return 0x0C; //  kVK_ANSI_Q = 0x0C,
-    case SDLK_w:
-        return 0x0D; //  kVK_ANSI_W = 0x0D,
-    case SDLK_e:
-        return 0x0E; //  kVK_ANSI_E = 0x0E,
-    case SDLK_r:
-        return 0x0F; //  kVK_ANSI_R = 0x0F,
-    case SDLK_y:
-        return 0x10; //  kVK_ANSI_Y = 0x10,
-    case SDLK_t:
-        return 0x11; //  kVK_ANSI_T = 0x11,
-    case SDLK_1:
-        return 0x12; //  kVK_ANSI_1 = 0x12,
-    case SDLK_2:
-        return 0x13; //  kVK_ANSI_2 = 0x13,
-    case SDLK_3:
-        return 0x14; //  kVK_ANSI_3 = 0x14,
-    case SDLK_4:
-        return 0x15; //  kVK_ANSI_4 = 0x15,
-    case SDLK_6:
-        return 0x16; //  kVK_ANSI_6 = 0x16,
-    case SDLK_5:
-        return 0x17; //  kVK_ANSI_5 = 0x17,
-    case SDLK_EQUALS:
-        return 0x18; //  kVK_ANSI_Equal = 0x18,
-    case SDLK_9:
-        return 0x19; //  kVK_ANSI_9 = 0x19,
-    case SDLK_7:
-        return 0x1A; //  kVK_ANSI_7 = 0x1A,
-    case SDLK_MINUS:
-        return 0x1B; //  kVK_ANSI_Minus = 0x1B,
-    case SDLK_8:
-        return 0x1C; //  kVK_ANSI_8 = 0x1C,
-    case SDLK_0:
-        return 0x1D; //  kVK_ANSI_0 = 0x1D,
-    case SDLK_RIGHTBRACKET:
-        return 0x1E; //  kVK_ANSI_RightBracket = 0x1E,
-    case SDLK_o:
-        return 0x1F; //  kVK_ANSI_O = 0x1F,
-    case SDLK_u:
-        return 0x20; //  kVK_ANSI_U = 0x20,
-    case SDLK_LEFTBRACKET:
-        return 0x21; //  kVK_ANSI_LeftBracket = 0x21,
-    case SDLK_i:
-        return 0x22; //  kVK_ANSI_I = 0x22,
-    case SDLK_p:
-        return 0x23; //  kVK_ANSI_P = 0x23,
-    case SDLK_l:
-        return 0x25; //  kVK_ANSI_L = 0x25,
-    case SDLK_j:
-        return 0x26; //  kVK_ANSI_J = 0x26,
-    case SDLK_QUOTE:
-        return 0x27; //  kVK_ANSI_Quote = 0x27, // TODO: or QUOTEDBL ?
-    case SDLK_k:
-        return 0x28; //  kVK_ANSI_K = 0x28,
-    case SDLK_SEMICOLON:
-        return 0x29; //  kVK_ANSI_Semicolon = 0x29,
-    case SDLK_BACKSLASH:
-        return 0x2A; //  kVK_ANSI_Backslash = 0x2A,
-    case SDLK_COMMA:
-        return 0x2B; //  kVK_ANSI_Comma = 0x2B,
-    case SDLK_SLASH:
-        return 0x2C; //  kVK_ANSI_Slash = 0x2C,
-    case SDLK_n:
-        return 0x2D; //  kVK_ANSI_N = 0x2D,
-    case SDLK_m:
-        return 0x2E; //  kVK_ANSI_M = 0x2E,
-    case SDLK_PERIOD:
-        return 0x2F; //  kVK_ANSI_Period = 0x2F,
-    case SDLK_BACKQUOTE:
-        return 0x32; //  kVK_ANSI_Grave = 0x32, // TODO: really?
-    case SDLK_KP_DECIMAL:
-        return 0x41; //  kVK_ANSI_KeypadDecimal   = 0x41,
-    case SDLK_KP_MULTIPLY:
-        return 0x43; //  kVK_ANSI_KeypadMultiply = 0x43,
-    case SDLK_KP_PLUS:
-        return 0x45; //  kVK_ANSI_KeypadPlus = 0x45,
-    case SDLK_KP_CLEAR:
-        return 0x47; //  kVK_ANSI_KeypadClear = 0x47,
-    case SDLK_KP_DIVIDE:
-        return 0x4B; //  kVK_ANSI_KeypadDivide = 0x4B,
-    case SDLK_KP_ENTER:
-        return 0x4C; //  kVK_ANSI_KeypadEnter   = 0x4C, aka _ENTER2_
-    case SDLK_KP_MINUS:
-        return 0x4E; //  kVK_ANSI_KeypadMinus   = 0x4E,
-    case SDLK_KP_EQUALS:
-        return 0x51; //  kVK_ANSI_KeypadEquals = 0x51,
-    case SDLK_KP_0:
-        return 0x52; //  kVK_ANSI_Keypad0 = 0x52,
-    case SDLK_KP_1:
-        return 0x53; //  kVK_ANSI_Keypad1 = 0x53, aka _END2_
-    case SDLK_KP_2:
-        return 0x54; //  kVK_ANSI_Keypad2 = 0x54, aka _DOWN2_
-    case SDLK_KP_3:
-        return 0x55; //  kVK_ANSI_Keypad3 = 0x55, aka _PGDN2_
-    case SDLK_KP_4:
-        return 0x56; //  kVK_ANSI_Keypad4 = 0x56, aka _LEFT2_
-    case SDLK_KP_5:
-        return 0x57; //  kVK_ANSI_Keypad5 = 0x57, aka _PAD5_
-    case SDLK_KP_6:
-        return 0x58; //  kVK_ANSI_Keypad6 = 0x58, aka _RIGHT2_
-    case SDLK_KP_7:
-        return 0x59; //  kVK_ANSI_Keypad7 = 0x59, aka _HOME2_
-    case SDLK_KP_8:
-        return 0x5B; //  kVK_ANSI_Keypad8 = 0x5B, aka _UP2_
-    case SDLK_KP_9:
-        return 0x5C; //  kVK_ANSI_Keypad9 = 0x5C, aka _PGUP2_
-
-    // keycodes for keys that are independent of keyboard layout
-    case SDLK_RETURN:
-        return 0x24; //  kVK_Return  = 0x24,
-    case SDLK_TAB:
-        return 0x30; //  kVK_Tab     = 0x30,
-    case SDLK_SPACE:
-        return 0x31; //  kVK_Space   = 0x31,
-    case SDLK_DELETE:
-        return 0x33; //  kVK_Delete  = 0x33,
-    case SDLK_BACKSPACE:
-        return 0x33; //  kVK_Delete  = 0x33,
-    case SDLK_ESCAPE:
-        return 0x35; //  kVK_Escape  = 0x35,
-
-        //    returning these is unnecessary and can cause keypresses to be missed
-        //    (esp keys with modifiers)
-        // case SDLK_LGUI : // fall-through
-        // case SDLK_RGUI : return 0x37; //  kVK_Command = 0x37, // FIXME: I think command is the windows/meta key?
-        // case SDLK_LSHIFT : return 0x38; //  kVK_Shift   = 0x38,
-        // case SDLK_CAPSLOCK : return 0x39; //  kVK_CapsLock= 0x39,
-        // case SDLK_LALT : return 0x3A; //  kVK_Option  = 0x3A, Option == Aalt
-        // case SDLK_LCTRL : return 0x3B; //  kVK_Control = 0x3B,
-        // case SDLK_RSHIFT : return 0x3C; //  kVK_RightShift  = 0x3C,
-        // case SDLK_RALT : return 0x3D; //  kVK_RightOption = 0x3D,
-        // case SDLK_RCTRL : return 0x3E; //  kVK_RightControl = 0x3E,
-
-    // case SDLK_ : return 0x3F; //  kVK_Function = 0x3F, // TODO: what's this?
-    case SDLK_F17:
-        return 0x40; //  kVK_F17 = 0x40,
-    case SDLK_VOLUMEUP:
-        return 0x48; //  kVK_VolumeUp = 0x48,
-    case SDLK_VOLUMEDOWN:
-        return 0x49; //  kVK_VolumeDown = 0x49,
-    case SDLK_MUTE:
-        return 0x4A; //  kVK_Mute = 0x4A,
-    case SDLK_F18:
-        return 0x4F; //  kVK_F18 = 0x4F,
-    case SDLK_F19:
-        return 0x50; //  kVK_F19 = 0x50,
-    case SDLK_F20:
-        return 0x5A; //  kVK_F20 = 0x5A,
-    case SDLK_F5:
-        return 0x60; //  kVK_F5  = 0x60,
-    case SDLK_F6:
-        return 0x61; //  kVK_F6  = 0x61,
-    case SDLK_F7:
-        return 0x62; //  kVK_F7  = 0x62,
-    case SDLK_F3:
-        return 0x63; //  kVK_F3  = 0x63,
-    case SDLK_F8:
-        return 0x64; //  kVK_F8  = 0x64,
-    case SDLK_F9:
-        return 0x65; //  kVK_F9  = 0x65,
-    case SDLK_F11:
-        return 0x67; //  kVK_F11 = 0x67,
-    case SDLK_F13:
-        return 0x69; //  kVK_F13 = 0x69,
-    case SDLK_F16:
-        return 0x6A; //  kVK_F16 = 0x6A,
-    case SDLK_F14:
-        return 0x6B; //  kVK_F14 = 0x6B,
-    case SDLK_F10:
-        return 0x6D; //  kVK_F10 = 0x6D,
-    case SDLK_F12:
-        return 0x6F; //  kVK_F12 = 0x6F,
-    case SDLK_F15:
-        return 0x71; //  kVK_F15 = 0x71,
-    case SDLK_HELP:
-        return 0x72; //  kVK_Help = 0x72,
-    case SDLK_HOME:
-        return 0x73; //  kVK_Home = 0x73,
-    case SDLK_PAGEUP:
-        return 0x74; //  kVK_PageUp = 0x74,
-    // case SDLK_ : return 0x75; //  kVK_ForwardDelete = 0x75, // TODO: what's this?
-    case SDLK_F4:
-        return 0x76; //  kVK_F4 = 0x76,
-    case SDLK_END:
-        return 0x77; //  kVK_End = 0x77,
-    case SDLK_F2:
-        return 0x78; //  kVK_F2 = 0x78,
-    case SDLK_PAGEDOWN:
-        return 0x79; //  kVK_PageDown = 0x79,
-    case SDLK_F1:
-        return 0x7A; //  kVK_F1 = 0x7A,
-    case SDLK_LEFT:
-        return 0x7B; //  kVK_LeftArrow  = 0x7B, aka _LEFT_
-    case SDLK_RIGHT:
-        return 0x7C; //  kVK_RightArrow = 0x7C, aka _RIGHT
-    case SDLK_DOWN:
-        return 0x7D; //  kVK_DownArrow  = 0x7D, aka _DOWN_
-    case SDLK_UP:
-        return 0x7E; //  kVK_UpArrow    = 0x7E, aka _UP_
-    default:
-        return KBC_NONE;
     }
 }
 
@@ -716,7 +461,7 @@ extern bool TriggerRelMouseMode;
 
 static SDL_bool saved_rel_mouse = FALSE;
 
-// same codes as returned by sdlKeyCodeToSSHOCKkeyCode()
+// the Mac's key codes, which the game has for the letters typed
 uchar Ascii2Code[95] = {
     0x31, // space
     0x12, // !
@@ -1034,133 +779,23 @@ void pump_events(void) {
             exit(0); // TODO: I guess there is a better way.
             break;
 
-        // TODO: really also handle key up here? the mac code apparently didn't, but where else do
-        //       kbs_events with .state == KBS_UP come from?
+        // The on-screen keyboard's only (VitaPollKeyboard(), EmulateTextInput()): its
+        // Enter, and the release of a letter typed as text, below
         case SDL_KEYUP:
         case SDL_KEYDOWN: {
-            uchar c = sdlKeyCodeToSSHOCKkeyCode(ev.key.keysym.sym);
-            if (c != KBC_NONE) {
-                kbs_event keyEvent = {0};
+            const SDL_Keycode sym = ev.key.keysym.sym;
+            const bool down = ev.key.state == SDL_PRESSED;
+            kbs_event keyEvent = {0};
 
-                keyEvent.code = c;
-                keyEvent.ascii = 0;
-                keyEvent.modifiers = 0;
-
-                // https://wiki.libsdl.org/SDLKeycodeLookup
-                // Keycodes for keys with printable characters are represented by the
-                // character byte in parentheses. Keycodes without character representations
-                // are determined by their scancode bitwise OR-ed with 1<<30 (0x40000000).
-
-                if (ev.key.keysym.sym >= 0x08 && ev.key.keysym.sym <= 127)
-                    keyEvent.ascii = ev.key.keysym.sym;
-                else {
-                    // use these invented "ascii" codes for hotkey system
-                    // see MacSrc/Prefs.c
-                    switch (ev.key.keysym.sym) {
-                    case SDLK_F1:
-                        keyEvent.ascii = 128 + 0;
-                        break;
-                    case SDLK_F2:
-                        keyEvent.ascii = 128 + 1;
-                        break;
-                    case SDLK_F3:
-                        keyEvent.ascii = 128 + 2;
-                        break;
-                    case SDLK_F4:
-                        keyEvent.ascii = 128 + 3;
-                        break;
-                    case SDLK_F5:
-                        keyEvent.ascii = 128 + 4;
-                        break;
-                    case SDLK_F6:
-                        keyEvent.ascii = 128 + 5;
-                        break;
-                    case SDLK_F7:
-                        keyEvent.ascii = 128 + 6;
-                        break;
-                    case SDLK_F8:
-                        keyEvent.ascii = 128 + 7;
-                        break;
-                    case SDLK_F9:
-                        keyEvent.ascii = 128 + 8;
-                        break;
-                    case SDLK_F10:
-                        keyEvent.ascii = 128 + 9;
-                        break;
-                    case SDLK_F11:
-                        keyEvent.ascii = 128 + 10;
-                        break;
-                    case SDLK_F12:
-                        keyEvent.ascii = 128 + 11;
-                        break;
-                    case SDLK_KP_DIVIDE:
-                        keyEvent.ascii = 128 + 12;
-                        break;
-                    case SDLK_KP_MULTIPLY:
-                        keyEvent.ascii = 128 + 13;
-                        break;
-                    case SDLK_KP_MINUS:
-                        keyEvent.ascii = 128 + 14;
-                        break;
-                    case SDLK_KP_PLUS:
-                        keyEvent.ascii = 128 + 15;
-                        break;
-                    case SDLK_KP_ENTER:
-                        keyEvent.ascii = 128 + 16;
-                        break;
-                    case SDLK_KP_DECIMAL:
-                        keyEvent.ascii = 128 + 17;
-                        break;
-                    case SDLK_KP_0:
-                        keyEvent.ascii = 128 + 18;
-                        break;
-                    }
-                }
-
-                Uint16 mod = ev.key.keysym.mod;
-
-                if (mod & KMOD_SHIFT)
-                    keyEvent.modifiers |= KB_MOD_SHIFT;
-                if (mod & KMOD_CTRL)
-                    keyEvent.modifiers |= KB_MOD_CTRL;
-                if (mod & KMOD_ALT)
-                    keyEvent.modifiers |= KB_MOD_ALT;
-
-                if (ev.key.state == SDL_PRESSED) {
-                    if (ev.key.keysym.sym == SDLK_RETURN && mod & KMOD_ALT) {
-                        toggleFullScreen();
-                        break;
-                    }
-
-                    // handle non-printable or ctrl'd or alt'd keys here
-                    // other cases are handled by text input event below
-                    if (ev.key.keysym.sym < 32 || ev.key.keysym.sym > 126 || (mod & KMOD_CTRL) || (mod & KMOD_ALT)) {
-                        keyEvent.state = KBS_DOWN;
-                        addKBevent(&keyEvent);
-
-                        sshockKeyStates[c] = keyEvent.modifiers | KB_MOD_PRESSED;
-                    }
-                } else {
-                    // key up following text input event case below is handled here
-
-                    keyEvent.state = KBS_UP;
-                    addKBevent(&keyEvent);
-
-                    sshockKeyStates[c] = 0;
-                }
-            }
-
-            // hack to allow pressing shift after move key
-            // sets all current shock states in array to shifted or non-shifted
-            if (ev.key.keysym.sym == SDLK_LSHIFT || ev.key.keysym.sym == SDLK_RSHIFT) {
-                for (int i = 0; i < 256; i++)
-                    if (sshockKeyStates[i]) {
-                        if (ev.key.state == SDL_PRESSED)
-                            sshockKeyStates[i] |= KB_MOD_SHIFT;
-                        else
-                            sshockKeyStates[i] &= ~KB_MOD_SHIFT;
-                    }
-            }
+            if (sym == SDLK_RETURN)
+                keyEvent.code = 0x24;
+            else if (sym >= 32 && sym <= 126 && !down)
+                keyEvent.code = Ascii2Code[sym - 32];
+            else
+                break;
+            keyEvent.ascii = sym;
+            keyEvent.state = down ? KBS_DOWN : KBS_UP;
+            addKBevent(&keyEvent);
         } break;
 
         case SDL_TEXTINPUT: {
@@ -1209,15 +844,11 @@ void pump_events(void) {
                 keyEvent.state = KBS_DOWN;
                 addKBevent(&keyEvent);
 
+                // typed, not held: released at once (New Game's letters have their own
+                // release, EmulateTextInput())
                 if (from_keyboard) {
-                    // Typed, not held: released at once. The keyboard's Enter can
-                    // close the menu in this same pass, and a letter still down
-                    // would be the game's movement key (a saved name's d, e and
-                    // spaces walked, leaned and jumped the player).
                     keyEvent.state = KBS_UP;
                     addKBevent(&keyEvent);
-                } else {
-                    sshockKeyStates[c] = keyEvent.modifiers | KB_MOD_PRESSED;
                 }
             }
         } break;
@@ -1227,9 +858,6 @@ void pump_events(void) {
             bool down = (ev.button.state == SDL_PRESSED);
             ss_mouse_event mouseEvent = {0};
             mouseEvent.type = 0;
-
-            // TODO: the old mac code used to emulate right mouse clicks if space, enter, or return
-            //       was pressed at the same time - do the same? (=> could check sshockKeyStates[])
 
             mouseEvent.buttons = 0;
 
@@ -1375,7 +1003,6 @@ int pKbdStatusFlags;
 int kb_startup(void *v) {
     pKbdStatusFlags = 0;
 
-    memset(sshockKeyStates, 0, sizeof(sshockKeyStates));
     nextKBevent = 0;
 
     return (0);

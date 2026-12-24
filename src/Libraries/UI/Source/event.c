@@ -44,8 +44,6 @@ uchar ui_traverse_point(LGRegion* reg, LGPoint pos, uiEvent* data);
 void ui_purge_mouse_events(void);
 void ui_flush_mouse_events(ulong timestamp, LGPoint pos);
 void ui_dispatch_mouse_event(uiEvent* mout);
-void ui_poll_keyboard(void);
-void ui_pop_up_keys(void);
 LGPoint ui_poll_mouse_position(void);
 errtype ui_init_focus_chain(uiSlab* slab);
 
@@ -585,75 +583,6 @@ void ui_dispatch_mouse_event(uiEvent* mout)
       uiDispatchEvent(mout);
 }
 
-// ----------------------
-// KEYBOARD POLLING SETUP
-// ----------------------
-
-uchar* ui_poll_keys = NULL;
-
-errtype uiSetKeyboardPolling(ubyte* codes)
-{
-   ui_poll_keys = codes;
-   return OK;
-}
-
-extern uchar sshockKeyStates[256];
-
-static ushort inputModToUImod(uchar mod)
-{
-	ushort ret = 0;
-	if(mod & KB_MOD_CTRL)
-		ret |= KB_FLAG_CTRL;
-	if(mod & KB_MOD_SHIFT)
-		ret |= KB_FLAG_SHIFT;
-	// TODO: what's 0x04 ? windows key?
-	if(mod & KB_MOD_ALT)
-		ret |= KB_FLAG_ALT;
-	// Note: KB_MOD_PRESSED doesn't matter here
-
-	return ret;
-}
-
-// KLC - For Mac version, call GetKeys once at the beginning, then check
-// the results in the loop.  Fill in the "mods" field (ready for cooking)
-// before dispatching an event.
-void ui_poll_keyboard(void)
-{
-	int numKeys = 0;
-
-	for(uchar* key = ui_poll_keys; *key != KBC_NONE; key++)
-	{
-		if(sshockKeyStates[*key] != 0)
-		{
-			uiEvent ev;
-			ev.type = UI_EVENT_KBD_POLL;
-			ev.pos.x = 0;
-			ev.pos.y = 0;
-			ev.poll_key_data.action = KBS_DOWN;
-			ev.poll_key_data.scancode = *key;
-			ev.poll_key_data.mods = inputModToUImod(sshockKeyStates[*key]);
-
-			uiDispatchEvent(&ev);
-		}
-		// *key is a System Shock/Mac keycode
-	}
-
-}
-
-void ui_pop_up_keys(void)
-{
-/*¥¥¥ serve any purpose now?
-   if (ui_poll_keys != NULL)
-   {
-      uchar* key;
-      for (key = ui_poll_keys; *key != KBC_NONE; key++)
-      {
-         kb_clear_state(*key,KBA_STATE);
-      }
-   }
-*/
-}
-
 errtype uiMakeMotionEvent(uiEvent* ev)
 {
    // haha, this is the super secret mouse library variable of the 
@@ -785,8 +714,6 @@ errtype uiPoll(void)
    {
       mousepos = ui_poll_mouse_position();
    }
-   if (ui_poll_keys != NULL && (uiGlobalEventMask & UI_EVENT_KBD_POLL))
-      ui_poll_keyboard();
    ui_flush_mouse_events(mouse_get_time(),mousepos);
 
    // CC: Make sure the attack cursor doesn't display forever!
@@ -818,7 +745,6 @@ errtype uiFlush(void)
       kbe = kb_next();
    }
    while(event_queue_next(&e));
-   ui_pop_up_keys();
    ui_purge_mouse_events();
    return OK;
 }
@@ -835,7 +761,6 @@ uchar uiCheckInput(void)
       kb_cook(kbe,&cooked,&res);
       if (kbe.state == KBS_DOWN)
       {
-         ui_pop_up_keys();
          return TRUE;
       }
    }

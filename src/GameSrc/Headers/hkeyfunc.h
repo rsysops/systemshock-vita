@@ -168,10 +168,6 @@ uchar mono_clear_func(ushort keycode, uint32_t context, intptr_t data);
 uchar edit_flags_func(ushort keycode, uint32_t context, intptr_t data);
 uchar mono_toggle_func(ushort keycode, uint32_t context, intptr_t data);
 uchar new_level_func(ushort keycode, uint32_t context, intptr_t data);
-uchar toggle_physics_func(ushort keycode, uint32_t context, intptr_t data);
-uchar toggle_giveall_func(ushort keycode, uint32_t context, intptr_t data);
-uchar toggle_up_level_func(ushort keycode, uint32_t context, intptr_t data);
-uchar toggle_down_level_func(ushort keycode, uint32_t context, intptr_t data);
 uchar toggle_sfx_func(ushort keycode, uint32_t context, intptr_t data);
 
 uchar save_hotkey_func(ushort, uint32_t, intptr_t);

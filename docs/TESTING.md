@@ -499,6 +499,31 @@ Commit: a76d4865.
     drugs and grenades after leaving.
 - **Record:** a shot of the map with its note.
 
+### I7. The modifier and controls.txt (by hand)
+
+What each button does is in KEYMAPS.md, "The modifier (SELECT)" and
+"Changing the controls". The `TEST` saves have little hardware and no
+one-shot software: the buttons for those the player doesn't have do nothing.
+
+- **Do:**
+  - With a drug selected: SELECT tapped; held a second; held while another
+    button is pressed. SELECT + each button, for what the player has.
+  - SELECT + START, then leave the map with START.
+  - Hold SELECT + a button, let go of SELECT first, then of the button.
+  - Quit, keep a copy of `ux0:data/systemshock/controls.txt`, delete it and
+    launch. Then change it: two buttons swapped, `modifier = l`, a set's
+    sticks swapped, a line that means nothing, no `options`. Launch, and
+    try them. Put the copy back.
+- **Pass:**
+  - only the tap uses the drug;
+  - each second action happens once, and the button's own doesn't; nothing
+    stays held;
+  - the deleted file is written again, with the defaults;
+  - the changed buttons, modifier and sticks do as the file says, in play
+    only: the menus' and the map's buttons don't change; the line that means
+    nothing leaves the default; START opens the menu.
+- **Record:** what each showed; that the file is as it was.
+
 ## N: main menu and New Game
 
 ### N1. Moving in the main menu (auto)
@@ -1095,7 +1120,8 @@ The cyberspace controls are twin-stick since 681a100b (KEYMAPS.md,
 Cyberspace): the left stick pushed up or down flies forward
 (the game has no flying backward), faster the further, and its left and
 right roll; the D-pad does the same; the right stick turns and pitches at
-once, up looking up, with no free look; ×, ○ and SELECT do nothing; the cursor
+once, up looking up, with no free look; ×, ○ and SELECT do nothing alone
+(SELECT held gives △ □ ○ × the one-shot software); the cursor
 stays at the centre: a touch moves it, and it goes back once a double tap
 can't follow. Before (2026-12-06), the left stick pulled back flew
 forward and the right stick steered only in free look. The view on arrival
@@ -1350,7 +1376,7 @@ Commits: cfab535a, 3e7221ee, 7f61c08a.
 | The HUD, `hudkeep.c`, the fonts | R2, R3, R7, O11, P5 |
 | `src/GameSrc/wrapper.c`, the in-game menu | O1 to O10, O13, S1, S2, S5, I4 |
 | `src/GameSrc/setup.c`, the main menu, New Game | U1, U2, N1 to N7, O9 |
-| `src/Libraries/INPUT/Source/sdl_events.c`, `src/GameSrc/vitapad.c`, the controls | I1 to I6, N1, N3, O1, O2, P6 |
+| `src/Libraries/INPUT/Source/sdl_events.c`, `src/GameSrc/vitapad.c`, the controls | I1 to I7, N1, N3, O1, O2, P6 |
 | Saving, `filecopy.c`, the resource files | S1 to S8, F1, P6 |
 | `src/MacSrc/Prefs.c` | O3, O8, O10, I5, R8, P8 |
 | Sound, music, audio logs | A1 to A5, N7, O5, P5 |

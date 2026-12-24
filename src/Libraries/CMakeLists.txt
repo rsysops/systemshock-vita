@@ -228,7 +228,6 @@ set(UI_SRC
 	UI/Source/curdrw.c
 	UI/Source/cursors.c
 	UI/Source/event.c
-	UI/Source/hotkey.c
 	UI/Source/region.c
 	UI/Source/slab.c
 	UI/Source/vmouse.c

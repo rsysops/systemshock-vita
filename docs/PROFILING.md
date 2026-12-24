@@ -357,7 +357,7 @@ notes=98.41:input_chk();97.02:uiPoll;96.80:ui@810a1234#4;61.04:res#4d2/52311;9.6
 |---|---|
 | a statement, such as `ai_run()` or `inventory_draw()` | what a timer wraps: `VPROF_RUN` gives its statement's own text as the name, spaces taken out |
 | `ui@address#type` | a handler of the interface library called for an input event of that type (hex): the function at that address |
-| `hotkey@address#key` | a hotkey's function, and the key (hex) |
+| `pad@address#action` | the function of a button's action, and the action's number (hex; `VitaPadAction`, `vitapad.h`) |
 | `res#id/bytes` | a resource read from the card: its id (hex) and its size |
 | `resm#id/bytes` | the same read from its file's copy in memory |
 | `view@address` | a 3D view drawn (`fr_rend`), and where it was asked for from |
@@ -379,7 +379,7 @@ notes=98.41:input_chk();97.02:uiPoll;96.80:ui@810a1234#4;61.04:res#4d2/52311;9.6
 | `fsmap_interface_draw()`, `fsmap_draw_map()`, `fsmap_button_redraw()`, `fsmap_message_redraw()`, `fsmap_draw_screen(cf)` | the full-screen map's loop (`src/GameSrc/amaploop.c`, mode 8): the frame around the map, the map, its buttons, its message line, and the copy to the screen. All counted in `ui2d` |
 | `resimage_poll`, `loopmode_switch`, `MousePollProc`, `status_bio_update`, `ZoomDrawProc#0` and `#1`, `message_clear_check`, `olh_scan_render_begin`, `olh_scan_render_end`, `AnimRecur`, `olh_overlay` | the parts of the main loop and of the game's loop that belong to no phase, each by its function's name: what a frame's `other=` is made of, if it is the game's code at all (step S13b) |
 | `mfd@address#function/panel` | a side panel redrawn (`mfd_update_current_slot`): the panel function at that address, its number (hex, the `MFD_*_FUNC` of `mfdext.h`) and which panel, 0 left, 1 right |
-| `uiPoll`, `poll_mouse`, `process_motion_keys` | the three parts of `input_chk()` |
+| `uiPoll`, `poll_mouse` | the two parts of `input_chk()` |
 
 In a stutter's line, `reswrite=` is the frame's time in `ResWrite`,
 resources written to a file (a level saved), `reslzw=` the part of it

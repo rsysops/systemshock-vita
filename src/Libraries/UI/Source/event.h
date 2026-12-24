@@ -36,9 +36,6 @@ typedef struct
   ushort mods;     // KLC - modifiers added for Mac version
 } uiRawKeyData;
 
-// Poll key event is the same structure.
-typedef uiRawKeyData uiPollKeyData;
-
 
 // Cooked key events 
 typedef struct
@@ -79,7 +76,6 @@ typedef struct _ui_event
     {
 	short subtype;
 	uiRawKeyData    raw_key_data;
-	uiPollKeyData   poll_key_data;
 	uiCookedKeyData cooked_key_data;
 	uiMouseData     mouse_data;
 	uiJoyData       joystick_data;
@@ -92,7 +88,6 @@ typedef struct _ui_event
 #define UI_EVENT_NULL           0x00000000
 #define UI_EVENT_KBD_RAW        0x00000001
 #define UI_EVENT_KBD_COOKED     0x00000002
-#define UI_EVENT_KBD_POLL       0x00000020
 #define UI_EVENT_MOUSE          0x00000004
 #define UI_EVENT_MOUSE_MOVE     0x00000008
 #define UI_EVENT_JOY            0x00000010
@@ -225,13 +220,6 @@ uchar uiDispatchEventToRegion(uiEvent* ev, LGRegion* r);
 
 errtype uiMakeMotionEvent(uiEvent* ev);
 // Fills *ev with a mouse motion event reflecting the current mouse position.
-
-errtype uiSetKeyboardPolling(uchar* codes);
-// Codes is a KBC_NONE terminated array of scancodes to be polled by the system.
-// if  a code is in the list, the specified key will generate one keyboard polling event
-// (type UI_EVENT_KBD_POLL) per call to uiPoll.  otherwise, no such event will be generated 
-// for this key.  
-// defaults to NULL. 
 
 errtype uiFlush(void);
 // Flushes all ui system input events.

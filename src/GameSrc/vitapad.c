@@ -20,10 +20,12 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 // The Vita's buttons and sticks. Nothing here is sent as a PC key.
 //
 // During play each button does one of the game's actions, called directly, from
-// one of two sets of bindings, on foot and in cyberspace. On foot the left stick
-// walks; in cyberspace both sticks fly. All of it is analog, through the joystick
-// control bank. On the other screens (menus, help, cutscenes, full map) and in the
-// waits, a button is a menu action, given to that screen's own function.
+// one of two sets of bindings, on foot and in cyberspace, and with the modifier
+// button (SELECT) held, a second one. The player changes them in controls.txt.
+// On foot the left stick walks; in cyberspace both sticks fly. All of it is
+// analog, through the joystick control bank. On the other screens (menus, help,
+// cutscenes, full map) and in the waits, a button is a menu action, given to that
+// screen's own function.
 //
 // sdl_events.c reads the pad and gives every button to vitapad_button(), which
 // queues it for vitapad_frame(), run by mainloop() right after pump_events(). The
@@ -31,6 +33,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 // in menus and on the map the right stick moves the cursor, or looks with the gyro,
 // in sdl_events.c and mouselook.c.
 
+#include <ctype.h>
+#include <errno.h>
+#include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <SDL.h>
@@ -47,7 +52,9 @@ along with this program.  If not, see <http://www.gnu.org/licenses/>.
 #include "player.h"
 #include "Prefs.h"
 #include "setup.h"
+#include "Shock.h"
 #include "softdef.h"
+#include "vprof.h"
 #include "wares.h"
 #include "wrapper.h"
 
@@ -55,7 +62,7 @@ extern uchar game_paused;
 extern uchar wrapper_panel_on; // the in-game menu (wrapper.c)
 extern uchar olh_overlay_on;   // the help screen (olh.c)
 
-// the game's hotkey functions, which the PC keys called
+// the game's hotkey functions, which the PC keys called (no key: their keycode is 0)
 typedef uchar (*PadFunc)(ushort keycode, uint32_t context, intptr_t data);
 extern uchar posture_hotkey_func(ushort keycode, uint32_t context, intptr_t data);
 extern uchar toggle_mouse_look(ushort keycode, uint32_t context, intptr_t data);
@@ -74,12 +81,13 @@ extern uchar audiolog_cancel_func(ushort keycode, uint32_t context, intptr_t dat
 extern uchar cycle_weapons_func(ushort keycode, uint32_t context, intptr_t data);
 extern uchar hw_hotkey_callback(ushort keycode, uint32_t context, intptr_t data);
 extern uchar wrapper_options_func(ushort keycode, uint32_t context, intptr_t data);
+extern uchar saveload_hotkey_func(ushort keycode, uint32_t context, intptr_t data);
 extern void mfd_select_button(int which_panel, int which_button);
 
 // sdl_events.c
 extern void VitaPadClick(int right, int down, int shifted);
-extern void VitaPadLeftStick(int *x, int *y);
-extern void VitaPadRightStick(int *x, int *y);
+extern void VitaPadMoveStick(int *x, int *y);
+extern void VitaPadLookStick(int *x, int *y);
 extern void VitaPadGyro(int *vx, int *vy);
 extern int VitaKeyboardShown(void);
 
@@ -121,7 +129,7 @@ typedef enum {
 enum { IN_NONE = 0, IN_FOOT = 1, IN_CYBER = 2, IN_BOTH = IN_FOOT | IN_CYBER };
 
 static const struct {
-    const char *name; // in the bindings file (to come)
+    const char *name; // in controls.txt
     ActionKind kind;
     int sets; // IN_*
     PadFunc func; // KIND_PRESS: called once a press, with data
@@ -130,7 +138,7 @@ static const struct {
 } actions[VPA_COUNT] = {
     [VPA_NONE] = {"none", KIND_NONE, IN_NONE},
 
-    // the keys' values (movekeys.c): jump, lean, look and turn
+    // the values the original's keys gave: jump, lean, look and turn
     [VPA_JUMP] = {"jump", KIND_HOLD, IN_FOOT, NULL, 0, CONTROL_ZVEL, MAX_JUMP_CONTROL},
     [VPA_LEAN_LEFT] = {"lean_left", KIND_HOLD, IN_FOOT, NULL, 0, CONTROL_XZROT, -CONTROL_MAX_VAL},
     [VPA_LEAN_RIGHT] = {"lean_right", KIND_HOLD, IN_FOOT, NULL, 0, CONTROL_XZROT, CONTROL_MAX_VAL},
@@ -139,7 +147,7 @@ static const struct {
     [VPA_TURN_LEFT] = {"turn_left", KIND_HOLD, IN_FOOT, NULL, 0, CONTROL_XYROT, -CONTROL_MAX_VAL / 2},
     [VPA_TURN_RIGHT] = {"turn_right", KIND_HOLD, IN_FOOT, NULL, 0, CONTROL_XYROT, CONTROL_MAX_VAL / 2},
 
-    // cyberspace: the values of the keys there (parse_motion_key_cyber(), movekeys.c)
+    // cyberspace: the values of the keys there
     [VPA_THRUST] = {"thrust", KIND_HOLD, IN_CYBER, NULL, 0, CONTROL_ZVEL, MAX_JUMP_CONTROL},
     [VPA_ROLL_LEFT] = {"roll_left", KIND_HOLD, IN_CYBER, NULL, 0, CONTROL_XVEL, -CONTROL_MAX_VAL},
     [VPA_ROLL_RIGHT] = {"roll_right", KIND_HOLD, IN_CYBER, NULL, 0, CONTROL_XVEL, CONTROL_MAX_VAL},
@@ -168,6 +176,8 @@ static const struct {
     [VPA_SELECT_DRUG] = {"select_drug", KIND_PRESS, IN_FOOT, select_drug_hotkey, 0},
     [VPA_FREE_LOOK] = {"free_look", KIND_PRESS, IN_FOOT, toggle_mouse_look, TRUE},
     [VPA_OPTIONS] = {"options", KIND_PRESS, IN_BOTH, wrapper_options_func, TRUE},
+    [VPA_SAVE_SCREEN] = {"save_screen", KIND_PRESS, IN_BOTH, saveload_hotkey_func, FALSE},
+    [VPA_LOAD_SCREEN] = {"load_screen", KIND_PRESS, IN_BOTH, saveload_hotkey_func, TRUE},
     [VPA_FULL_VIEW] = {"full_view", KIND_PRESS, IN_BOTH, change_mode_func, FULLSCREEN_LOOP},
     [VPA_NORMAL_VIEW] = {"normal_view", KIND_PRESS, IN_BOTH, change_mode_func, GAME_LOOP},
     [VPA_MAP_VIEW] = {"map_view", KIND_PRESS, IN_FOOT, change_mode_func, AUTOMAP_LOOP},
@@ -208,36 +218,74 @@ static const struct {
     [VPA_MFD_RIGHT_5] = {"mfd_right_5", KIND_PRESS, IN_FOOT, mfd_button_func, MFD_RIGHT * 16 + 4},
 };
 
-// What each button does on foot: the layout the keys gave (docs/KEYMAPS.md)
-static VitaPadAction foot_binds[SDL_CONTROLLER_BUTTON_MAX] = {
-    [SDL_CONTROLLER_BUTTON_A] = VPA_JUMP,
-    [SDL_CONTROLLER_BUTTON_B] = VPA_STANCE_CYCLE,
-    [SDL_CONTROLLER_BUTTON_X] = VPA_QUICK_USE,
-    [SDL_CONTROLLER_BUTTON_Y] = VPA_NEXT_WEAPON,
-    [SDL_CONTROLLER_BUTTON_BACK] = VPA_USE_DRUG,
-    [SDL_CONTROLLER_BUTTON_START] = VPA_OPTIONS,
-    [SDL_CONTROLLER_BUTTON_LEFTSHOULDER] = VPA_CLICK,
-    [SDL_CONTROLLER_BUTTON_RIGHTSHOULDER] = VPA_FIRE,
-    [SDL_CONTROLLER_BUTTON_DPAD_UP] = VPA_ARM_GRENADE,
-    [SDL_CONTROLLER_BUTTON_DPAD_DOWN] = VPA_FREE_LOOK,
-    [SDL_CONTROLLER_BUTTON_DPAD_LEFT] = VPA_LEAN_LEFT,
-    [SDL_CONTROLLER_BUTTON_DPAD_RIGHT] = VPA_LEAN_RIGHT,
+//
+// THE BINDINGS
+//
+
+enum { SET_FOOT, SET_CYBER, SET_COUNT };       // of binds[]
+enum { LAYER_PLAIN, LAYER_MODIFIER, LAYER_COUNT }; // the modifier not held, held
+
+#define NO_BUTTON (-1)
+
+typedef VitaPadAction Binds[SET_COUNT][LAYER_COUNT][SDL_CONTROLLER_BUTTON_MAX];
+
+static const Binds default_binds = {
+    [SET_FOOT][LAYER_PLAIN] =
+        {
+            [SDL_CONTROLLER_BUTTON_A] = VPA_JUMP,
+            [SDL_CONTROLLER_BUTTON_B] = VPA_STANCE_CYCLE,
+            [SDL_CONTROLLER_BUTTON_X] = VPA_QUICK_USE,
+            [SDL_CONTROLLER_BUTTON_Y] = VPA_NEXT_WEAPON,
+            [SDL_CONTROLLER_BUTTON_BACK] = VPA_USE_DRUG, // the modifier: a tap
+            [SDL_CONTROLLER_BUTTON_START] = VPA_OPTIONS,
+            [SDL_CONTROLLER_BUTTON_LEFTSHOULDER] = VPA_CLICK,
+            [SDL_CONTROLLER_BUTTON_RIGHTSHOULDER] = VPA_FIRE,
+            [SDL_CONTROLLER_BUTTON_DPAD_UP] = VPA_ARM_GRENADE,
+            [SDL_CONTROLLER_BUTTON_DPAD_DOWN] = VPA_FREE_LOOK,
+            [SDL_CONTROLLER_BUTTON_DPAD_LEFT] = VPA_LEAN_LEFT,
+            [SDL_CONTROLLER_BUTTON_DPAD_RIGHT] = VPA_LEAN_RIGHT,
+        },
+    [SET_FOOT][LAYER_MODIFIER] =
+        {
+            [SDL_CONTROLLER_BUTTON_A] = VPA_JUMPJETS,
+            [SDL_CONTROLLER_BUTTON_B] = VPA_BIOSCAN,
+            [SDL_CONTROLLER_BUTTON_X] = VPA_RELOAD,
+            [SDL_CONTROLLER_BUTTON_Y] = VPA_INFRARED,
+            [SDL_CONTROLLER_BUTTON_START] = VPA_MAP_VIEW,
+            [SDL_CONTROLLER_BUTTON_LEFTSHOULDER] = VPA_PREV_WEAPON,
+            [SDL_CONTROLLER_BUTTON_RIGHTSHOULDER] = VPA_BOOSTER,
+            [SDL_CONTROLLER_BUTTON_DPAD_UP] = VPA_LANTERN,
+            [SDL_CONTROLLER_BUTTON_DPAD_DOWN] = VPA_FULLSCREEN_HW,
+            [SDL_CONTROLLER_BUTTON_DPAD_LEFT] = VPA_SHIELD,
+            [SDL_CONTROLLER_BUTTON_DPAD_RIGHT] = VPA_VIEW_360,
+        },
+    // The D-pad does what the left stick does (the game has no flying backward).
+    // Cross, circle and SELECT alone are free: jumping, the body's posture and its
+    // drugs mean nothing to flying.
+    [SET_CYBER][LAYER_PLAIN] =
+        {
+            [SDL_CONTROLLER_BUTTON_X] = VPA_QUICK_USE,
+            [SDL_CONTROLLER_BUTTON_Y] = VPA_NEXT_WEAPON,
+            [SDL_CONTROLLER_BUTTON_START] = VPA_OPTIONS,
+            [SDL_CONTROLLER_BUTTON_LEFTSHOULDER] = VPA_CLICK,
+            [SDL_CONTROLLER_BUTTON_RIGHTSHOULDER] = VPA_FIRE,
+            [SDL_CONTROLLER_BUTTON_DPAD_UP] = VPA_THRUST,
+            [SDL_CONTROLLER_BUTTON_DPAD_DOWN] = VPA_THRUST,
+            [SDL_CONTROLLER_BUTTON_DPAD_LEFT] = VPA_ROLL_LEFT,
+            [SDL_CONTROLLER_BUTTON_DPAD_RIGHT] = VPA_ROLL_RIGHT,
+        },
+    [SET_CYBER][LAYER_MODIFIER] =
+        {
+            [SDL_CONTROLLER_BUTTON_A] = VPA_FAKE_ID,
+            [SDL_CONTROLLER_BUTTON_B] = VPA_RECALL,
+            [SDL_CONTROLLER_BUTTON_X] = VPA_DECOY,
+            [SDL_CONTROLLER_BUTTON_Y] = VPA_TURBO,
+        },
 };
 
-// And in cyberspace: the D-pad does what the left stick does (the game has no
-// flying backward). Cross, circle and SELECT are free: jumping, the body's posture
-// and its drugs mean nothing to flying.
-static VitaPadAction cyber_binds[SDL_CONTROLLER_BUTTON_MAX] = {
-    [SDL_CONTROLLER_BUTTON_X] = VPA_QUICK_USE,
-    [SDL_CONTROLLER_BUTTON_Y] = VPA_NEXT_WEAPON,
-    [SDL_CONTROLLER_BUTTON_START] = VPA_OPTIONS,
-    [SDL_CONTROLLER_BUTTON_LEFTSHOULDER] = VPA_CLICK,
-    [SDL_CONTROLLER_BUTTON_RIGHTSHOULDER] = VPA_FIRE,
-    [SDL_CONTROLLER_BUTTON_DPAD_UP] = VPA_THRUST,
-    [SDL_CONTROLLER_BUTTON_DPAD_DOWN] = VPA_THRUST,
-    [SDL_CONTROLLER_BUTTON_DPAD_LEFT] = VPA_ROLL_LEFT,
-    [SDL_CONTROLLER_BUTTON_DPAD_RIGHT] = VPA_ROLL_RIGHT,
-};
+static Binds binds;                                       // the player's (vitapad_load_binds())
+static int modifier = SDL_CONTROLLER_BUTTON_BACK;         // the button, or NO_BUTTON
+static uchar sticks_swapped[SET_COUNT];                   // the left one looks, the right one moves
 
 // The left stick: no walking within MOVE_DEADZONE of the centre, full speed from
 // MOVE_FULL on (of 32767), so running needs no push to the very edge. Forward goes
@@ -253,10 +301,16 @@ enum {
     CYBER_FULL = 32767
 };
 
+// The modifier button alone, let go within this time with no other button pressed,
+// does its own action
+#define MODIFIER_TAP_MS 500
+
 #define QUEUE_SIZE 32
 
 static struct {
     Uint8 button, down;
+    Uint8 with_modifier; // the modifier was held
+    Uint32 at;           // SDL_GetTicks()
 } queue[QUEUE_SIZE];
 static int queued;
 
@@ -269,11 +323,21 @@ static uchar clicked[SDL_CONTROLLER_BUTTON_MAX];
 static VitaPadAction bound[SDL_CONTROLLER_BUTTON_MAX]; // what the press does, kept to its release
 static uchar bound_set[SDL_CONTROLLER_BUTTON_MAX];     // the set it was pressed in, IN_FOOT or IN_CYBER
 
+static uchar modifier_alone;    // the modifier is down, and no other button pressed since
+static uchar other_pressed;     // this frame, a button that isn't the modifier
+static Uint32 modifier_down_at; // since when
+
 static int current_set(void) { return vita_in_cyberspace() ? IN_CYBER : IN_FOOT; }
 
 static int playing(void) {
     return (_current_loop == GAME_LOOP || _current_loop == FULLSCREEN_LOOP) && !game_paused &&
            !wrapper_panel_on && !olh_overlay_on;
+}
+
+// Whether the sticks are the other way round now: during play only, by the set's
+// line in controls.txt. In menus and on the map the left one always moves.
+int vitapad_sticks_swapped(void) {
+    return playing() && sticks_swapped[vita_in_cyberspace() ? SET_CYBER : SET_FOOT];
 }
 
 //
@@ -453,7 +517,7 @@ void vitapad_pump_end(void) {
     int x, y, screen = screen_in_front();
 
     if (screen == SCREEN_SETUP || screen == SCREEN_PANEL) {
-        VitaPadLeftStick(&x, &y);
+        VitaPadMoveStick(&x, &y);
         if (abs(x) > abs(y)) {
             if (abs(x) > MENU_STICK_DEADZONE)
                 a = x > 0 ? VMA_RIGHT : VMA_LEFT;
@@ -502,6 +566,12 @@ static void menu_frame(void) {
     }
 }
 
+// Whether the modifier is held. Pressed on another screen, it isn't play's until
+// it's pressed again.
+static int modifier_held(void) {
+    return modifier != NO_BUTTON && held[modifier] && pressed_on[modifier] == SCREEN_PLAY;
+}
+
 // A button keeps what it was pressed for until it's released, whatever the screen
 // has become, so nothing stays held.
 void vitapad_button(int button, int down) {
@@ -519,6 +589,8 @@ void vitapad_button(int button, int down) {
         if (queued < QUEUE_SIZE) {
             queue[queued].button = button;
             queue[queued].down = down != 0;
+            queue[queued].with_modifier = modifier_held();
+            queue[queued].at = SDL_GetTicks();
             queued++;
         }
         return;
@@ -533,9 +605,10 @@ void vitapad_button(int button, int down) {
         menu_release(a);
 }
 
-static void press(int b) {
+// a press, with the action it has in this layer
+static void press_as(int b, int layer) {
     int set = current_set();
-    VitaPadAction a = set == IN_CYBER ? cyber_binds[b] : foot_binds[b];
+    VitaPadAction a = binds[set == IN_CYBER ? SET_CYBER : SET_FOOT][layer][b];
 
     bound[b] = a;
     bound_set[b] = set;
@@ -551,7 +624,8 @@ static void press(int b) {
             email_pad_page();
         break;
     case KIND_PRESS:
-        actions[a].func(0, 0, actions[a].data);
+        // the profiler's note says which function it was, by its address
+        VPROF_NOTE("pad", actions[a].func, a, 0, actions[a].func(0, 0, actions[a].data));
         break;
     case KIND_FIRE:
         if (view3d_pad_in_view()) {
@@ -600,6 +674,30 @@ static void release(int b) {
     }
 }
 
+// The modifier counts for a button pressed while it was held, or before it in the same
+// frame: pressed together, the two come in the order SDL reads them, SELECT last.
+static void press(int b, int with_modifier, Uint32 at) {
+    if (b == modifier) {
+        // nothing yet: its own action is for a tap, once it's let go
+        modifier_alone = !other_pressed;
+        modifier_down_at = at;
+        bound_set[b] = current_set();
+        return;
+    }
+    modifier_alone = FALSE;
+    other_pressed = TRUE;
+    press_as(b, with_modifier || modifier_held() ? LAYER_MODIFIER : LAYER_PLAIN);
+}
+
+// the modifier let go: a tap does its action, pressed and released
+static void release_modifier(Uint32 at) {
+    if (modifier_alone && at - modifier_down_at <= MODIFIER_TAP_MS && bound_set[modifier] == current_set()) {
+        press_as(modifier, LAYER_PLAIN);
+        release(modifier);
+    }
+    modifier_alone = FALSE;
+}
+
 // how far a stick axis is pushed between its deadzone and full, -100 to 100
 static int stick_percent(int value, int deadzone, int full) {
     int size = abs(value), percent;
@@ -646,7 +744,7 @@ void vitapad_check_set(void) {
 static void walk(int *controls) {
     int x, y, forward;
 
-    VitaPadLeftStick(&x, &y);
+    VitaPadMoveStick(&x, &y);
     forward = -stick_percent(y, MOVE_DEADZONE, MOVE_FULL);
     controls[CONTROL_YVEL] = forward > 0 ? forward : forward / 2;
     controls[CONTROL_XVEL] = stick_percent(x, MOVE_DEADZONE, MOVE_FULL) / 2;
@@ -667,11 +765,11 @@ static int look_speed(int percent) {
 static void fly(int *controls) {
     int x, y, gx, gy;
 
-    VitaPadLeftStick(&x, &y);
+    VitaPadMoveStick(&x, &y);
     controls[CONTROL_ZVEL] = abs(stick_percent(y, CYBER_THRUST_DEADZONE, CYBER_FULL)) * MAX_JUMP_CONTROL / 100;
     controls[CONTROL_XVEL] = stick_percent(x, CYBER_ROLL_DEADZONE, CYBER_FULL);
 
-    VitaPadRightStick(&x, &y);
+    VitaPadLookStick(&x, &y);
     controls[CONTROL_XYROT] = look_speed(stick_percent(x, CYBER_TURN_DEADZONE, CYBER_FULL));
     controls[CONTROL_YVEL] = look_speed(stick_percent(y, CYBER_TURN_DEADZONE, CYBER_FULL));
     if (gShockPrefs.goInvertMouseY)
@@ -726,7 +824,7 @@ static void scroll_map(void) {
     };
     int i, x, y;
 
-    VitaPadLeftStick(&x, &y);
+    VitaPadMoveStick(&x, &y);
     x = stick_percent(x, MOVE_DEADZONE, MOVE_FULL);
     y = stick_percent(y, MOVE_DEADZONE, MOVE_FULL);
     for (i = 0; i < 4; i++) {
@@ -751,7 +849,9 @@ void vitapad_frame(void) {
     vitapad_check_set();
     for (i = 0; i < queued; i++) {
         if (queue[i].down)
-            press(queue[i].button);
+            press(queue[i].button, queue[i].with_modifier, queue[i].at);
+        else if (queue[i].button == modifier)
+            release_modifier(queue[i].at);
         else
             release(queue[i].button);
     }
@@ -771,10 +871,231 @@ void vitapad_frame(void) {
         hold_buttons(controls, set);
     }
     memset(tapped, 0, sizeof(tapped));
+    other_pressed = FALSE;
 
     physics_set_player_controls(JOYST_CONTROL_BANK, controls[CONTROL_XVEL], controls[CONTROL_YVEL],
                                 controls[CONTROL_ZVEL], controls[CONTROL_XYROT], controls[CONTROL_YZROT],
                                 controls[CONTROL_XZROT]);
     if (set == IN_FOOT)
         limit_control_fatigue(JOYST_CONTROL_BANK);
+}
+
+//
+// controls.txt
+//
+
+#define CONTROLS_FILENAME "controls.txt"
+
+static const char *const set_names[SET_COUNT] = {"foot", "cyber"};
+#define MODIFIER_PREFIX "modifier+"
+
+// the Vita's buttons, in the file's order
+static const struct {
+    const char *name;
+    int button;
+} buttons[] = {
+    {"cross", SDL_CONTROLLER_BUTTON_A},
+    {"circle", SDL_CONTROLLER_BUTTON_B},
+    {"square", SDL_CONTROLLER_BUTTON_X},
+    {"triangle", SDL_CONTROLLER_BUTTON_Y},
+    {"l", SDL_CONTROLLER_BUTTON_LEFTSHOULDER},
+    {"r", SDL_CONTROLLER_BUTTON_RIGHTSHOULDER},
+    {"start", SDL_CONTROLLER_BUTTON_START},
+    {"select", SDL_CONTROLLER_BUTTON_BACK},
+    {"up", SDL_CONTROLLER_BUTTON_DPAD_UP},
+    {"down", SDL_CONTROLLER_BUTTON_DPAD_DOWN},
+    {"left", SDL_CONTROLLER_BUTTON_DPAD_LEFT},
+    {"right", SDL_CONTROLLER_BUTTON_DPAD_RIGHT},
+};
+enum { NUM_BUTTONS = sizeof(buttons) / sizeof(buttons[0]) };
+
+// what a stick does, in the file
+enum { STICK_UNSET = -1, STICK_MOVE, STICK_LOOK };
+static const char *const stick_names[] = {"move", "look"};
+
+static int button_named(const char *name) {
+    int i;
+    for (i = 0; i < NUM_BUTTONS; i++)
+        if (strcasecmp(name, buttons[i].name) == 0)
+            return buttons[i].button;
+    return NO_BUTTON;
+}
+
+// lower case, with no space left in it: "Foot  modifier + Square" is "footmodifier+square"
+static void squeeze(char *s) {
+    char *to = s;
+    for (; *s; s++)
+        if (!isspace((unsigned char)*s))
+            *to++ = tolower((unsigned char)*s);
+    *to = '\0';
+}
+
+// One line's setting, both parts squeezed; FALSE if it means nothing
+static int read_bind(const char *input, const char *value, int stick[SET_COUNT][2]) {
+    int set, layer = LAYER_PLAIN, b, a;
+
+    if (strcmp(input, "modifier") == 0) {
+        b = button_named(value);
+        if (b == NO_BUTTON && strcmp(value, "none") != 0)
+            return FALSE;
+        modifier = b;
+        return TRUE;
+    }
+
+    for (set = 0; set < SET_COUNT; set++)
+        if (strncmp(input, set_names[set], strlen(set_names[set])) == 0)
+            break;
+    if (set == SET_COUNT)
+        return FALSE;
+    input += strlen(set_names[set]);
+
+    if (strcmp(input, "left_stick") == 0 || strcmp(input, "right_stick") == 0) {
+        for (a = STICK_MOVE; a <= STICK_LOOK; a++) {
+            if (strcmp(value, stick_names[a]) == 0) {
+                stick[set][input[0] == 'r'] = a;
+                return TRUE;
+            }
+        }
+        return FALSE;
+    }
+
+    if (strncmp(input, MODIFIER_PREFIX, strlen(MODIFIER_PREFIX)) == 0) {
+        layer = LAYER_MODIFIER;
+        input += strlen(MODIFIER_PREFIX);
+    }
+    b = button_named(input);
+    if (b == NO_BUTTON)
+        return FALSE;
+    for (a = 0; a < VPA_COUNT; a++)
+        if (strcmp(value, actions[a].name) == 0)
+            break;
+    // an action of the other set would do nothing: as good as unknown
+    if (a == VPA_COUNT || (a != VPA_NONE && !(actions[a].sets & (set == SET_CYBER ? IN_CYBER : IN_FOOT))))
+        return FALSE;
+    binds[set][layer][b] = a;
+    return TRUE;
+}
+
+// The menu can always be opened: a set with no button for it gets START back
+static void keep_options(int set) {
+    int layer, i;
+
+    for (layer = 0; layer < LAYER_COUNT; layer++) {
+        if (layer == LAYER_MODIFIER && modifier == NO_BUTTON)
+            continue;
+        for (i = 0; i < NUM_BUTTONS; i++)
+            if (binds[set][layer][buttons[i].button] == VPA_OPTIONS &&
+                !(layer == LAYER_MODIFIER && buttons[i].button == modifier))
+                return;
+    }
+    WARN("%s: no button opens the menu (%s), START does", CONTROLS_FILENAME, set_names[set]);
+    binds[set][LAYER_PLAIN][SDL_CONTROLLER_BUTTON_START] = VPA_OPTIONS;
+}
+
+void vitapad_load_binds(void) {
+    char path[128], line[128];
+    int stick[SET_COUNT][2] = {{STICK_UNSET, STICK_UNSET}, {STICK_UNSET, STICK_UNSET}}; // left, right
+    int number = 0, set;
+    FILE *f;
+
+    memcpy(binds, default_binds, sizeof(binds));
+    modifier = SDL_CONTROLLER_BUTTON_BACK;
+    memset(sticks_swapped, 0, sizeof(sticks_swapped));
+
+    snprintf(path, sizeof(path), "%s%s", VITA_PATH, CONTROLS_FILENAME);
+    f = fopen(path, "r");
+    if (f == NULL) {
+        if (errno == ENOENT)
+            vitapad_save_binds();
+        return;
+    }
+    while (fgets(line, sizeof(line), f)) {
+        char *value;
+
+        number++;
+        line[strcspn(line, "#")] = '\0';
+        squeeze(line);
+        if (line[0] == '\0')
+            continue;
+        value = strchr(line, '=');
+        if (value != NULL)
+            *value++ = '\0';
+        if (value == NULL || !read_bind(line, value, stick))
+            WARN("%s, line %d: not understood, left at its default", CONTROLS_FILENAME, number);
+    }
+    fclose(f);
+
+    for (set = 0; set < SET_COUNT; set++) {
+        int left = stick[set][0], right = stick[set][1];
+
+        // one of the two is enough; both the same is no use
+        if (left != STICK_UNSET && left == right)
+            WARN("%s: both sticks %s (%s), left at their default", CONTROLS_FILENAME, stick_names[left], set_names[set]);
+        else
+            sticks_swapped[set] = left == STICK_LOOK || right == STICK_MOVE;
+        keep_options(set);
+    }
+}
+
+static void write_bind(FILE *f, int set, const char *prefix, const char *name, const char *value) {
+    fprintf(f, "%s %s%s = %s\n", set_names[set], prefix, name, value);
+}
+
+void vitapad_save_binds(void) {
+    char path[128];
+    int set, layer, i, column;
+    FILE *f;
+
+    snprintf(path, sizeof(path), "%s%s", VITA_PATH, CONTROLS_FILENAME);
+    f = fopen(path, "w");
+    if (f == NULL) {
+        WARN("%s can't be written", CONTROLS_FILENAME);
+        return;
+    }
+
+    fputs("# What the buttons and the sticks do while playing: on foot, and in cyberspace\n"
+          "# (cyber). Menus and the full map have their own buttons, always the same.\n"
+          "#\n"
+          "# The modifier is a button that gives the others a second action while it's\n"
+          "# held: \"foot modifier+square\" is SQUARE with the modifier held. Tapped alone,\n"
+          "# it does its own action. \"modifier = none\" turns the second actions off.\n"
+          "#\n"
+          "# A stick moves (move) or looks (look). A line removed or wrong counts as the\n"
+          "# default one. With this file deleted, the game writes it again.\n",
+          f);
+    for (set = 0; set < SET_COUNT; set++) {
+        fprintf(f, "#\n# Actions, %s:", set == SET_FOOT ? "on foot" : "in cyberspace");
+        column = 100;
+        for (i = 0; i < VPA_COUNT; i++) {
+            if (i != VPA_NONE && !(actions[i].sets & (set == SET_CYBER ? IN_CYBER : IN_FOOT)))
+                continue;
+            if (column + strlen(actions[i].name) > 78) {
+                fputs("\n#  ", f);
+                column = 3;
+            }
+            column += fprintf(f, " %s", actions[i].name);
+        }
+        fputs("\n", f);
+    }
+
+    fputs("\nmodifier = ", f);
+    for (i = 0; i < NUM_BUTTONS && buttons[i].button != modifier; i++)
+        ;
+    fprintf(f, "%s\n", i < NUM_BUTTONS ? buttons[i].name : "none");
+
+    for (set = 0; set < SET_COUNT; set++) {
+        fputs("\n", f);
+        write_bind(f, set, "", "left_stick", stick_names[sticks_swapped[set] ? STICK_LOOK : STICK_MOVE]);
+        write_bind(f, set, "", "right_stick", stick_names[sticks_swapped[set] ? STICK_MOVE : STICK_LOOK]);
+        for (layer = 0; layer < LAYER_COUNT; layer++) {
+            for (i = 0; i < NUM_BUTTONS; i++) {
+                if (layer == LAYER_MODIFIER && buttons[i].button == modifier)
+                    continue;
+                write_bind(f, set, layer == LAYER_MODIFIER ? MODIFIER_PREFIX : "", buttons[i].name,
+                           actions[binds[set][layer][buttons[i].button]].name);
+            }
+        }
+    }
+    if (fclose(f) != 0)
+        WARN("%s wasn't written whole", CONTROLS_FILENAME);
 }

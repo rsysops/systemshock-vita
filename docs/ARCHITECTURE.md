@@ -21,7 +21,7 @@ At runtime the game requires the original System Shock data files (`DATA`/`SOUND
 ## Source tree (`src/`)
 
 ### `src/MacSrc/` — application/platform layer
-Inherited from the original Mac codebase; hosts process entry and OS-facing glue: `Shock.c` (`main()`, SDL/vita2d init, presentation), `VitaGpu.c` (the GPU renderer, see [Rendering paths](#rendering-paths)), `InitMac.c`, `Prefs.c` (settings/keybinds), `SDLSound.c`, `Modding.c` (fan-mission/mod loading), `Xmi.c`, `ShockBitmap.c`, `MacTune.c`. These files, with `src/MusicSrc/MusicDevice.c`, are compiled straight into the `systemshock` executable.
+Inherited from the original Mac codebase; hosts process entry and OS-facing glue: `Shock.c` (`main()`, SDL/vita2d init, presentation), `VitaGpu.c` (the GPU renderer, see [Rendering paths](#rendering-paths)), `InitMac.c`, `Prefs.c` (settings), `SDLSound.c`, `Modding.c` (fan-mission/mod loading), `Xmi.c`, `ShockBitmap.c`, `MacTune.c`. These files, with `src/MusicSrc/MusicDevice.c`, are compiled straight into the `systemshock` executable.
 
 ### `src/GameSrc/` — game logic (~120 files, built as `GAME_LIB`)
 Grouped by concern:
@@ -49,7 +49,7 @@ Each row with sources is its own CMake target, defined in `src/Libraries/CMakeLi
 | `GR` | Graphics abstraction: its sources, in `2D/Source/GR`, are built into `2D`, not a target of their own |
 | `RES` | Reads the original `.res` game data files (`resacc.c`, `lzw.c`), from the card or from a file's copy in memory (`ResUseImage` in `resfile.c`) |
 | `LG` | "Looking Glass" core utilities: temporary memory (`tmpalloc.c`, `stack.c`), per-thread slots for the rasterizer's workers (`lgslot.c`), logging (vendored, `LG/Source/LOG`) |
-| `INPUT` | Input; `sdl_events.c` turns SDL controller, touch and gyro events into the game's keyboard and mouse events |
+| `INPUT` | Input; `sdl_events.c` reads the pad (its buttons and sticks go to `src/GameSrc/vitapad.c`), the touch panels and the gyro, and the on-screen keyboard's text |
 | `UI` | UI widgets |
 | `RND` | Random number generation |
 | `VOX` | Voxel-ish rendering |

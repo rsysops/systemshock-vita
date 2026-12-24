@@ -537,7 +537,6 @@ uchar try_use_epick(ObjID panel, ObjID cursor_obj) {
 }
 
 #define PLASTIQUE_TIME 10
-extern bool gKeypadOverride;
 
 bool ObjectUseShifted = FALSE; //set if shift key was held when using object
 
@@ -703,7 +702,6 @@ uchar object_use(ObjID id, uchar in_inv, ObjID cursor_obj) {
                 // Call appropriate MFD function so that later, in turn, we get called
                 // First force the slot...
                 objs[id].info.current_frame = 1;
-                gKeypadOverride = TRUE;
                 mfd_setup_keypad(special);
                 player_struct.panel_ref = id;
                 mfd_change_slot(mfd, MFD_INFO_SLOT);
@@ -1359,7 +1357,6 @@ uchar obj_keypad_crunch(int p, uchar digits[MAX_KEYPAD_DIGITS]) {
             retval = FALSE;
     }
     if (retval) {
-        gKeypadOverride = FALSE;
         play_digi_fx_obj(SFX_MFD_SUCCESS, 1, id);
         do_multi_stuff(id);
     }

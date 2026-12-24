@@ -137,8 +137,8 @@ The repository holds about 203,000 lines of C and C++ (175,000 without blank lin
 
 *About 8 hours.*
 
-- [ ] [src/Libraries/INPUT/Source/sdl_events.c](../src/Libraries/INPUT/Source/sdl_events.c): the Vita controls turned into keyboard and mouse events (`ProcessControllerAxisMotion()`, `PushKeyEvent()`, touch and gyro); then `kbcook.c` and `mouse.c`
-- [ ] The UI library, [src/Libraries/UI/Source/](../src/Libraries/UI/Source/): `region.h` (`LGRegion`, a tree of screen rectangles), `event.h` (`uiEvent` and how events reach a region's handler), `hotkey.c`, `cursors.c`
+- [ ] [src/Libraries/INPUT/Source/sdl_events.c](../src/Libraries/INPUT/Source/sdl_events.c): the pad, touch and gyro read (`ProcessControllerAxisMotion()`, `HandleTouchEvent()`), and the on-screen keyboard; then [vitapad.c](../src/GameSrc/vitapad.c), what the buttons and sticks do (`actions[]`, `vitapad_frame()`, `controls.txt`), `kbcook.c` and `mouse.c`
+- [ ] The UI library, [src/Libraries/UI/Source/](../src/Libraries/UI/Source/): `region.h` (`LGRegion`, a tree of screen rectangles), `event.h` (`uiEvent` and how events reach a region's handler), `cursors.c`
 - [ ] [src/GameSrc/input.c](../src/GameSrc/input.c): the 3D view's handlers (`view3d_mouse_handler()`, `use_object_in_3d()`)
 - [ ] The HUD: [hud.c](../src/GameSrc/hud.c) and [hudkeep.c](../src/GameSrc/hudkeep.c); run [tests/hudkeep/run.sh](../tests/hudkeep/run.sh)
 - [ ] The MFDs: [newmfd.c](../src/GameSrc/newmfd.c) (`mfd_update()`) first, then [mfdfunc.c](../src/GameSrc/mfdfunc.c) and [mfdpanel.c](../src/GameSrc/mfdpanel.c); one or two of the small ones (`ammomfd.c`, `cardmfd.c`); skim [mfdgames.c](../src/GameSrc/mfdgames.c)

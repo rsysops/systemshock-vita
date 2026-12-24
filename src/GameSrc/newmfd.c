@@ -921,41 +921,11 @@ uchar mfd_button_callback(uiEvent *e, LGRegion *r, intptr_t udata) {
 }
 
 // ---------------------------------------------------------------------------
-// mfd_button_callback_kb()
-//
-// The callback for the MFD button panels, as triggered by function keys
-
-uchar mfd_button_callback_kb(ushort keycode, uint32_t context, intptr_t data) {
-    int which_panel, which_button;
-    int fkeynum;
-
-    if (!global_fullmap->cyber) {
-
-        fkeynum = (int)keycode - 128;
-
-        if (fkeynum >= MFD_NUM_VIRTUAL_SLOTS) {
-            which_panel = MFD_RIGHT;
-        }
-        else {
-            which_panel = MFD_LEFT;
-        }
-
-        which_button = ((int)fkeynum) % MFD_NUM_VIRTUAL_SLOTS;
-
-        mfd_select_button(which_panel, which_button);
-    }
-
-    return TRUE;
-}
-
-// ---------------------------------------------------------------------------
 // mfd_select_button()
 //
 // A more specific version of mfd_button_callback(), where we've figured
 // out which button exactly has been hit, whether because we came here
-// straight from a function key or through the mouse callback parser.
-// The passed argument is the equivalent of the function key number, even
-// if we got it from the mouse handler.
+// from a button of the Vita (vitapad.c) or through the mouse callback parser.
 
 void mfd_select_button(int which_panel, int which_button) {
     // Play sound effect

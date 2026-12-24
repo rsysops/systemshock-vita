@@ -235,10 +235,9 @@ typedef struct {
 
 // PUSHBUTTON WIDGETS:
 // the simplest widgets.  Calls pushfunc, passing in its own button ID,
-// upon mouse left-click upon it. (keyeq, its PC key, is no longer read.)
+// upon mouse left-click upon it.
 //
 typedef struct {
-    uchar keyeq;
     Ref descrip;
     uchar fcolor;
     uchar shadow;
@@ -255,7 +254,6 @@ typedef struct {
 // amount equal to its current value.
 //
 typedef struct {
-    uchar keyeq;
     uchar type;
     uchar num_opts;
     Ref optbase;
@@ -616,7 +614,7 @@ uchar pushbutton_handler(uiEvent *ev, uchar butid) {
     return FALSE;
 }
 
-void pushbutton_init(uchar butid, uchar keyeq, Ref descrip, void (*pushfunc)(uchar butid), LGRect *r) {
+void pushbutton_init(uchar butid, Ref descrip, void (*pushfunc)(uchar butid), LGRect *r) {
     opt_pushbutton_state *st = &OButtons[butid].user.pushbutton_st;
 
     OButtons[butid].rect = *r;
@@ -625,7 +623,6 @@ void pushbutton_init(uchar butid, uchar keyeq, Ref descrip, void (*pushfunc)(uch
     OButtons[butid].handler = pushbutton_handler;
     st->fcolor = BUTTON_COLOR;
     st->shadow = BUTTON_SHADOW;
-    st->keyeq = keyeq;
     st->descrip = descrip;
     st->pushfunc = pushfunc;
 }
@@ -761,7 +758,7 @@ uchar multi_handler(uiEvent *ev, uchar butid) {
     return FALSE;
 }
 
-void multi_init(uchar butid, uchar key, Ref descrip, Ref optbase, Ref feedbase, uchar type, void *var, uchar num_opts,
+void multi_init(uchar butid, Ref descrip, Ref optbase, Ref feedbase, uchar type, void *var, uchar num_opts,
                 void *dealfunc, LGRect *r) {
     opt_multi_state *st = &OButtons[butid].user.multi_st;
 
@@ -773,7 +770,6 @@ void multi_init(uchar butid, uchar key, Ref descrip, Ref optbase, Ref feedbase, 
     st->optbase = optbase;
     st->feedbackbase = feedbase;
     st->type = type;
-    st->keyeq = key;
     st->num_opts = num_opts;
     // note that in these settings, we don't care what size of
     // variable we're dealing with, 'cause we secretly know that
@@ -1910,9 +1906,6 @@ static const uchar main_list[] = {SAVE_BUTTON, LOAD_BUTTON, AUDIO_BUTTON, INPUT_
 void wrapper_init(void) {
     LGRect r;
     int i;
-    char *keyequivs;
-
-    keyequivs = get_temp_string(REF_STR_KeyEquivs0);
 
     clear_obuttons();
     opanel_screen_begin(wrapper_init, NULL, PAGE_NONE, 0); // top level: Back closes the panel
@@ -1922,12 +1915,12 @@ void wrapper_init(void) {
         uchar id = main_list[i];
 
         standard_button_rect(&r, i);
-        pushbutton_init(id, keyequivs[id], REF_STR_WrapperText + id, wrapper_pushbutton_func, &r);
+        pushbutton_init(id, REF_STR_WrapperText + id, wrapper_pushbutton_func, &r);
     }
 #ifdef VITA_PROFILE
     // the profile build's, alone on a third row: the game's two stay as they are
     standard_button_rect(&r, 6);
-    pushbutton_init(PROFILER_BUTTON, 'p', REF_STR_Profiler, wrapper_pushbutton_func, &r);
+    pushbutton_init(PROFILER_BUTTON, REF_STR_Profiler, wrapper_pushbutton_func, &r);
 #endif
 
     opanel_redraw(TRUE);
@@ -1966,10 +1959,10 @@ void verify_screen_init(void (*verify)(uchar butid), slorker slork) {
 
     // No above Yes, so the focus lands on No
     standard_button_rect(&r, 1);
-    pushbutton_init(1, tolower(get_temp_string(REF_STR_VerifyText + 1)[0]), (REF_STR_VerifyText + 1), (void (*)(uchar))slork, &r);
+    pushbutton_init(1, (REF_STR_VerifyText + 1), (void (*)(uchar))slork, &r);
 
     standard_button_rect(&r, 4);
-    pushbutton_init(0, tolower(get_temp_string(REF_STR_VerifyText)[0]), REF_STR_VerifyText, verify, &r);
+    pushbutton_init(0, REF_STR_VerifyText, verify, &r);
 
     opanel_verify_no = slork;
 
@@ -2087,7 +2080,7 @@ void sound_screen_init(void) {
                     100, recompute_digifx_level, &r);
     } else {
         standard_button_rect(&r, 3);
-        multi_init(1, get_temp_string(REF_STR_MusicText + 1)[0], REF_STR_MusicText + 1, REF_STR_OffonText,
+        multi_init(1, REF_STR_MusicText + 1, REF_STR_OffonText,
                    REF_STR_MusicFeedbackText + 5, sizeof(sfx_on), &sfx_on, 2, digi_toggle_deal, &r);
     }
 
@@ -2185,9 +2178,7 @@ static void cursor_dealfunc(uchar unused) {
 
 void input_screen_init(void) {
     LGRect r;
-    char *keys;
 
-    keys = get_temp_string(REF_STR_KeyEquivs1);
     clear_obuttons();
     opanel_screen_begin(input_screen_init, wrapper_init, PAGE_INPUT, INPUT_BUTTON);
 
@@ -2195,16 +2186,16 @@ void input_screen_init(void) {
 
     // row 1: the switches
     standard_button_rect(&r, 0);
-    multi_init(0, keys[3], REF_STR_GyroAiming, REF_STR_GyroOff, ID_NULL,
+    multi_init(0, REF_STR_GyroAiming, REF_STR_GyroOff, ID_NULL,
                sizeof(gShockPrefs.gyroAiming), &gShockPrefs.gyroAiming, 2, NULL, &r);
 
     // the cursor in menus
     standard_button_rect(&r, 1);
-    multi_init(1, keys[1], REF_STR_Cursor, REF_STR_GyroOff, ID_NULL,
+    multi_init(1, REF_STR_Cursor, REF_STR_GyroOff, ID_NULL,
                sizeof(gShockPrefs.showCursor), &gShockPrefs.showCursor, 2, cursor_dealfunc, &r);
 
     standard_button_rect(&r, 2);
-    multi_init(2, keys[0], REF_STR_OptionsText + 0, REF_STR_OffonText, REF_STR_PopupCursFeedback, sizeof(popup_cursors),
+    multi_init(2, REF_STR_OptionsText + 0, REF_STR_OffonText, REF_STR_PopupCursFeedback, sizeof(popup_cursors),
                &popup_cursors, 2, NULL, &r);
 
     // row 2: the bars
@@ -2236,9 +2227,7 @@ void gamma_slider_dealfunc(ushort gamma_qvar) {
 
 void options_screen_init(void) {
     LGRect r;
-    char *keys;
 
-    keys = get_temp_string(REF_STR_KeyEquivs2);
     clear_obuttons();
     opanel_screen_begin(options_screen_init, wrapper_init, PAGE_OPTIONS, OPTIONS_BUTTON);
 
@@ -2249,20 +2238,20 @@ void options_screen_init(void) {
     // row 1: how logs and e-mails are given, and the language
     // Messages: text, speech or both
     standard_button_rect(&r, 0);
-    multi_init(0, tolower(get_temp_string(REF_STR_MusicText + 3)[0]), REF_STR_MusicText + 3, REF_STR_AudiologState,
+    multi_init(0, REF_STR_MusicText + 3, REF_STR_AudiologState,
                ID_NULL, sizeof(audiolog_setting), &audiolog_setting, 3, audiolog_dealfunc, &r);
 
     standard_button_rect(&r, 1);
-    multi_init(1, keys[0], REF_STR_OptionsText + 2, REF_STR_TerseText, REF_STR_TerseFeedback,
+    multi_init(1, REF_STR_OptionsText + 2, REF_STR_TerseText, REF_STR_TerseFeedback,
                sizeof(gShockPrefs.goMsgLength), &(gShockPrefs.goMsgLength), 2, NULL, &r);
 
     standard_button_rect(&r, 2);
-    multi_init(2, keys[4], REF_STR_Language, REF_STR_Languages, ID_NULL, sizeof(which_lang), &which_lang, 3,
+    multi_init(2, REF_STR_Language, REF_STR_Languages, ID_NULL, sizeof(which_lang), &which_lang, 3,
                language_dealfunc, &r);
 
     // row 2: the screen, and auto-play
     standard_button_rect(&r, 3);
-    multi_init(3, keys[2], REF_STR_OnlineHelp, REF_STR_OffonText, ID_NULL, sizeof(olh_temp), &olh_temp, 2,
+    multi_init(3, REF_STR_OnlineHelp, REF_STR_OffonText, ID_NULL, sizeof(olh_temp), &olh_temp, 2,
                olh_dealfunc, &r);
 
     standard_slider_rect(&r, 4);
@@ -2271,12 +2260,12 @@ void options_screen_init(void) {
 
     // a new e-mail or log plays on arrival (see select_email in email.c)
     standard_button_rect(&r, 5);
-    multi_init(5, tolower(get_temp_string(REF_STR_AutoplayLogs)[0]), REF_STR_AutoplayLogs, REF_STR_OffonText, ID_NULL,
+    multi_init(5, REF_STR_AutoplayLogs, REF_STR_OffonText, ID_NULL,
                sizeof(gShockPrefs.goAutoplayLogs), &gShockPrefs.goAutoplayLogs, 2, NULL, &r);
 
     // row 3: a save is offered "Save N (floor)" as its name (see save_name_template)
     standard_button_rect(&r, 6);
-    multi_init(6, tolower(get_temp_string(REF_STR_SaveTemplate)[0]), REF_STR_SaveTemplate, REF_STR_OffonText, ID_NULL,
+    multi_init(6, REF_STR_SaveTemplate, REF_STR_OffonText, ID_NULL,
                sizeof(gShockPrefs.goSaveTemplate), &gShockPrefs.goSaveTemplate, 2, NULL, &r);
 
     opanel_redraw(TRUE);
@@ -2293,11 +2282,11 @@ void profiler_screen_init(void) {
     opanel_screen_begin(profiler_screen_init, wrapper_init, PAGE_PROFILER, PROFILER_BUTTON);
 
     standard_button_rect(&r, 0);
-    multi_init(0, tolower(get_temp_string(REF_STR_Profile)[0]), REF_STR_Profile, REF_STR_ProfileTimings, ID_NULL,
+    multi_init(0, REF_STR_Profile, REF_STR_ProfileTimings, ID_NULL,
                sizeof(gShockPrefs.profChecks), &gShockPrefs.profChecks, 2, NULL, &r);
 
     standard_button_rect(&r, 1);
-    multi_init(1, tolower(get_temp_string(REF_STR_Variants)[0]), REF_STR_Variants, REF_STR_VariantsOne, ID_NULL,
+    multi_init(1, REF_STR_Variants, REF_STR_VariantsOne, ID_NULL,
                sizeof(gShockPrefs.profAlternate), &gShockPrefs.profAlternate, 2, NULL, &r);
 
     opanel_redraw(TRUE);
@@ -2628,11 +2617,6 @@ uchar saveload_hotkey_func(ushort keycode, uint32_t context, intptr_t data) {
     return (TRUE);
 }
 
-uchar demo_quit_func(ushort keycode, uint32_t context, intptr_t data) {
-    wrapper_start(quit_verify_init);
-    message_info(get_temp_string(REF_STR_QuitConfirm));
-    return (TRUE);
-}
 #pragma enable_message(202)
 
 //#endif // NOT_YET

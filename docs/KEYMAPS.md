@@ -9,9 +9,11 @@ can be rebound in Vita3K under **Controls**.
 The buttons and the left stick are handled in `src/GameSrc/vitapad.c`: during
 play each button does one of the game's actions, called directly, and on the
 other screens it is a menu action given to that screen. No button is sent as a
-PC key; the last column below shows the original game's key for the same
-action. The right stick, the touch panels, the gyro and the on-screen keyboard
-are in `src/Libraries/INPUT/Source/sdl_events.c`.
+PC key, and the game has no PC keys any more; the last column below shows the
+original game's key for the same action. What the buttons do while playing can
+be changed: see [controls.txt](#changing-the-controls-controlstxt). The right
+stick, the touch panels, the gyro and the on-screen keyboard are in
+`src/Libraries/INPUT/Source/sdl_events.c`.
 
 ## Gameplay
 
@@ -31,10 +33,38 @@ are in `src/Libraries/INPUT/Source/sdl_events.c`.
 | Use | L | `Q` | LMB |
 | Attack | R | `E` | RMB |
 | Menu | START | `Enter` | `Esc` |
-| Use selected drug | SELECT | `Right Shift` | `o` |
+| Use selected drug | SELECT, tapped (let go within 0.5 s) | `Right Shift` | `o` |
+| The second actions | SELECT, held: [below](#the-modifier-select) | `Right Shift` | — |
 | Cursor + click | Front touch | Mouse click / drag (default touch mode) | Mouse motion + LMB |
 | Previous / next page on left or right MFD | Rear touch: swipe up / down on the left or right half | Press `T` to switch to rear touch, then drag vertically | — |
 | Aiming (on by default) | Gyro | Not available from the keyboard (needs a host controller with motion sensors) | Mouse-look delta |
+
+### The modifier (SELECT)
+
+While SELECT is held, the other buttons have a second action:
+
+| Button | On foot | In cyberspace |
+|---|---|---|
+| △ | Infrared | Turbo |
+| □ | Reload | Decoy |
+| ○ | Bio scan | Recall |
+| × | Jump jets | Fake ID |
+| L | Previous weapon | — |
+| R | Booster | — |
+| D-pad ↑ | Lantern | — |
+| D-pad ↓ | Full screen | — |
+| D-pad ← | Shield | — |
+| D-pad → | 360 view | — |
+| START | Full map | — |
+
+- Hardware the player doesn't have does nothing, nor does the map without the
+  navigation unit. The hardware is turned on and off, as its side icon does.
+- SELECT pressed alone does its own action (on foot, the selected drug) when it
+  is let go, if that is within `MODIFIER_TAP_MS = 500` ms and no other button
+  was pressed. In cyberspace it has none.
+- A button keeps the action it was pressed for until it's let go, whether
+  SELECT still is held or not.
+- In menus, on the full map and in cutscenes there are no second actions.
 
 Gyro aiming, analog/gyro look speed and the cursor in menus can be changed on
 the **Input** page of the game menu. Inverting the vertical look (Mouselook) is
@@ -51,12 +81,11 @@ Tuning values:
 
 ## Cyberspace
 
-Cyberspace has its own set of bindings (`cyber_binds[]` in
-`src/GameSrc/vitapad.c`): each button does one of the game's actions, called
-directly, not through a PC key. The sticks fly, analog: the further a stick is
-pushed, the faster. They drive the game's joystick control bank (`fly()`, same
-file). The cursor stays at the centre of the
-view, where R fires and L and □ act: the right stick doesn't move it. A touch
+Cyberspace has its own set of bindings (`cyber` in
+[controls.txt](#changing-the-controls-controlstxt)): each button does one of the
+game's actions, called directly, not through a PC key. The sticks fly, analog:
+the further a stick is pushed, the faster. They drive the game's joystick control
+bank (`fly()`, same file). The cursor stays at the centre of the view, where R fires and L and □ act: the right stick doesn't move it. A touch
 does, while the finger is down and a little after: it goes back to the
 centre once the game's double-click wait after the release is over (0.2 s
 or so at the Input page's default Double-click, up to about 0.6 s at its
@@ -76,6 +105,7 @@ nothing moves it back.
 | Use what's at the centre, at once | □ | `Z` | The view's use (`view3d_pad_use()`) |
 | Fire at the centre, one shot a press (the game's rule there) | R | `E` | The view's fire (`view3d_pad_fire()`) |
 | Next combat software (pulser, drill...) | △ | `V` | `cycle_weapons_func()` |
+| Turbo / Decoy / Recall / Fake ID | SELECT held + △ / □ / ○ / × | `Right Shift` + `V` / `Z` / `C` / `X` | As a double tap on it in the software list (`use_ware()`) |
 | Menu | START | `Enter` | `wrapper_options_func()` |
 | Steer towards the finger while held; tap or double-tap the software list (Decoy, Recall, Turbo...) and the MFDs | Front touch | Mouse drag | Mouse motion + LMB; the cursor back at the centre after the double-click wait |
 
@@ -85,12 +115,10 @@ nothing moves it back.
   stick on the same control, the stronger wins.
 - Using: only info nodes are used by clicking; anything else gets the
   game's message to fly into it (`use_object_in_3d()`, `input.c`).
-- ×, ○ and SELECT do nothing: jumping, the body's posture (which the next
+- ×, ○ and SELECT do nothing alone: jumping, the body's posture (which the next
   thrust sets back to standing, `physics_run()`) and its drugs mean nothing to
   flying. An action of the body bound to a button in cyberspace does nothing
   there (the `sets` of `actions[]`, `vitapad.c`), and the other way round.
-- Turbo, Fake ID, Decoy and Recall are actions a button can do, but none has
-  one by default: a double tap in the software list uses them.
 - The rear touch and the inventory keep their on-foot meaning.
 - Free look isn't needed: the right stick always steers. Free look on when
   going in is on again when coming out (not after a load).
@@ -119,61 +147,74 @@ These Vita3K bindings exist but do nothing in this port:
 - `P` — PS button (handled by the system/emulator, not the game).
 - `F11` — Vita3K fullscreen toggle (emulator only).
 
-## Actions not reachable with the Vita controls
+## Changing the controls: controls.txt
 
-During gameplay the Vita input code only emits plain keys — never Shift, Ctrl
-or Alt — and only these: `w` `W` `s` `a` `d` `Space` `t` `g` `b` `Tab` `Esc`
-`o` `u` `f` `q` `e`, plus LMB, RMB, Shift+LMB and mouse motion (in
-cyberspace the sticks fly without keys: see [Cyberspace](#cyberspace)). (In menus the
-same buttons send navigation keys instead: see [Menus](#menus).) Any game action bound
-to another key or to a modifier combination therefore has no button. This
-applies to Vita3K too, since keyboard presses there become Vita buttons.
-
-Default bindings come from `HotKeyLookup[]` and `MoveKeybindsDefault[]` in
-`src/MacSrc/Prefs.c`.
-
-| Action | PC key | On-screen alternative on Vita |
-|---|---|---|
-| Show help overlay | `Alt+O` | Options menu (START) → △ (also shown automatically at new game start, if on-line help is on) |
-| Toggle on-line help | `Ctrl+H` | Options menu (START) → on-line help setting |
-| Save / load game | `Ctrl+S` / `Ctrl+L` | Options menu (START) |
-| Quit | `Ctrl+Q` | Options menu (START) |
-| Toggle music | `Ctrl+M` | Options menu (START) → □ |
-| Detail level | None | None: `detail` in `prefs.txt`, 0 (lowest) to 3 (highest, the default) |
-| Pause | `P` | None (the options menu pauses the game while open) |
-| Previous weapon | `Shift+Tab` | Tap the weapon in the inventory |
-| Reload weapon (normal / swap ammo) | `Alt+Backspace` / `Ctrl+Backspace` | Tap the ammo buttons on the weapon MFD |
-| Select grenade / select drug | `Ctrl+'` / `Ctrl+;` | Tap it in the inventory |
-| Full / normal / map view | `Ctrl+F` / `Ctrl+D` / `Ctrl+A` | — |
-| Clear fullscreen overlays | `Backspace` | — |
-| Cycle HUD colour | `Alt+H` | — |
-| Cancel audiolog | `Ctrl+.` | — |
-| Hardware: bio scan, fullscreen, 360 view, lantern, shield, infrared, nav unit, data reader, booster, jumpjets | `1`–`9`, `0` (in that order) | Tap the side icon |
-| MFD buttons | `F1`–`F10` | Tap the MFD button |
-| Keypad digits | `0`–`9` | Tap the on-screen keypad |
-| Lean up | `X` | — |
-| Look up / down | `R` / `V` | Right stick / gyro |
-| Turn / fast turn | `Z` / `C`, `←` / `→` (+ Shift) | Right stick / gyro |
-| Cyberspace dive | `X` | Right stick down (see [Cyberspace](#cyberspace)) |
-| Cheats: give all / physics / level up / level down | `Ctrl+2` … `Ctrl+5` | — |
-
-### Rebinding via keybinds.txt
-
-Hotkeys can be rebound in `ux0:data/systemshock/keybinds.txt`, which is
-created with the defaults on first launch. An unreachable action can be moved
-onto one of the plain keys above, but every one of them is already used, so
-another action has to give up its key. Any action missing from the file gets
-its default key back, so swap keys rather than deleting lines. For example, to
-put the help overlay on SELECT during gameplay (it is already on △ in the
-options menu):
+`ux0:data/systemshock/controls.txt` says what the buttons and the sticks do
+while playing. The game writes it with the defaults when it isn't there, and
+reads it when it starts (`vitapad_load_binds()`, `vitapad.c`); its first lines
+explain it and name every action. For example:
 
 ```
-bind  o                       "showhelp"
-bind  alt+semicolon           "use_drug"
+modifier = select
+foot left_stick = move
+foot right_stick = look
+foot cross = jump
+foot modifier+square = reload
+cyber modifier+triangle = turbo
 ```
 
-"Use selected drug" is then no longer reachable from the pad. Keeping both
-needs a code change (`foot_binds[]` in `src/GameSrc/vitapad.c`).
+- `foot` is the station, `cyber` cyberspace. The buttons are `cross` `circle`
+  `square` `triangle` `l` `r` `start` `select` `up` `down` `left` `right`, and
+  `none` is no action. Case and spaces don't matter; `#` starts a comment.
+- `modifier` is the button held for the second actions, `modifier+` before a
+  button. With `modifier = none` there are none, and SELECT acts when pressed.
+- A stick moves (`move`: walking, flying) or looks (`look`: the cursor, free
+  look, steering). The two can be swapped, in each set; in menus and on the
+  full map they stay as they are.
+- A line missing or wrong leaves that button at its default. So does an action
+  of the other set (`jump` in cyberspace).
+- If no button opens the menu (`options`), START does.
+- The file is only written when it's missing: delete it to get the defaults
+  back.
+
+The actions (`actions[]`, `vitapad.c`), with the original's keys:
+
+| Actions | Do | Where | The original's key |
+|---|---|---|---|
+| `jump` | Jump, while held (and the next page of the e-mail under the cursor) | foot | `Space` |
+| `lean_left` `lean_right` | Lean, while held | foot | `q` / `e` |
+| `look_up` `look_down` `turn_left` `turn_right` | Look and turn, while held | foot | `r` / `v`, `z` / `c` |
+| `thrust` `roll_left` `roll_right` `fly_up` `fly_down` `fly_left` `fly_right` | Fly, while held | cyber | — |
+| `fire` | Attack at the cursor; off the view, a right click | both | RMB |
+| `click` | A left click at the cursor, anywhere | both | LMB |
+| `use` | Use what's at the cursor; off the view, a click | both | Double click |
+| `quick_use` | Use or pick up at once; off the view, a shift click | both | Shift + LMB |
+| `look_at` | Name what's at the cursor | both | LMB |
+| `stance_cycle` `stand` `crouch` `prone` | The stance | foot | `t` / `g` / `b` |
+| `next_weapon` `previous_weapon` | The weapon (in cyberspace, the combat software) | both | `Tab` / `Shift+Tab` |
+| `reload` `swap_ammo` | Reload, with the same ammunition or another | foot | `Alt+Backspace` / `Ctrl+Backspace` |
+| `arm_grenade` `select_grenade` | Take the selected grenade in hand; select the next | foot | `u`, `Ctrl+'` |
+| `use_drug` `select_drug` | Use the selected drug; select the next | foot | `o`, `Ctrl+;` |
+| `free_look` | Free look or the cursor | foot | `f` |
+| `options` `save_screen` `load_screen` | The in-game menu, or its Save or Load page | both | `Esc`, `Ctrl+S` / `Ctrl+L` |
+| `full_view` `normal_view` | Full screen, or with the panels | both | `Ctrl+F` / `Ctrl+D` |
+| `map_view` | The full map | foot | `Ctrl+A` |
+| `clear_fullscreen` | Clear what is over the full screen view | both | `Backspace` |
+| `help_overlay` | The help screen | foot | `Alt+O` |
+| `object_help` | On-line help on or off | foot | `Ctrl+H` |
+| `hud_color` | The next HUD colour | both | `Alt+H` |
+| `music` | Music on or off | both | `Ctrl+M` |
+| `cancel_audiolog` | Stop the audio log | both | `Ctrl+.` |
+| `bioscan` `view_360` `lantern` `shield` `infrared` `nav_unit` `data_reader` `booster` `jumpjets` | The hardware, on or off | foot | `1`, `3` to `9`, `0` |
+| `fullscreen_hardware` | The full screen hardware | both | `2` |
+| `turbo` `fake_id` `decoy` `recall` | The one-shot software | cyber | — |
+| `mfd_left_1` to `mfd_left_5`, `mfd_right_1` to `mfd_right_5` | The MFDs' buttons | foot | `F1` to `F10` |
+
+The original's other keys have no action: pause (the menu pauses the game),
+quit (in the menu), the keypad's digits (tap them) and the cheats. `keybinds.txt`,
+the PC keys' file of earlier versions, isn't read any more and can be deleted.
+The detail level is `detail` in `prefs.txt`, 0 (lowest) to 3 (highest, the
+default).
 
 ## Menus
 
