@@ -11,11 +11,13 @@ play each button does one of the game's actions, called directly, and on the
 other screens it is a menu action given to that screen. No button is sent as a
 PC key, and the game has no PC keys any more; the last column below shows the
 original game's key for the same action. What the buttons do while playing can
-be changed: see [controls.txt](#changing-the-controls-controlstxt). The right
+be changed: see [Changing the controls](#changing-the-controls). The right
 stick, the touch panels, the gyro and the on-screen keyboard are in
 `src/Libraries/INPUT/Source/sdl_events.c`.
 
 ## Gameplay
+
+The default layout, on foot:
 
 | Action | Vita input | Vita3K default key | The original's key / mouse |
 |---|---|---|---|
@@ -81,17 +83,20 @@ Tuning values:
 
 ## Cyberspace
 
-Cyberspace has its own set of bindings (`cyber` in
-[controls.txt](#changing-the-controls-controlstxt)): each button does one of the
-game's actions, called directly, not through a PC key. The sticks fly, analog:
-the further a stick is pushed, the faster. They drive the game's joystick control
-bank (`fly()`, same file). The cursor stays at the centre of the view, where R fires and L and □ act: the right stick doesn't move it. A touch
-does, while the finger is down and a little after: it goes back to the
-centre once the game's double-click wait after the release is over (0.2 s
-or so at the Input page's default Double-click, up to about 0.6 s at its
-right end), so a double tap on the software list (Decoy, Recall, Turbo...),
-an MFD or an object works. In the original the mouse is the cursor, and
-nothing moves it back.
+Cyberspace has its own set of bindings, which can be
+[changed](#changing-the-controls) too. The sticks fly, analog: the further a
+stick is pushed, the faster. They drive the game's joystick control bank
+(`fly()`, `vitapad.c`).
+
+The cursor stays at the centre of the view, where R fires and L and □ act: the
+right stick doesn't move it. A touch does, while the finger is down and a little
+after: it goes back to the centre once the game's double-click wait after the
+release is over (0.2 s or so at the Input page's default Double-click, up to
+about 0.6 s at its right end), so a double tap on the software list (Decoy,
+Recall, Turbo...), an MFD or an object works. In the original the mouse is the
+cursor, and nothing moves it back.
+
+The default layout, in cyberspace:
 
 | Action | Vita input | Vita3K default key | Does |
 |---|---|---|---|
@@ -147,10 +152,16 @@ These Vita3K bindings exist but do nothing in this port:
 - `P` — PS button (handled by the system/emulator, not the game).
 - `F11` — Vita3K fullscreen toggle (emulator only).
 
-## Changing the controls: controls.txt
+## Changing the controls
 
-In the game: START, **Input**, **Controls** (`vitapad_edit.c`). It shows what each
-button does, alone and with the modifier held, on foot or in cyberspace (L / R).
+What each button and stick does while playing can be changed, on foot and in
+cyberspace apart. The buttons of the menus and of the full map, the touch panels and
+the gyro stay as they are.
+
+### In the game: the editor
+
+START, **Input**, **Controls** (`vitapad_edit.c`). It shows what each button does,
+alone and with the modifier held, on foot or in cyberspace (L / R).
 
 - × on a button opens the list of the actions, with the button each one is on.
   The button that did the action chosen takes the one this button had: they swap.
@@ -162,6 +173,8 @@ button does, alone and with the modifier held, on foot or in cyberspace (L / R).
 - A change that would leave no button for the menu is refused.
 - ○ goes back to the Input page and START leaves the menu. The changes are in use
   at once, and written to the file when the editor closes.
+
+### The file: controls.txt
 
 `ux0:data/systemshock/controls.txt` holds all of it. The game writes it with the
 defaults when it isn't there, and reads it when it starts (`vitapad_load_binds()`,
@@ -191,7 +204,9 @@ cyber modifier+triangle = turbo
   by the editor when something was changed there: comments added by hand are lost
   then.
 
-The actions (`actions[]`, `vitapad.c`), with the original's keys:
+### The actions
+
+As the file names them (`actions[]`, `vitapad.c`), with the original's keys:
 
 | Actions | Do | Where | The original's key |
 |---|---|---|---|

@@ -1602,6 +1602,10 @@ static void opanel_after_overlay(void) {
         mfd_update();
         memcpy(OButtons, buttons, sizeof(buttons));
         opanel_redraw(TRUE);
+        // the light of the inventory's page, which is away while the panel is open
+        inventory_page = inv_last_page;
+        draw_page_buttons(TRUE);
+        inventory_page = -1;
     }
     redraw_paused = TRUE;
 }

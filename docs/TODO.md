@@ -19,6 +19,7 @@ Features:
 * Quick save?
 
 Fixes:
+* The view goes through a low ceiling: `TEST start` (2026-12-24), standing, the left stick up for a second or so: under the sloping light at the end of the room it turns blue, then black (at=1:26.29,20.68,47@184); crouching brings it back. Check whether the original game stops the player there, or lowers the view
 
 Performance:
 * Optional: FPS lock 30 option

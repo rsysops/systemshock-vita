@@ -178,13 +178,21 @@ by hand.
 `tests/vita/run-auto.py --approve DIR` (with `--only O1,O6` for some tests)
 makes them the ones the next runs are compared with. They are kept in
 `tests/vita/refs/`, which git ignores, as no capture is committed here. After a
-wanted change of the look, approve the new ones the same way.
+wanted change of the look, approve the new ones the same way. Of the menu's
+hint and descriptions, the help screen, a target's name and the controls editor,
+only the text is compared, by its colour, not the view behind it.
 
 **What it changes on the Vita.** It saves to slot 8 only, and stops if a save
 in slots 1 to 7 changes. Settings are changed through the menu and put back.
 Anything else is asked first: copying the test saves in, putting yours or
-`prefs.txt` back. `prefs.txt` and every save are copied to `DIR/before/`
-at the start. It deletes nothing, so `profile.txt` goes on growing.
+`prefs.txt` back. `prefs.txt`, `controls.txt` and every save are copied to
+`DIR/before/` at the start. It deletes nothing, so `profile.txt` goes on
+growing.
+
+**The buttons.** The tests press them as in `tests/vita/controls.txt`. If the
+Vita's `controls.txt` is another one, the script asks once to use its own for the
+run, and puts yours back at the end; without a yes it stops there. A new default
+layout doesn't change the tests' one.
 
 The code is in `run-auto.py` (the tests, the report) and `drive.py` (vitactl,
 the log, what a shot shows, the menus). Two things the tests rely on, found
@@ -421,7 +429,8 @@ Commit: 477b1c9a.
 - **Do:** in the game, START, a shot, START. With a drug selected in the
   inventory, SELECT, a shot.
 - **Pass:** START opens and closes the in-game menu; SELECT uses the
-  selected drug (its count goes down, its effect shows).
+  selected drug (its count goes down, its effect shows). Berserk's colours come
+  and go: look for them for a few seconds.
 - **Record:** the shots.
 
 ### I2. Touch (auto)
@@ -502,7 +511,7 @@ Commit: a76d4865.
 ### I7. The modifier and controls.txt (by hand)
 
 What each button does is in KEYMAPS.md, "The modifier (SELECT)" and
-"Changing the controls". The `TEST` saves have little hardware and no
+"The file: controls.txt". The `TEST` saves have little hardware and no
 one-shot software: the buttons for those the player doesn't have do nothing.
 
 - **Do:**
@@ -671,15 +680,18 @@ Commit: b44f6ef2.
 
 Commits: 97d524c4, a1122b3c, 60a3c3b5.
 
-- **Do:** in the menu, △, a shot; ×. Again with ○ and △ to close. Then □
-  twice, with the sound recorded (`--audio`).
+- **Do:** in the menu, a shot of the hint at the top left, then △, a shot; ×.
+  Again with ○ and △ to close. Then □ twice, with the sound recorded
+  (`--audio`).
 - **Pass:**
+  - the hint says "△ Help □ Music (SELECT) Info";
   - △ shows the help screen, with the inventory in place of the panel,
     drawn sharp, and Vita labels: "CONTINUE GAME", "BRINGS THIS SCREEN
     BACK", "USE / ATTACK", "SWIPE REAR PAD FOR MFD PAGES";
   - ×, ○ and △ each close it;
   - closed, the MFDs beside the menu show their pages again at once (paneled),
-    as before △, not blank until the menu closes;
+    as before △, not blank until the menu closes, and the inventory's page
+    button is still lit;
   - □ stops the music, □ again brings it back.
 - **Record:** the shots, `analyze` of the sound.
 
@@ -688,7 +700,8 @@ Commits: 97d524c4, a1122b3c, 60a3c3b5.
 Commits: 1dce72c5, 80c56c56, a1122b3c, b44f6ef2, a86de52f.
 
 - **Do:** Options → Language → French. A shot of each menu page, the
-  hint, the help screen, a SELECT description, Quit (answer No). Then
+  hint, the help screen, a SELECT description, Quit (answer No), and the
+  controls editor: its table and its list, on foot and in cyberspace. Then
   German, the same. Then back to the language the user had.
 - **Pass:**
   - every label is translated and fits its button, clear of its
@@ -811,32 +824,36 @@ speeds move one value a press. PC side: `tests/sliderbar/run.sh`.
 - **Record:** the shots of each bar at its default, and the `prefs.txt`
   reads.
 
-### O14. The controls editor (by hand)
+### O14. The controls editor (auto)
 
-START, Input, Controls: KEYMAPS.md, "Changing the controls". Keep a copy of
-`ux0:data/systemshock/controls.txt` first, and put it back at the end.
+Commit: bf12cfda.
+
+START, Input, Controls: KEYMAPS.md, "In the game: the editor". It changes
+`ux0:data/systemshock/controls.txt`: by hand, keep a copy first and put it back
+at the end.
 
 - **Do:**
-  - Open it from the paneled view, in full screen and in cyberspace; L / R, and
-    the list of the actions on foot and in cyberspace; in French and German too.
-    Close it with ○, then with START.
-  - Give a button the action of another; a second action (the right column); □
-    on one; swap the sticks; take another modifier; reset (×, then × again).
-    Play a little after each. Then change two buttons, quit and launch.
-  - In the list, ○ after moving. On START: □, and the choice of an action no
-    button does.
-  - Tap a button's action, then an action in the list.
-  - Open the editor and close it with nothing changed.
+  - Load `TEST start`, open it: the table and the list of the actions, on foot and
+    in cyberspace (O6 has them in French and German). Close it.
+  - Leaving by START each time: ○ in the list after moving in it; △ given
+    "Change stance", which ○ has; SELECT + □ given "Full screen view", which no
+    button has, and □ on SELECT + →; the sticks swapped, and D-pad ↑ as the
+    modifier.
+  - Play: △, D-pad ↑ + □, the right stick up. Quit, launch, the same.
+  - □ on START's action. Reset (×, then × again), a tap on △'s action and one on
+    "Stand", reset again.
+  - Open it in full screen, and in cyberspace (`TEST cyber`).
 - **Pass:**
-  - it opens on the set being played; every text whole, none over another;
-    after it the view, the MFDs and the menu are whole, and the button that
-    closed it does nothing in the game;
-  - the buttons do what the table says, at once and after a launch; the two
-    buttons swapped; nothing lost but by □;
-  - ○ in the list changes nothing; START keeps the menu, with a message;
-  - a tap does as × on what it touches;
-  - with nothing changed, `controls.txt` keeps its date.
-- **Record:** the shots; that the file is as it was.
+  - every text whole, none over another; it opens on the set being played;
+  - `controls.txt` has the change of each visit and no other: △ and ○ swapped,
+    ↑'s second action now SELECT's; with nothing changed, it keeps its date;
+  - the buttons do what the table says, at once and after a launch;
+  - the menu keeps its button; the taps do as ×; both resets give the same;
+  - closed, the view, the MFDs and the menu are as before it, paneled or in full
+    screen.
+- **By hand**, after a change of its look: whether it reads well on the Vita's own
+  screen, and how moving around in it feels.
+- **Record:** the shots, what `controls.txt` had when it wasn't as expected.
 
 ## S: saving and loading
 
@@ -1411,7 +1428,7 @@ Commits: cfab535a, 3e7221ee, 7f61c08a.
 | The profile build, `vprof.c` | U3, U4, R7, P1, P8 |
 | Code removed or tidied, with nothing meant to change | the quick pass, then the tests of each area it touched |
 | The help screen, `olh.c` | O5, O6 |
-| Any language string | O6 (O14 for the controls editor's) |
+| Any language string | O5, O6 (and O14 for the controls editor's) |
 
 ## Not covered here
 

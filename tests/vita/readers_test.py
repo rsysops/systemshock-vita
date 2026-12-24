@@ -13,6 +13,8 @@ import sys
 
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from PIL import Image, ImageDraw            # noqa: E402
+
 import drive            # noqa: E402
 
 failed = 0
@@ -67,6 +69,24 @@ def main():
     check("no bubble on LiveArea's page", drive.find_bubble(pic("quick-pass/00-bubble.png")), None)
     check("the same page twice", drive.differs(pic("23-s5-circle.png").crop((250, 370, 710, 544)),
                                                pic("24-s5-no.png").crop((250, 370, 710, 544))), 0.0)
+
+    # A text compared by its own pixels: the same words over another view, or other words.
+    def on(back, words, ink):
+        im = Image.new("RGB", (300, 60))
+        im.putdata([back((x * 7 + y * 13) % 40) for y in range(60) for x in range(300)])
+        draw = ImageDraw.Draw(im)
+        draw.fontmode = "1"         # hard edges, as the game's fonts
+        for i, word in enumerate(words):
+            draw.text((10 + 90 * i, 20), word, fill=ink, font_size=20)
+        return im
+
+    dark, blue = (lambda v: (v // 2, v // 2, v)), (lambda v: (60 + v, 60 + v, 120 + v))
+    for ink, colour in (("hint", (104, 180, 40)), ("help", (240, 20, 36)), ("target", (150, 200, 40)),
+                        ("editor", (101, 179, 39))):
+        first = on(dark, ("Help", "Music", "Info"), colour)
+        if ink != "editor":         # which is on a plain green
+            check(f"{ink}: the same words over another view", drive.same_ink(first, on(blue, ("Help", "Music", "Info"), colour), ink), True)
+        check(f"{ink}: another word", drive.same_ink(first, on(dark, ("Prof.", "Music", "Info"), colour), ink), False)
 
     # The log, fed in pieces cut anywhere, as it is read while the game runs.
     with open(os.path.join(folder, "profile-final.txt"), encoding="utf-8") as f:

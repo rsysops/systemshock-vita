@@ -307,6 +307,11 @@ def help_screen(im):
                for y in range(208, 216))
 
 
+def in_editor(im):
+    """The controls editor: its dark green along the picture's left side."""
+    return all(p[0] < 40 < p[1] < 80 and p[2] < 40 for p in (im.getpixel((12, y)) for y in range(120, 530, 10)))
+
+
 def differs(a, b):
     """The share of the pixels that differ between two pictures (0 to 1)."""
     if a.size != b.size:
@@ -315,16 +320,49 @@ def differs(a, b):
     return ImageStat.Stat(d).mean[0] / 255
 
 
-def differs_under_overlay(a, b):
-    """differs(), but for the pixels under the overlay's white text in one or
-    the other, and those next to it."""
-    def text(im):
-        least = functools.reduce(ImageChops.darker, im.split())
-        return least.point(lambda v: 255 if v > 110 else 0).filter(ImageFilter.MaxFilter(5))
+def editor_ink(p):
+    """The controls editor's text 1; its headings, the current choice and the
+    focus 2."""
+    if p[1] > 120:
+        return 2 if p[0] > 140 else 1
+    return 2 if p[1] > 85 else 0        # the focus's bar
+
+
+# A text, by itself or over the view: what a pixel is by its colour (0: none of the
+# text's), and the share of the text that may differ. The same words give 0 to 0.002,
+# whatever moves behind them; another word in the hint 0.06, in the help 0.006.
+INKS = {
+    "hint": (lambda p: p[1] > 140 and p[1] > p[0] + 30 and p[1] > p[2] + 60, 0.02),
+    "help": (lambda p: p[0] > 190 and p[0] > p[1] + 40 and p[0] > p[2] + 40, 0.004),
+    "target": (lambda p: p[1] > 140 and p[0] > 100 and p[2] < 110, 0.02),
+    "editor": (editor_ink, 0.004),
+}
+
+
+def ink_differs(a, b, ink):
+    """The share of a text's pixels (INKS) that aren't the same in the other
+    picture. The hint is under the overlay's last line: the pixels under its white
+    text in one of the two, and those next to it, don't count."""
     if a.size != b.size:
         return 1.0
-    hidden = ImageChops.lighter(text(a), text(b))
-    return differs(*(Image.composite(Image.new("RGB", im.size), im, hidden) for im in (a, b)))
+
+    def overlay(im):
+        least = functools.reduce(ImageChops.darker, im.split())
+        return least.point(lambda v: 255 if v > 110 else 0).filter(ImageFilter.MaxFilter(5))
+
+    of = INKS[ink][0]
+    hidden = ImageChops.lighter(overlay(a), overlay(b)) if ink == "hint" else Image.new("L", a.size)
+    text = other = 0
+    for p, q, h in zip(a.getdata(), b.getdata(), hidden.getdata()):
+        if not h:
+            p, q = of(p), of(q)
+            text += bool(p or q)
+            other += p != q
+    return other / text if text else 1.0
+
+
+def same_ink(a, b, ink):
+    return ink_differs(a, b, ink) < INKS[ink][1]
 
 
 def find_bubble(im, app="profile"):
@@ -641,6 +679,11 @@ class Vita:
 
     def prefs(self, name="prefs-now.txt"):
         return read_prefs(self.pull(DATA + "/prefs.txt", name))
+
+    def controls(self):
+        """controls.txt: {"modifier": "select", "foot cross": "jump"...}."""
+        text = self.content(DATA + "/controls.txt").decode("utf-8", "replace")
+        return dict(m.groups() for m in re.finditer(r"^([\w+ ]+?) *= *(\w+)\s*$", text, re.M))
 
     # -- the log --
 
@@ -1067,10 +1110,10 @@ class Vita:
     # -- what is kept safe --
 
     def backup(self):
-        """prefs.txt and every save, copied before anything is pressed."""
+        """prefs.txt, controls.txt and every save, copied before anything is pressed."""
         folder = os.path.join(self.dest, "before")
         os.makedirs(folder, exist_ok=True)
-        names = [n for n in self.listing() if n == "prefs.txt" or re.fullmatch(r"savgam\d\d\.dat", n)]
+        names = [n for n in self.listing() if n in ("prefs.txt", "controls.txt") or re.fullmatch(r"savgam\d\d\.dat", n)]
         for n in names:
             self.pull(f"{DATA}/{n}", os.path.join("before", n))
         self.kept = self.kept_saves()

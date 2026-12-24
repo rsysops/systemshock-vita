@@ -65,10 +65,10 @@ NOT_RUN = "not run"
 REFS = os.path.join(HERE, "refs")
 QUICK = ("U1", "U3", "N3", "N5", "O1", "O2", "S2", "S3", "R1", "R7", "P1", "A1", "F2")
 # About how long each takes, in seconds (2026-12-20), for --pick and --list
-SECONDS = {"U1": 51, "U2": 72, "U3": 1, "U4": 246, "I1": 65, "I2": 42, "I4": 121,
+SECONDS = {"U1": 51, "U2": 72, "U3": 1, "U4": 246, "I1": 70, "I2": 42, "I4": 121,
            "N1": 29, "N2": 13, "N3": 35, "N4": 60, "N5": 20, "N6": 65, "N7": 95,
-           "O1": 61, "O2": 109, "O3": 45, "O4": 52, "O5": 39, "O6": 197,
-           "O7": 53, "O8": 295, "O9": 57, "O10": 66, "O11": 21, "O12": 420, "O13": 150, "S1": 108,
+           "O1": 61, "O2": 109, "O3": 45, "O4": 52, "O5": 39, "O6": 250,
+           "O7": 53, "O8": 295, "O9": 57, "O10": 66, "O11": 21, "O12": 420, "O13": 150, "O14": 330, "S1": 108,
            "S2": 79, "S3": 82, "S5": 60, "S6": 78, "A1": 161, "A3": 63, "A4": 500, "A5": 58,
            "R1": 25, "R2": 255, "R3": 104, "R4": 101, "R6": 40, "R7": 215, "P1": 101, "P2": 332, "P3": 290, "P4": 190, "P5": 330, "P6": 175, "P7": 121, "P8": 420,
            "F1": 106, "F2": 111}
@@ -102,12 +102,12 @@ def catalogue():
     return found
 
 
-def as_approved(ref, now, box, steady=None, overlaid=False):
+def as_approved(ref, now, box, steady=None, ink=None):
     """steady: the part of the screen that must be the same, the rest (the
-    view, which sways a little) only about the same; () for none. overlaid: the overlay's
-    text is over the picture, and what it hides isn't compared."""
-    if overlaid:
-        return drive.differs_under_overlay(ref, now) < 0.002
+    view, which sways a little) only about the same; () for none. ink: only a
+    text is compared, not what is behind it (drive.INKS)."""
+    if ink:
+        return drive.same_ink(ref, now, ink)
     if steady is None or ref.size != now.size:
         return drive.differs(ref, now) < SAME
     if steady:
@@ -126,16 +126,16 @@ class Run:
         self.tid = ""
         self.pictures = []          # {test, name, shot, box, result}
 
-    def picture(self, name, box, shot=None, moving=False, of=None, steady=None, overlaid=False):
+    def picture(self, name, box, shot=None, moving=False, of=None, steady=None, ink=None):
         """Takes a shot (or uses one) and compares its part in box with the
         approved one: True, False, or None without a reference. moving: never
         twice the same (the view after a walk), so always for you to judge.
-        of: another test, whose approved picture this is too. steady, overlaid:
+        of: another test, whose approved picture this is too. steady, ink:
         see as_approved()."""
         path, im = shot or self.vita.shot(f"{self.tid.lower()}-{name}")
         same, ref = None, os.path.join(REFS, f"{of or self.tid}-{name}.png")
         if not moving and os.path.exists(ref):
-            same = as_approved(drive.picture(ref), im.crop(box), box, steady, overlaid)
+            same = as_approved(drive.picture(ref), im.crop(box), box, steady, ink)
         self.pictures.append({"test": self.tid, "ref": f"{of or self.tid}-{name}.png", "name": name, "box": list(box), "same": same, "moving": moving,
                               "shot": os.path.relpath(path, self.dest)})
         return same
@@ -340,12 +340,15 @@ def i1(run):
 
     for _ in range(2):      # after a load, the first only shows the drugs' page
         vita.press("SELECT", settle=1.5)
-    after = vita.shot("i1-used")[1]
+    after = [vita.shot("i1-used")[1]]       # its colours come and go: one picture may miss them
+    for _ in range(4):
+        time.sleep(0.4)
+        after.append(vita.shot("i1-used")[1])
     if sum(yellow) < 60:
         bad.append("the drug wasn't selected")
-    elif written(after) > 0.45:     # 0.05 to 0.20 once gone, 0.68 to 0.97 for the names still there
+    elif statistics.median(map(written, after)) > 0.45:     # 0 to 0.21 once gone, 0.68 to 0.97 still there
         bad.append("the drug is still in the inventory after SELECT")
-    if same(before, after, INVENTORY, 0.2):     # the view's own colours come and go
+    if all(same(before, im, INVENTORY, 0.2) for im in after):
         bad.append("no effect on the colours (B'SERK's)")
     vita.relaunch()         # the drug's colours last, and the menu can't be read in them
     return run.verdict(bad, "START opens and closes the menu, SELECT uses the drug (gone, and its colours show)")
@@ -861,7 +864,8 @@ def o4(run):
             bad.append(f"no description, {i + 1} presses into the page")
         elif last and same(last, shot[1], DESCRIPTION, 0.001):
             bad.append("the description doesn't follow the focus")
-        run.picture(f"description-{i + 1}" if cell is None else f"description-of-{cell + 1}", DESCRIPTION, shot)
+        run.picture(f"description-{i + 1}" if cell is None else f"description-of-{cell + 1}", DESCRIPTION, shot,
+                    ink="hint")
         last = shot[1]
     vita.press("CIRCLE", settle=0.8)
     if described(vita.shot("o4-main-list")[1]):
@@ -881,16 +885,21 @@ def o5(run):
     vita.load(1)
     vita.setting("music", "yes")
     vita.open_menu()
+    before = vita.shot("o5-hint")
+    run.picture("hint", HINT, before, ink="hint")
     for button in ("CROSS", "CIRCLE", "TRIANGLE"):
         vita.press("TRIANGLE", settle=1)
         shot = vita.shot("o5-help")
         if not drive.help_screen(shot[1]):
             return FAIL, "triangle doesn't show the help"
         vita.press(button, settle=1)
-        if drive.focused_cell(vita.shot("o5-closed")[1]) is None:
+        closed = vita.shot("o5-closed")[1]
+        if drive.focused_cell(closed) is None:
             bad.append(f"{button.lower()} doesn't close the help, back on the menu")
             vita.open_menu()
-    run.picture("help", SCREEN, shot)
+        elif not same(before[1], closed, BAND, SAME):
+            bad.append(f"the panels aren't as before the help, closed with {button.lower()}")
+    run.picture("help", SCREEN, shot, ink="help")
     figures = []
     for _ in range(2):
         vita.press("SQUARE", settle=3)
@@ -916,12 +925,12 @@ def o6(run):
             for _ in range(2):
                 vita.press("DOWN")
             shot = vita.shot("o6-description")
-            run.picture(name + "-save-template", DESCRIPTION, shot)
+            run.picture(name + "-save-template", DESCRIPTION, shot, ink="hint")
             vita.open_menu()
             shot = vita.shot("o6-hint")
-            run.picture(name + "-hint", HINT, shot, overlaid=True)
+            run.picture(name + "-hint", HINT, shot, ink="hint")
             vita.press("TRIANGLE", settle=1)
-            run.picture(name + "-help", SCREEN, vita.shot("o6-help"))
+            run.picture(name + "-help", SCREEN, vita.shot("o6-help"), ink="help")
             vita.press("CROSS", settle=1)
             vita.menu_to("quit")
             vita.press("CROSS", settle=0.8)
@@ -932,6 +941,7 @@ def o6(run):
             vita.press("CROSS", settle=0.8)     # No
             if drive.focused_cell(vita.shot("o6-no")[1]) is None:
                 bad.append(f"{name}: No doesn't go back to the main list")
+            bad += editor_pages(run, name + "-controls")
     finally:
         vita.setting("language", was)
     return run.verdict(bad, "French and German, then the language as before")
@@ -1053,7 +1063,7 @@ def o11(run):
     time.sleep(1)
     shot = vita.shot("o11-view")
     run.picture("panels", BAND, shot)
-    run.picture("target", (600, 300, 900, 360), shot)
+    run.picture("target", (600, 300, 900, 360), shot, ink="target")
     vita.open_menu()
     run.picture("main-list", PANEL, vita.shot("o11-menu"), of="O1")
     return run.judge_pictures()
@@ -1209,6 +1219,165 @@ def o13(run):
 # ---- S: saving and loading ----
 
 SLOT8 = "savgam07.dat"
+
+
+CONTROLS = f"{drive.DATA}/controls.txt"
+LAYOUT = os.path.join(HERE, "controls.txt")     # the one the tests' presses are for
+EDITOR = (0, 104, 960, 544)         # the controls editor, under the overlay
+
+
+def editor(vita):
+    """Opens the controls editor: its shot."""
+    vita.page_cell("input", 6)
+    vita.press("CROSS", settle=1)
+    shot = vita.shot("editor")
+    if not drive.in_editor(shot[1]):
+        raise Refused("the controls editor didn't open")
+    return shot
+
+
+def editor_pages(run, name):
+    """The table and the lists of the actions, on foot and in cyberspace. What is
+    wrong after it, the game standing still behind: a list, empty if all is well."""
+    vita = run.vita
+    vita.page_cell("input", 6)
+    before = vita.shot("editor-before")[1]
+    run.picture(name, EDITOR, editor(vita), ink="editor")
+    vita.press("CROSS")
+    run.picture(name + "-list", EDITOR, vita.shot("editor-list"), ink="editor")
+    vita.press("CIRCLE")
+    vita.press("R")
+    run.picture(name + "-cyber", EDITOR, vita.shot("editor-cyber"), ink="editor")
+    vita.press("CROSS")
+    run.picture(name + "-cyber-list", EDITOR, vita.shot("editor-cyber-list"), ink="editor")
+    vita.press("CIRCLE")
+    vita.press("CIRCLE", settle=0.8)
+    after = vita.shot("editor-closed")[1]
+    if drive.lit_cell(after) != 6:
+        raise Refused("circle doesn't go back from the editor to the Input page")
+    # the panels as they were; the view too, but for what blinks in it
+    if as_approved(before.crop(SCREEN), after.crop(SCREEN), SCREEN, BAND):
+        return []
+    return [f"{name}: the picture isn't as before the editor"]
+
+
+@test("O14", slots=(1, 5))
+def o14(run):
+    try:
+        return controls_editor(run)
+    finally:            # whatever happened, the next test's presses are for LAYOUT
+        with open(LAYOUT, "rb") as f:
+            layout = f.read()
+        if run.vita.content(CONTROLS) != layout:
+            run.vita.quit()
+            run.vita.ctl("push", "--yes", LAYOUT, CONTROLS)
+            run.vita.launch()
+
+
+def controls_editor(run):
+    vita, bad = run.vita, []
+
+    def visit(what, presses, want):
+        """The editor opened, these presses, START, which leaves the menu. want: what
+        controls.txt then has that it hadn't (None: no such line)."""
+        before = vita.controls()
+        editor(vita)
+        for button in presses:
+            vita.press(button)
+        vita.shot("o14-" + what.replace(" ", "-"))
+        since = vita.mark()
+        vita.press("START", settle=1.5)
+        vita.wait_for(lambda r: r.playing, "closed menu after START", 10, since + 1)
+        now = vita.controls()
+        got = {k: now.get(k) for k in before.keys() | now.keys() if before.get(k) != now.get(k)}
+        if got != want:
+            bad.append(f"{what}: controls.txt has {got}, not {want}")
+
+    def in_play(when):
+        """What the changed buttons do, once those of the first three visits are in use."""
+        def view(name):
+            return vita.shot(name)[1].crop(VIEW)
+        standing = view("o14-standing")
+        vita.press("TRIANGLE", settle=1.5)
+        if same(standing, view("o14-triangle"), (0, 0, *standing.size), 0.12):     # 0.04 for the pipe, 0.28 crouched
+            bad.append(f"{when}: triangle doesn't change the stance")
+        for _ in range(2):                          # prone, and standing again
+            vita.press("TRIANGLE", settle=1.5)
+        since = vita.mark()
+        vita.press("UP", "SQUARE")                  # both together: the modifier, then the button
+        try:
+            vita.wait_for(lambda r: r.mode == "1", "full screen", 8, since)
+        except RuntimeError:
+            bad.append(f"{when}: D-pad up + square doesn't show the full screen view")
+        vita.full_screen(False)
+        at = vita.stands()
+        vita.ctl("stick", "R", 128, 0, 500)         # further, the ceiling is too low (docs/TODO.md)
+        now = vita.stands()
+        if math.hypot(now[1] - at[1], now[2] - at[2]) < 0.3:
+            bad.append(f"{when}: the right stick doesn't walk, the sticks swapped")
+
+    vita.load(1)
+    date = vita.stat(CONTROLS)["mtime"]
+    bad += editor_pages(run, "controls")
+    vita.close_menu()
+    if vita.stat(CONTROLS)["mtime"] != date:
+        bad.append("controls.txt written with nothing changed")
+
+    # Triangle takes circle's action, from the list's third column to its first; circle in
+    # the list changes nothing
+    visit("circle in the list", ["DOWN"] * 3 + ["CROSS", "DOWN", "CIRCLE"], {})
+    visit("swap", ["DOWN"] * 3 + ["CROSS", "LEFT", "LEFT"] + ["DOWN"] * 8 + ["CROSS"],
+          {"foot triangle": "stance_cycle", "foot circle": "next_weapon"})
+    visit("second actions", ["DOWN", "DOWN", "RIGHT", "CROSS"] + ["DOWN"] * 9 + ["CROSS"] + ["DOWN"] * 8 + ["SQUARE"],
+          {"foot modifier+square": "full_view", "foot modifier+right": "none"})
+    visit("sticks and modifier", ["DOWN"] * 12 + ["CROSS", "DOWN", "CROSS"],
+          {"foot left_stick": "look", "foot right_stick": "move", "modifier": "up",
+           "foot modifier+up": None, "foot modifier+select": "lantern",
+           "cyber modifier+up": None, "cyber modifier+select": "none"})
+    in_play("at once")
+    vita.relaunch()
+    vita.load(1)
+    in_play("after a launch")
+    visit("no button for the menu", ["DOWN"] * 6 + ["SQUARE"], {})
+
+    def reset():
+        editor(vita)
+        for button in ["DOWN"] * 13 + ["RIGHT", "CROSS", "CROSS"]:
+            vita.press(button)
+        vita.press("START", settle=1.5)
+        return vita.controls()
+
+    # From two layouts, reset gives the same one. Between them, two taps: triangle's
+    # action in the table, then Stand in the list
+    defaults = reset()
+    editor(vita)
+    vita.touch(330, 168, settle=0.8)
+    vita.touch(120, 265, settle=0.8)
+    vita.shot("o14-tapped")
+    vita.press("START", settle=1.5)
+    tapped = vita.controls().get("foot triangle")
+    if tapped != "stand":
+        bad.append(f"taps on triangle's action, then on Stand: triangle does {tapped}")
+    if reset() != defaults or defaults.get("foot triangle") in ("stance_cycle", "stand") or defaults.get("modifier") == "up":
+        bad.append("reset doesn't give the defaults")
+
+    vita.full_screen(True)
+    run.picture("controls", EDITOR, editor(vita), ink="editor")
+    vita.press("START", settle=1.5)
+    if vita.wait_for(lambda r: r.playing, "play after the editor").mode != "1":
+        bad.append("the full screen view isn't back after the editor")
+    vita.full_screen(False)
+
+    vita.load(5)
+    since = vita.mark()
+    vita.double_tap(476, 320)                       # the terminal
+    vita.wait_for(lambda r: r.in_game and r.place[0].endswith("c"), "cyberspace after the double tap", 20, since)
+    time.sleep(1.5)
+    run.picture("controls-cyber", EDITOR, editor(vita), ink="editor")
+    vita.press("START", settle=1.5)
+    vita.wait_for(lambda r: r.playing, "cyberspace after the editor", 10)
+    return run.verdict(bad, "swap, second action, clear, sticks and modifier: in the file, at once and after a launch; "
+                            "the menu's button kept; reset; taps; full screen and cyberspace")
 
 
 def slot8(vita):
@@ -2482,7 +2651,8 @@ FILES = (
                 r"[a-z]*mfd[a-z]*|target|viewhelp)\.|Libraries/2D/Source/string/"),
     ("`src/GameSrc/wrapper.c`", r"GameSrc/(Headers/)?wrapper\."),
     ("`src/GameSrc/setup.c`", r"GameSrc/(Headers/)?(setup|cutsloop)\."),
-    ("`src/Libraries/INPUT", r"Libraries/(INPUT|UI)/|GameSrc/(Headers/)?(input|mouselook|movekeys|hkeyfunc|vitapad|mainloop)\."),
+    ("`src/Libraries/INPUT", r"Libraries/(INPUT|UI)/|GameSrc/(Headers/)?(input|mouselook|hkeyfunc|vitapad(_edit)?|"
+                             r"mainloop)\."),
     ("Saving", r"GameSrc/(Headers/)?(filecopy|gamewrap|saveload|archiveformat|resimage|objload)\.|Libraries/(RES|LZW)/"),
     ("`src/MacSrc/Prefs.c`", r"MacSrc/Prefs\."),
     ("Sound, music", r"GameSrc/(Headers/)?(audiolog|musicai|mlimbs|digifx|sndcall|bark|email|vmail)\.|"
@@ -2490,7 +2660,7 @@ FILES = (
     ("Start-up", r"MacSrc/(Shock|InitMac|Modding)\.|GameSrc/(Headers/)?init\."),
     ("The profile build", r"vprof\."),
     ("The help screen", r"GameSrc/(Headers/)?olh"),
-    ("Any language string", r"GameSrc/(Headers/)?(gamestrn|wrapper)\."),
+    ("Any language string", r"GameSrc/(Headers/)?(gamestrn|wrapper|vitapad_edit)\."),
 )
 GAME_FILES = r"^(src/|vita/|CMakeLists\.txt$|build\.sh$)"
 
@@ -2644,6 +2814,39 @@ def saves_back(vita, notes):
                  + ". To put your own back:\n" + "\n".join(f"  {vita.tool} push {c[2]} {c[3]}" for c in commands))
 
 
+def test_controls(vita):
+    """The buttons as the tests press them, over the user's own layout if they say
+    so: the game's own editor may have changed any of them."""
+    mine = os.path.join(vita.dest, "before", "controls.txt")
+    if os.path.exists(mine):
+        if drive.sha256(mine) == drive.sha256(LAYOUT):
+            return
+        print(f"{CONTROLS} isn't the tests' layout, {os.path.relpath(LAYOUT, ROOT)}; yours is copied to {mine}")
+        if not ask("Use the tests' layout for this run? Yours is put back at the end."):
+            raise Stop("the tests press the buttons of their own layout. Answer yes in a terminal, or, with the "
+                       f"game closed:\n  {vita.tool} push {LAYOUT} {CONTROLS}\nand after the run:\n"
+                       f"  {vita.tool} push {mine} {CONTROLS}")
+    vita.ctl("push", "--yes", LAYOUT, CONTROLS)
+
+
+def controls_back(vita, notes):
+    """The user's own layout again, as said when the run began."""
+    mine = os.path.join(vita.dest, "before", "controls.txt")
+    if not os.path.exists(mine):
+        return
+    try:
+        with open(mine, "rb") as f:
+            text = f.read()
+        if vita.content(CONTROLS) == text:
+            return
+        vita.ctl("push", "--yes", mine, CONTROLS)
+        if vita.content(CONTROLS) != text:
+            raise RuntimeError("not the same read back")
+        print("your controls.txt is back (the game reads it when it starts)")
+    except (Stop, RuntimeError, OSError) as e:
+        notes.append(f"Your controls.txt wasn't put back ({e}). With the game closed:\n  {vita.tool} push {mine} {CONTROLS}")
+
+
 def play(run, chosen, results, missing):
     """Each test in turn; a failed one doesn't stop the run. missing: the
     slots without their test save."""
@@ -2780,6 +2983,7 @@ def main():
         about["commit"] = run.commit = vita.installed_commit()
         print(f"installed profile build: {about['commit'] or 'commit unknown'}; results in {dest}")
         vita.backup()
+        test_controls(vita)
         missing = vita.no_slots = test_saves(vita)
         vita.ensure_watch()
         vita.log_skip()
@@ -2800,6 +3004,7 @@ def main():
         print("\nstopped (Ctrl+C)")
     finally:
         if vita:
+            controls_back(vita, about["notes"])
             try:
                 saves_back(vita, about["notes"])
             except (Stop, RuntimeError) as e:

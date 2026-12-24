@@ -1,0 +1,80 @@
+# What the buttons and the sticks do while playing: on foot, and in cyberspace
+# (cyber). Menus and the full map have their own buttons, always the same.
+#
+# The modifier is a button that gives the others a second action while it's
+# held: "foot modifier+square" is SQUARE with the modifier held. Tapped alone,
+# it does its own action. "modifier = none" turns the second actions off.
+#
+# A stick moves (move) or looks (look). A line removed or wrong counts as the
+# default one. With this file deleted, the game writes it again.
+#
+# Actions, on foot:
+#   none jump lean_left lean_right look_up look_down turn_left turn_right fire
+#   click use quick_use look_at stance_cycle stand crouch prone next_weapon
+#   previous_weapon reload swap_ammo arm_grenade select_grenade use_drug
+#   select_drug free_look options save_screen load_screen full_view normal_view
+#   map_view clear_fullscreen help_overlay object_help hud_color music
+#   cancel_audiolog bioscan fullscreen_hardware view_360 lantern shield
+#   infrared nav_unit data_reader booster jumpjets mfd_left_1 mfd_left_2
+#   mfd_left_3 mfd_left_4 mfd_left_5 mfd_right_1 mfd_right_2 mfd_right_3
+#   mfd_right_4 mfd_right_5
+#
+# Actions, in cyberspace:
+#   none thrust roll_left roll_right fly_up fly_down fly_left fly_right fire
+#   click use quick_use look_at next_weapon previous_weapon options save_screen
+#   load_screen full_view normal_view clear_fullscreen hud_color music
+#   cancel_audiolog fullscreen_hardware turbo fake_id decoy recall
+
+modifier = select
+
+foot left_stick = move
+foot right_stick = look
+foot cross = jump
+foot circle = stance_cycle
+foot square = quick_use
+foot triangle = next_weapon
+foot l = click
+foot r = fire
+foot start = options
+foot select = use_drug
+foot up = arm_grenade
+foot down = free_look
+foot left = lean_left
+foot right = lean_right
+foot modifier+cross = jumpjets
+foot modifier+circle = bioscan
+foot modifier+square = reload
+foot modifier+triangle = infrared
+foot modifier+l = previous_weapon
+foot modifier+r = booster
+foot modifier+start = map_view
+foot modifier+up = lantern
+foot modifier+down = fullscreen_hardware
+foot modifier+left = shield
+foot modifier+right = view_360
+
+cyber left_stick = move
+cyber right_stick = look
+cyber cross = none
+cyber circle = none
+cyber square = quick_use
+cyber triangle = next_weapon
+cyber l = click
+cyber r = fire
+cyber start = options
+cyber select = none
+cyber up = thrust
+cyber down = thrust
+cyber left = roll_left
+cyber right = roll_right
+cyber modifier+cross = fake_id
+cyber modifier+circle = recall
+cyber modifier+square = decoy
+cyber modifier+triangle = turbo
+cyber modifier+l = none
+cyber modifier+r = none
+cyber modifier+start = none
+cyber modifier+up = none
+cyber modifier+down = none
+cyber modifier+left = none
+cyber modifier+right = none
